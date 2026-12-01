@@ -4,6 +4,16 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 
 ## [Sin publicar]
 
+### 2026-12-01 (vectores relativos observador-objetivo)
+#### Añadido
+- `relative_vectors.csv` por observador: la salida sin imágenes para estimar la actitud. Por cada medida LOS, la dirección medida en ejes cámara y en ECI, la magnitud V, la dirección del Sol y, como referencia verdadera, el vector relativo en ECI y en ejes cámara, la distancia, el ángulo de fase y la actitud del RSO como cuaternión. Con `image_generation_flag = false` es el resultado principal.
+- `Attitude.dcm_to_quat_shepperd`: DCM → cuaternión con el método de Shepperd, sin singularidad en giros de 180°.
+- `Environment.build_relative_vectors_df`, `relative_geometry` y `time_index`.
+- `test/test_environment.jl`.
+
+#### Cambiado
+- `compute_targets_photometry` devuelve también la actitud de los objetivos y `simulate_observers!` la orientación C_ci de cada cámara; `export_data_csvs!` recibe esa geometría.
+
 ### 2026-11-18 (penumbra con la función de sombra)
 #### Añadido
 - `Visibility.shadow_function`: función de sombra ν de Montenbruck y Gill (2000, sec. 3.4.2), fracción del disco solar que ve el objetivo.

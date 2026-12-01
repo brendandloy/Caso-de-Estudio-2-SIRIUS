@@ -1,7 +1,8 @@
 # =============================================================================
 # test_attitude.jl
 #
-# Pruebas del módulo Attitude: convenciones del Tema 6: Attitude Kinematics, 
+# Pruebas del módulo Attitude: convenciones del Tema 6: Attitude Kinematics (también
+# DCM -> cuaternión con la fórmula del T6 y con el método de Shepperd), 
 # compatibilidad con el antiguo propagate_attitude, comportamiento de cada modo,
 # montaje de la cámara (C_cb) y orientación de la imagen.
 #
@@ -218,6 +219,13 @@ maxerr(A1, A2) = maximum(maximum(abs.(a - b)) for (a, b) in zip(A1, A2))
         # Giro de 180° (q_η = 0): la fórmula del T6 divide por q_η, así que da error
         q180 = SVector(0.0, 0.0, 1.0, 0.0)                              # 180° alrededor de y
         @test_throws ErrorException A.dcm_to_quat(A.quat_to_dcm(q180))
+
+        # Shepperd: vale para cualquier actitud, también cerca de 180°, y da q_η ≥ 0
+        qs_all = [A.random_quaternion(rng) for _ in 1:1000]
+        @test all(isapprox(A.quat_to_dcm(A.dcm_to_quat_shepperd(A.quat_to_dcm(q))), A.quat_to_dcm(q); atol = 1e-12) for q in qs_all)
+        @test all(A.dcm_to_quat_shepperd(A.quat_to_dcm(q))[1] >= 0 for q in qs_all)
+        @test A.dcm_to_quat_shepperd(A.quat_to_dcm(q180)) ≈ q180
+        @test A.dcm_to_quat_shepperd(A.elementary_dcm(3, π/2)) ≈ SVector(cosd(45), 0, 0, sind(45))
         # En spin, el mismo giro dado como "q" no pasa por la fórmula; con Euler, error claro
         s180 = parse_attitude(Dict("type" => "spin", "w_deg_s" => 0, "q" => [0, 0, 1, 0]), "deb")
         @test compute_attitude(s180, TRAJ, SUN).DCM_b2i[1] ≈ A.quat_to_dcm(q180)'

@@ -11,7 +11,7 @@
 #   3. Objetivos: forma (Geometry), actitud (Attitude) y magnitud vista desde cada
 #      observador (Photometry)
 #   4. Observadores: actitud, orientación de la cámara y simulación de la cámara (CameraSim)
-#   5. Exportación de CSV (Environment)
+#   5. Exportación de CSV (Environment), incluidos los vectores relativos observador-objetivo
 #
 # Funciones:
 #   run_spec                   : spec -> JSON completo en config/generated/ -> simulación
@@ -72,10 +72,11 @@ function run_simulation(cfg_path::AbstractString, output_path::AbstractString)
     data, sun_dir = propagate_scenario(env)
     env.graphic_display_flag && show_orbits(data)
 
-    photometry_data = compute_targets_photometry(env, data, sun_dir)
-    los_data = simulate_observers!(env, data, photometry_data, sun_dir, output_path)
+    photometry_data, obj_attitude = compute_targets_photometry(env, data, sun_dir)
+    los_data, cam_dcm = simulate_observers!(env, data, photometry_data, sun_dir, output_path)
 
-    export_data_csvs!(data, los_data, env; output_root = output_path)
+    geometry = (sun_dir = sun_dir, C_ci = cam_dcm, attitude_b2i = obj_attitude)
+    export_data_csvs!(data, los_data, env, geometry; output_root = output_path)
     println("Execution time: ", time() - t0, " s")
     return nothing
 end
@@ -137,7 +138,7 @@ function show_orbits(data)
 end
 
 """
-    compute_targets_photometry(env, data, sun_dir) -> Dict{Tuple{Symbol,Symbol},NamedTuple}
+    compute_targets_photometry(env, data, sun_dir) -> (Dict, Dict)
 
 Para cada objetivo: genera su modelo fotométrico (bloque `shape`), calcula su
 actitud (bloque `attitude`) y su magnitud aparente vista desde cada observador.
@@ -150,30 +151,34 @@ las cámaras.
 - `data`, `sun_dir`: salida de `propagate_scenario`.
 
 # Devuelve
-- `Dict` (observador, objetivo) -> resultado de `compute_apparent_magnitude`.
+- `(photometry_data, obj_attitude)`: `Dict` (observador, objetivo) -> resultado de
+  `compute_apparent_magnitude`, y `Dict` objetivo -> su C_ib (cuerpo -> ECI) en cada instante,
+  para `relative_vectors.csv`.
 
 # Excepciones
 - Las de `generate_debris`, `compute_attitude` y `compute_apparent_magnitude`.
 """
 function compute_targets_photometry(env, data, sun_dir)
     photometry_data = Dict{Tuple{Symbol,Symbol}, NamedTuple}()
+    obj_attitude = Dict{Symbol, AbstractVector}()
     no_context = (camera_mount = nothing, objective_names = nothing, trajectories = nothing)
 
     for obj_name in env.obj_keys
         debris = generate_debris(env.obj_shape[obj_name])          # malla, áreas y ópticas
         spec = bind_attitude(env.obj_attitude[obj_name], no_context)   # los objetivos no tienen cámara
         attitude = compute_attitude(spec, data[obj_name], sun_dir)
+        obj_attitude[obj_name] = attitude.DCM_b2i
 
         for obs_name in env.obs_keys
             photometry_data[(obs_name, obj_name)] = compute_apparent_magnitude(
                 data[obs_name], data[obj_name], sun_dir, debris, env.photometry_config, attitude.DCM_b2i)
         end
     end
-    return photometry_data
+    return photometry_data, obj_attitude
 end
 
 """
-    simulate_observers!(env, data, photometry_data, sun_dir, output_path) -> Dict
+    simulate_observers!(env, data, photometry_data, sun_dir, output_path) -> (Dict, Dict)
 
 Para cada observador: calcula la actitud del satélite y la orientación de su
 cámara (C_ci = C_cb · C_bi) y simula la cámara, que descarta los instantes con el
@@ -190,13 +195,16 @@ necesita aquí las trayectorias de los objetivos.
 - `output_path::AbstractString`: carpeta de resultados.
 
 # Devuelve
-- `Dict{Symbol, Dict{Symbol, Vector{LOSMeasurement}}}`: medidas LOS por observador y objetivo.
+- `(los_data, cam_dcm)`: medidas LOS por observador y objetivo
+  (`Dict{Symbol, Dict{Symbol, Vector{LOSMeasurement}}}`) y C_ci (ECI -> cámara) de cada
+  observador en cada instante, para `relative_vectors.csv`.
 
 # Excepciones
 - Las de `bind_attitude` (p. ej. objetivo de `tracking` inexistente) y de `camera_sim!`.
 """
 function simulate_observers!(env, data, photometry_data, sun_dir, output_path)
     los_data = Dict{Symbol, Dict{Symbol, Vector{LOSMeasurement}}}()
+    cam_dcm = Dict{Symbol, AbstractVector}()
 
     # Trayectorias de los objetivos por su nombre del JSON (sin "obj_"), para el modo "tracking"
     obj_trajs = Dict(String(k)[length("obj_")+1:end] => data[k] for k in env.obj_keys)
@@ -206,9 +214,10 @@ function simulate_observers!(env, data, photometry_data, sun_dir, output_path)
         context = (camera_mount = C_cb, objective_names = keys(obj_trajs), trajectories = obj_trajs)
         spec = bind_attitude(env.obs_attitude[obs_name], context)
         C_ci = camera_dcm_history(C_cb, compute_attitude(spec, data[obs_name], sun_dir))   # ECI -> cámara
+        cam_dcm[obs_name] = C_ci
         camera_sim!(data, los_data, photometry_data, C_ci, sun_dir, obs_name, env.obj_keys, output_path, env.camera_config)
     end
-    return los_data
+    return los_data, cam_dcm
 end
 
 """

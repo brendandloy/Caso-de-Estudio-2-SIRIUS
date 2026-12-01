@@ -19,6 +19,7 @@
 # Funciones:
 #   skew, quat_to_dcm, elementary_dcm, euler_to_dcm  : parametrizaciones -> DCM
 #   dcm_to_quat                                     : DCM -> cuaternión (fórmula del T6, diap. 36)
+#   dcm_to_quat_shepperd                            : DCM -> cuaternión sin singularidad (Shepperd), para salidas
 #   omega_matrix, quaternion_rate                   : cinemática del cuaternión (T6, diap. 49)
 #   attitude_substeps, quat_step                    : propagación paso a paso con RK4 y subpasos
 #   parse_orientation                               : lee "q" o "euler_deg" + "sequence" de un bloque
@@ -107,6 +108,58 @@ function dcm_to_quat(C::AbstractMatrix)
     f = 0.25 / q_eta
     q = SVector(q_eta, (C[2, 3] - C[3, 2]) * f, (C[3, 1] - C[1, 3]) * f, (C[1, 2] - C[2, 1]) * f)
     return q / norm(q)
+end
+
+"""
+    dcm_to_quat_shepperd(C) -> SVector{4,Float64}
+
+Cuaternión (escalar primero, `q_η ≥ 0`) de una DCM C_bi con el método de Shepperd (1978):
+de las cuatro cantidades
+
+    4 q_η² = 1 + tr C,   4 q_i² = 1 + 2 C_ii - tr C   (i = 1, 2, 3)
+
+se toma la mayor, que vale al menos 1 (su componente, al menos ½), y las otras tres se
+obtienen dividiendo por ella con las sumas y diferencias de los elementos de fuera de la
+diagonal (T6, diap. 36-37):
+
+    4 q_η q_1 = C23 - C32,   4 q_η q_2 = C31 - C13,   4 q_η q_3 = C12 - C21,
+    4 q_1 q_2 = C12 + C21,   4 q_1 q_3 = C13 + C31,   4 q_2 q_3 = C23 + C32.
+
+Por qué existe: `dcm_to_quat` (fórmula del T6) divide siempre por q_η = cos(φ/2) y da error
+cerca de φ = 180°; para escribir la actitud de un objeto en cada instante (`relative_vectors.csv`)
+hace falta una conversión válida para cualquier orientación.
+
+# Argumentos
+- `C::AbstractMatrix`: DCM 3 × 3 (C_bi, ortogonal y con determinante 1).
+
+# Devuelve
+- `SVector{4,Float64}` unitario con `q_η ≥ 0` (q y -q son la misma actitud).
+
+# Excepciones
+- Ninguna.
+
+# Ejemplo
+```julia
+dcm_to_quat_shepperd(elementary_dcm(3, π))   # ≈ [0, 0, 0, 1]: 180° alrededor de z, sin error
+```
+"""
+function dcm_to_quat_shepperd(C::AbstractMatrix)
+    tr_C = C[1, 1] + C[2, 2] + C[3, 3]
+    four_q2 = (1 + tr_C, 1 + 2C[1, 1] - tr_C, 1 + 2C[2, 2] - tr_C, 1 + 2C[3, 3] - tr_C)   # 4 q_k²
+    k = argmax(four_q2)
+    qk = 0.5 * sqrt(four_q2[k])
+    f = 0.25 / qk
+    q = if k == 1
+        SVector(qk, (C[2, 3] - C[3, 2]) * f, (C[3, 1] - C[1, 3]) * f, (C[1, 2] - C[2, 1]) * f)
+    elseif k == 2
+        SVector((C[2, 3] - C[3, 2]) * f, qk, (C[1, 2] + C[2, 1]) * f, (C[1, 3] + C[3, 1]) * f)
+    elseif k == 3
+        SVector((C[3, 1] - C[1, 3]) * f, (C[1, 2] + C[2, 1]) * f, qk, (C[2, 3] + C[3, 2]) * f)
+    else
+        SVector((C[1, 2] - C[2, 1]) * f, (C[1, 3] + C[3, 1]) * f, (C[2, 3] + C[3, 2]) * f, qk)
+    end
+    q = q / norm(q)
+    return q[1] < 0 ? -q : q                          # mismo convenio que dcm_to_quat: q_η ≥ 0
 end
 
 """

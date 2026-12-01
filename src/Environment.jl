@@ -7,6 +7,7 @@ using ..Transformations
 using ..Constants
 using ..Attitude: AttitudeSpec, parse_member_attitude    # lectura del bloque "attitude" de cada miembro
 using ..Attitude: camera_mount_block, parse_camera_mount # montaje de la cámara de cada observador (C_cb)
+using ..Attitude: dcm_to_quat_shepperd                   # actitud de los objetivos en relative_vectors.csv
 using ..Geometry: ShapeSpec, parse_member_shape          # lectura del bloque "shape" de cada objetivo
 using ..CameraSim: camera_intrinsics, sensor_fov_deg, sun_exclusion_deg   # lectura de camera_config
 
@@ -396,7 +397,129 @@ function build_los_df(los_meas, obs_name; has_nav_error::Bool)
 end
 
 
-function export_data_csvs!(data, los_meas, env; output_root=joinpath(@__DIR__, "..", "output"))
+"""
+    time_index(ts, t) -> Int
+
+Posición del instante `t` (s) en la malla de tiempos `ts` de una trayectoria.
+
+Por qué existe: las medidas LOS guardan el instante, no su índice, y todas las trayectorias
+comparten la malla 0:Δt:T.
+
+# Excepciones
+- `ErrorException`: si `t` no es un instante de la malla (tolerancia de 1 μs).
+"""
+function time_index(ts::AbstractVector, t::Real)
+    k = findfirst(τ -> abs(τ - t) <= 1e-6, ts)
+    k === nothing && error("time_index: t = $t s is not a sample of the trajectory.")
+    return k
+end
+
+"""
+    relative_geometry(r_obs, r_obj, C_ci, C_ib_obj, u_sun) -> NamedTuple
+
+Geometría relativa observador-objetivo en un instante (Memoria Nagoya, ec. 2.27 y 3.9):
+
+    ρ = r_obj - r_obs (ECI),   ρ_c = C_ci ρ (ejes cámara),   d = |ρ|,
+    α = arccos(û☉ · (-ρ/d))   (ángulo de fase: Sol y observador vistos desde el objetivo),
+
+y la actitud del objetivo como cuaternión de C_bi = C_ibᵀ (método de Shepperd).
+
+Por qué existe: son las columnas de referencia de `relative_vectors.csv`.
+
+# Argumentos
+- `r_obs`, `r_obj::AbstractVector`: posiciones del observador y del objetivo en ECI (km).
+- `C_ci::AbstractMatrix`: DCM ECI -> cámara del observador.
+- `C_ib_obj::AbstractMatrix`: DCM cuerpo -> ECI del objetivo (`DCM_b2i`).
+- `u_sun::AbstractVector`: dirección unitaria del Sol en ECI (geocéntrica; desde el objetivo
+  difiere menos de 0,003° hasta GEO).
+
+# Devuelve
+- `(rho_eci, rho_cam, range_km, phase_angle_deg, q_bi)`.
+
+# Excepciones
+- Ninguna (si los dos puntos coinciden, el ángulo de fase sale `NaN`).
+"""
+function relative_geometry(r_obs::AbstractVector, r_obj::AbstractVector, C_ci::AbstractMatrix,
+                           C_ib_obj::AbstractMatrix, u_sun::AbstractVector)
+    ρ = SVector{3,Float64}(r_obj - r_obs)
+    d = norm(ρ)
+    return (rho_eci = ρ, rho_cam = SVector{3,Float64}(C_ci * ρ), range_km = d,
+            phase_angle_deg = acosd(clamp(dot(u_sun, -ρ / d), -1.0, 1.0)),
+            q_bi = dcm_to_quat_shepperd(C_ib_obj'))
+end
+
+"""
+    build_relative_vectors_df(los_meas, obs_name, data, geometry; has_nav_error) -> DataFrame
+
+Tabla de vectores relativos observador-objetivo de una cámara: una fila por medida LOS
+(instante y objetivo visible), con
+- medidas (si `has_nav_error`): dirección con ruido en ejes cámara (`los_cam_*_meas`,
+  C_ci û) y en ECI (`los_eci_*_meas`);
+- `Vmag` (sin ruido) y la dirección del Sol en ECI (`sun_eci_*`);
+- referencia verdadera: ρ en ECI y en ejes cámara (km), distancia, ángulo de fase y
+  cuaternión C_bi del objetivo (escalar primero, `relative_geometry`).
+
+Por qué existe: es `relative_vectors.csv`, la salida sin imágenes para estimar la actitud
+(de los objetivos, con su pose o su curva de luz, o del observador) sin cruzar otros CSV.
+
+# Argumentos
+- `los_meas`: medidas de todos los observadores (`camera_sim!`).
+- `obs_name::Symbol`: observador.
+- `data::Dict{Symbol,TrajectoryData}`: trayectorias propagadas.
+- `geometry`: `(sun_dir, C_ci, attitude_b2i)`: dirección del Sol, C_ci de cada observador y
+  C_ib de cada objetivo, una por instante.
+- `has_nav_error::Bool`: añadir las columnas `*_meas`.
+
+# Devuelve
+- `DataFrame` (vacío, con las columnas, si el observador no tiene medidas).
+
+# Excepciones
+- `ErrorException`: si una medida no cae en la malla de tiempos (`time_index`).
+"""
+function build_relative_vectors_df(los_meas, obs_name::Symbol, data, geometry; has_nav_error::Bool)
+    meas = haskey(los_meas, obs_name) ? los_meas[obs_name] : Dict{Symbol, Vector{LOSMeasurement}}()
+    pairs = [(obj, m) for (obj, list) in meas for m in list]
+    obs, C_ci = data[obs_name], geometry.C_ci[obs_name]
+    ks = Int[time_index(obs.t, m.t) for (_, m) in pairs]
+    geo = [relative_geometry(obs.r[k], data[obj].r[k], C_ci[k], geometry.attitude_b2i[obj][k], geometry.sun_dir[k])
+           for ((obj, _), k) in zip(pairs, ks)]
+
+    df = DataFrame(t = Float64[m.t for (_, m) in pairs], obj_name = String[String(obj) for (obj, _) in pairs])
+    if has_nav_error
+        u_eci = SVector{3,Float64}[m.dir_meas for (_, m) in pairs]
+        u_cam = SVector{3,Float64}[C_ci[k] * u for (k, u) in zip(ks, u_eci)]
+        df.los_cam_x_meas = component(u_cam, 1); df.los_cam_y_meas = component(u_cam, 2); df.los_cam_z_meas = component(u_cam, 3)
+        df.los_eci_x_meas = component(u_eci, 1); df.los_eci_y_meas = component(u_eci, 2); df.los_eci_z_meas = component(u_eci, 3)
+    end
+    sun = SVector{3,Float64}[geometry.sun_dir[k] for k in ks]
+    ρ, ρc = SVector{3,Float64}[g.rho_eci for g in geo], SVector{3,Float64}[g.rho_cam for g in geo]
+    q = SVector{4,Float64}[g.q_bi for g in geo]
+    df.Vmag = Float64[m.Vmag for (_, m) in pairs]
+    df.sun_eci_x = component(sun, 1); df.sun_eci_y = component(sun, 2); df.sun_eci_z = component(sun, 3)
+    df.rho_eci_x_true = component(ρ, 1); df.rho_eci_y_true = component(ρ, 2); df.rho_eci_z_true = component(ρ, 3)
+    df.rho_cam_x_true = component(ρc, 1); df.rho_cam_y_true = component(ρc, 2); df.rho_cam_z_true = component(ρc, 3)
+    df.range_km_true = Float64[g.range_km for g in geo]
+    df.phase_angle_deg_true = Float64[g.phase_angle_deg for g in geo]
+    df.q_bi_eta_true = component(q, 1); df.q_bi_1_true = component(q, 2); df.q_bi_2_true = component(q, 3); df.q_bi_3_true = component(q, 4)
+    return df
+end
+
+"""
+    export_data_csvs!(data, los_meas, env, geometry; output_root) -> Nothing
+
+Escribe los CSV de la simulación: `rso_states.csv` en `output_root` y, por cada observador,
+`state_measurements.csv`, `los_measurements.csv` y `relative_vectors.csv` en su carpeta.
+
+# Argumentos
+- `data`, `los_meas`: trayectorias y medidas LOS de la simulación.
+- `env`: configuración leída con `load_config`.
+- `geometry`: `(sun_dir, C_ci, attitude_b2i)` (ver `build_relative_vectors_df`).
+- `output_root`: carpeta de resultados.
+
+# Devuelve
+- `nothing`.
+"""
+function export_data_csvs!(data, los_meas, env, geometry; output_root=joinpath(@__DIR__, "..", "output"))
 
     has_nav_error = env.navigation_error_flag
 
@@ -413,6 +536,9 @@ function export_data_csvs!(data, los_meas, env; output_root=joinpath(@__DIR__, "
 
         los_df = build_los_df(los_meas, obs_name; has_nav_error=has_nav_error)
         CSV.write(joinpath(outdir, "los_measurements.csv"), los_df; delim=';')
+
+        vectors_df = build_relative_vectors_df(los_meas, obs_name, data, geometry; has_nav_error=has_nav_error)
+        CSV.write(joinpath(outdir, "relative_vectors.csv"), vectors_df; delim=';')
     end
 
     return nothing
