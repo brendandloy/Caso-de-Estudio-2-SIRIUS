@@ -18,8 +18,7 @@
 #
 # Funciones:
 #   skew, quat_to_dcm, elementary_dcm, euler_to_dcm  : parametrizaciones -> DCM
-#   dcm_to_quat                                     : DCM -> cuaternión (fórmula del T6, diap. 36)
-#   dcm_to_quat_shepperd                            : DCM -> cuaternión sin singularidad (Shepperd), para salidas
+#   dcm_to_quat                                     : DCM -> cuaternión, cualquier actitud (Markley, ec. 2.135)
 #   omega_matrix, quaternion_rate                   : cinemática del cuaternión (T6, diap. 49)
 #   attitude_substeps, quat_step                    : propagación paso a paso con RK4 y subpasos
 #   parse_orientation                               : lee "q" o "euler_deg" + "sequence" de un bloque
@@ -31,10 +30,6 @@ skew(v::AbstractVector) = @SMatrix [0.0 -v[3] v[2]; v[3] 0.0 -v[1]; -v[2] v[1] 0
 
 # Tolerancia para aceptar un cuaternión escrito a mano como unitario (luego se normaliza)
 const QUAT_NORM_TOL = 1e-3
-
-# q_η mínimo para pasar de DCM a cuaternión con la fórmula del T6 (divide por q_η).
-# 1e-3 equivale a un giro a ≈ 0.11° de 180°; por encima, el error de q_v es < 1e-12
-const QUAT_ETA_MIN = 1e-3
 
 """
     quat_to_dcm(q) -> SMatrix{3,3,Float64,9}
@@ -76,90 +71,55 @@ end
 """
     dcm_to_quat(C) -> SVector{4,Float64}
 
-Cuaternión (escalar primero, `q_η > 0`) de una DCM C_bi con la fórmula del T6 (diap. 36):
+Cuaternión (escalar primero, `q_η ≥ 0`) de una DCM C_bi con el algoritmo de Markley
+(Markley y Crassidis, 2014, sec. 2.9.3, ec. 2.135), válido para cualquier actitud.
 
-    q_η = ½ √(1 + tr C),    q_v = [C23 - C32, C31 - C13, C12 - C21] / (4 q_η)
+Por qué existe: la fórmula del T6 (diap. 36) divide por q_η = cos(φ/2) y falla cerca de
+φ = 180°, que en `pointing` o `fixed` en LVLH se alcanza una vez por órbita.
 
-La fórmula divide por q_η = cos(φ/2), que vale 0 en un giro de φ = 180°: cerca de ahí
-q_v pierde precisión (≈ ε/q_η²), así que por debajo de `QUAT_ETA_MIN` se da un error
-en lugar de un resultado impreciso o NaN. Solo afecta a la actitud inicial escrita con
-ángulos de Euler; si se da como `q`, no se convierte (ver `initial_quaternion`).
+Con los elementos de C se forman cuatro vectores, cada uno igual a 4 q_k q:
 
-# Argumentos
-- `C::AbstractMatrix`: DCM 3 × 3 (C_bi, ortogonal y con determinante 1).
+    [1 + tr C,    C23 - C32,         C31 - C13,         C12 - C21      ] = 4 q_η q
+    [C23 - C32,   1 + 2C11 - tr C,   C12 + C21,         C13 + C31      ] = 4 q_1 q
+    [C31 - C13,   C21 + C12,         1 + 2C22 - tr C,   C23 + C32      ] = 4 q_2 q
+    [C12 - C21,   C31 + C13,         C32 + C23,         1 + 2C33 - tr C] = 4 q_3 q
 
-# Devuelve
-- `SVector{4,Float64}` unitario con `q_η > 0` (q y -q son la misma actitud).
+y se normaliza el de mayor |q_k|: el de q_η si tr C es el mayor de tr C, C11, C22 y C33, o
+el de q_i si lo es C_ii. Con el primero se recupera la fórmula del T6.
 
-# Excepciones
-- `ErrorException`: si `q_η < QUAT_ETA_MIN` (giro a menos de ≈ 0.1° de 180°).
-
-# Ejemplo
-```julia
-dcm_to_quat(elementary_dcm(3, π/2))      # ≈ [0.7071, 0, 0, 0.7071]
-```
-"""
-function dcm_to_quat(C::AbstractMatrix)
-    tr_C = C[1, 1] + C[2, 2] + C[3, 3]
-    q_eta = 0.5 * sqrt(max(0.0, 1 + tr_C))                # max: el redondeo puede dar 1 + tr C ≈ -1e-16
-    q_eta >= QUAT_ETA_MIN || error("Rotation too close to 180° (q_η = $(round(q_eta, sigdigits = 3))): " *
-        "the T6 formula divides by q_η. Give the orientation as a quaternion 'q' instead.")
-
-    f = 0.25 / q_eta
-    q = SVector(q_eta, (C[2, 3] - C[3, 2]) * f, (C[3, 1] - C[1, 3]) * f, (C[1, 2] - C[2, 1]) * f)
-    return q / norm(q)
-end
-
-"""
-    dcm_to_quat_shepperd(C) -> SVector{4,Float64}
-
-Cuaternión (escalar primero, `q_η ≥ 0`) de una DCM C_bi con el método de Shepperd (1978):
-de las cuatro cantidades
-
-    4 q_η² = 1 + tr C,   4 q_i² = 1 + 2 C_ii - tr C   (i = 1, 2, 3)
-
-se toma la mayor, que vale al menos 1 (su componente, al menos ½), y las otras tres se
-obtienen dividiendo por ella con las sumas y diferencias de los elementos de fuera de la
-diagonal (T6, diap. 36-37):
-
-    4 q_η q_1 = C23 - C32,   4 q_η q_2 = C31 - C13,   4 q_η q_3 = C12 - C21,
-    4 q_1 q_2 = C12 + C21,   4 q_1 q_3 = C13 + C31,   4 q_2 q_3 = C23 + C32.
-
-Por qué existe: `dcm_to_quat` (fórmula del T6) divide siempre por q_η = cos(φ/2) y da error
-cerca de φ = 180°; para escribir la actitud de un objeto en cada instante (`relative_vectors.csv`)
-hace falta una conversión válida para cualquier orientación.
+Signo: q y -q son la misma actitud; se devuelve el de q_η ≥ 0 (Markley y Crassidis, 2014,
+p. 47). Así cada actitud tiene un único q, pero una actitud que varía de forma continua
+cambia de signo al cruzar q_η = 0. Para comparar actitudes, usar |q₁ · q₂|.
 
 # Argumentos
 - `C::AbstractMatrix`: DCM 3 × 3 (C_bi, ortogonal y con determinante 1).
 
 # Devuelve
-- `SVector{4,Float64}` unitario con `q_η ≥ 0` (q y -q son la misma actitud).
+- `SVector{4,Float64}` unitario con `q_η ≥ 0`.
 
 # Excepciones
 - Ninguna.
 
 # Ejemplo
 ```julia
-dcm_to_quat_shepperd(elementary_dcm(3, π))   # ≈ [0, 0, 0, 1]: 180° alrededor de z, sin error
+dcm_to_quat(elementary_dcm(3, π/2))      # ≈ [0.7071, 0, 0, 0.7071]
+dcm_to_quat(elementary_dcm(3, π))        # ≈ [0, 0, 0, 1]: 180° alrededor de z
 ```
 """
-function dcm_to_quat_shepperd(C::AbstractMatrix)
+function dcm_to_quat(C::AbstractMatrix)
     tr_C = C[1, 1] + C[2, 2] + C[3, 3]
-    four_q2 = (1 + tr_C, 1 + 2C[1, 1] - tr_C, 1 + 2C[2, 2] - tr_C, 1 + 2C[3, 3] - tr_C)   # 4 q_k²
-    k = argmax(four_q2)
-    qk = 0.5 * sqrt(four_q2[k])
-    f = 0.25 / qk
-    q = if k == 1
-        SVector(qk, (C[2, 3] - C[3, 2]) * f, (C[3, 1] - C[1, 3]) * f, (C[1, 2] - C[2, 1]) * f)
+    k = argmax((tr_C, C[1, 1], C[2, 2], C[3, 3]))     # 1: mayor |q_η|; 2-4: mayor |q_i|, i = k - 1
+    v = if k == 1
+        SVector(1 + tr_C, C[2, 3] - C[3, 2], C[3, 1] - C[1, 3], C[1, 2] - C[2, 1])
     elseif k == 2
-        SVector((C[2, 3] - C[3, 2]) * f, qk, (C[1, 2] + C[2, 1]) * f, (C[1, 3] + C[3, 1]) * f)
+        SVector(C[2, 3] - C[3, 2], 1 + 2C[1, 1] - tr_C, C[1, 2] + C[2, 1], C[1, 3] + C[3, 1])
     elseif k == 3
-        SVector((C[3, 1] - C[1, 3]) * f, (C[1, 2] + C[2, 1]) * f, qk, (C[2, 3] + C[3, 2]) * f)
+        SVector(C[3, 1] - C[1, 3], C[2, 1] + C[1, 2], 1 + 2C[2, 2] - tr_C, C[2, 3] + C[3, 2])
     else
-        SVector((C[1, 2] - C[2, 1]) * f, (C[1, 3] + C[3, 1]) * f, (C[2, 3] + C[3, 2]) * f, qk)
+        SVector(C[1, 2] - C[2, 1], C[3, 1] + C[1, 3], C[3, 2] + C[2, 3], 1 + 2C[3, 3] - tr_C)
     end
-    q = q / norm(q)
-    return q[1] < 0 ? -q : q                          # mismo convenio que dcm_to_quat: q_η ≥ 0
+    q = v / norm(v)                                   # v = 4 q_k q
+    return q[1] < 0 ? -q : q                          # hemisferio q_η ≥ 0
 end
 
 """

@@ -7,7 +7,7 @@ using ..Transformations
 using ..Constants
 using ..Attitude: AttitudeSpec, parse_member_attitude    # lectura del bloque "attitude" de cada miembro
 using ..Attitude: camera_mount_block, parse_camera_mount # montaje de la cámara de cada observador (C_cb)
-using ..Attitude: dcm_to_quat_shepperd                   # actitud de los objetivos en relative_vectors.csv
+using ..Attitude: dcm_to_quat                            # actitud de los objetivos en relative_vectors.csv
 using ..Geometry: ShapeSpec, parse_member_shape          # lectura del bloque "shape" de cada objetivo
 using ..CameraSim: camera_intrinsics, sensor_fov_deg, sun_exclusion_deg   # lectura de camera_config
 
@@ -422,7 +422,7 @@ Geometría relativa observador-objetivo en un instante (Memoria Nagoya, ec. 2.27
     ρ = r_obj - r_obs (ECI),   ρ_c = C_ci ρ (ejes cámara),   d = |ρ|,
     α = arccos(û☉ · (-ρ/d))   (ángulo de fase: Sol y observador vistos desde el objetivo),
 
-y la actitud del objetivo como cuaternión de C_bi = C_ibᵀ (método de Shepperd).
+y la actitud del objetivo como cuaternión de C_bi = C_ibᵀ (algoritmo de Markley).
 
 Por qué existe: son las columnas de referencia de `relative_vectors.csv`.
 
@@ -445,7 +445,7 @@ function relative_geometry(r_obs::AbstractVector, r_obj::AbstractVector, C_ci::A
     d = norm(ρ)
     return (rho_eci = ρ, rho_cam = SVector{3,Float64}(C_ci * ρ), range_km = d,
             phase_angle_deg = acosd(clamp(dot(u_sun, -ρ / d), -1.0, 1.0)),
-            q_bi = dcm_to_quat_shepperd(C_ib_obj'))
+            q_bi = dcm_to_quat(C_ib_obj'))
 end
 
 """

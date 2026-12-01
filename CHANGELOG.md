@@ -7,12 +7,15 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 ### 2026-12-01 (vectores relativos observador-objetivo)
 #### Añadido
 - `relative_vectors.csv` por observador: la salida sin imágenes para estimar la actitud. Por cada medida LOS, la dirección medida en ejes cámara y en ECI, la magnitud V, la dirección del Sol y, como referencia verdadera, el vector relativo en ECI y en ejes cámara, la distancia, el ángulo de fase y la actitud del RSO como cuaternión. Con `image_generation_flag = false` es el resultado principal.
-- `Attitude.dcm_to_quat_shepperd`: DCM → cuaternión con el método de Shepperd, sin singularidad en giros de 180°.
 - `Environment.build_relative_vectors_df`, `relative_geometry` y `time_index`.
 - `test/test_environment.jl`.
 
 #### Cambiado
 - `compute_targets_photometry` devuelve también la actitud de los objetivos y `simulate_observers!` la orientación C_ci de cada cámara; `export_data_csvs!` recibe esa geometría.
+- `dcm_to_quat` usa el algoritmo de Markley (Markley y Crassidis, 2014, ec. 2.135) en lugar de la fórmula del T6, que divide por q_η = cos(φ/2) y fallaba cerca de 180°. Vale para cualquier actitud y devuelve el cuaternión con q_η ≥ 0. En `spin`, la actitud inicial con ángulos de Euler ya no da error en giros de 180°. Los resultados solo cambian por redondeo (~1e-16).
+
+#### Eliminado
+- `QUAT_ETA_MIN` (umbral de error de la fórmula del T6), que ya no hace falta.
 
 ### 2026-11-18 (penumbra con la función de sombra)
 #### Añadido

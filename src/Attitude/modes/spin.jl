@@ -89,11 +89,11 @@ end
     initial_quaternion(b, C_bi0, who) -> SVector{4,Float64}
 
 Cuaternión inicial del modo `spin`: el `q` del bloque tal cual (normalizado), o el de la
-DCM con la fórmula del T6 (`dcm_to_quat`) si la actitud se dio con ángulos de Euler. Sin
-actitud inicial, la identidad (ejes cuerpo = ECI).
+DCM (`dcm_to_quat`) si la actitud se dio con ángulos de Euler. Sin actitud inicial, la
+identidad (ejes cuerpo = ECI).
 
-Por qué existe: el `q` del usuario no se convierte a DCM y de vuelta, así un giro de 180°
-escrito como cuaternión no pasa por la fórmula del T6, que divide por q_η ≈ 0.
+Por qué existe: el `q` del usuario no se convierte a DCM y de vuelta, así se conserva el
+signo que escribió.
 
 # Argumentos
 - `b::Dict{String,Any}`: bloque `attitude` (ya validado por `parse_orientation`).
@@ -104,7 +104,7 @@ escrito como cuaternión no pasa por la fórmula del T6, que divide por q_η ≈
 - `SVector{4,Float64}` unitario (C_bi, escalar primero).
 
 # Excepciones
-- `ErrorException`: si los ángulos de Euler dan un giro a menos de ≈ 0.1° de 180°.
+- Ninguna.
 """
 function initial_quaternion(b::Dict{String,Any}, C_bi0, who::AbstractString)
     C_bi0 === nothing && return SVector(1.0, 0.0, 0.0, 0.0)
@@ -112,11 +112,7 @@ function initial_quaternion(b::Dict{String,Any}, C_bi0, who::AbstractString)
         q = SVector{4,Float64}(getvec(b, "q", 4, who))
         return q / norm(q)
     end
-    try
-        return dcm_to_quat(C_bi0)
-    catch err
-        err isa ErrorException ? error("$who: " * err.msg) : rethrow()
-    end
+    return dcm_to_quat(C_bi0)
 end
 
 """

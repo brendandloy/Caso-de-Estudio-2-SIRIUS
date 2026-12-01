@@ -2,7 +2,7 @@
 # test_attitude.jl
 #
 # Pruebas del módulo Attitude: convenciones del Tema 6: Attitude Kinematics (también
-# DCM -> cuaternión con la fórmula del T6 y con el método de Shepperd), 
+# DCM -> cuaternión con el algoritmo de Markley), 
 # compatibilidad con el antiguo propagate_attitude, comportamiento de cada modo,
 # montaje de la cámara (C_cb) y orientación de la imagen.
 #
@@ -210,27 +210,28 @@ maxerr(A1, A2) = maximum(maximum(abs.(a - b)) for (a, b) in zip(A1, A2))
         ω = SVector(0.3, -0.2, 0.5)
         @test A.omega_matrix(ω)^2 ≈ -dot(ω, ω) * I
 
-        # DCM -> cuaternión -> DCM con la fórmula del T6 (diap. 36), lejos de 180° (q_η > 0.01)
+        # DCM -> cuaternión (Markley, ec. 2.135): ida y vuelta con 1000 actitudes al azar y q_η ≥ 0
         rng = MersenneTwister(2)
-        qs = filter(q -> q[1] > 0.01, [A.random_quaternion(rng) for _ in 1:1000])
+        qs = [A.random_quaternion(rng) for _ in 1:1000]
         @test all(isapprox(A.quat_to_dcm(A.dcm_to_quat(A.quat_to_dcm(q))), A.quat_to_dcm(q); atol = 1e-12) for q in qs)
+        @test all(A.dcm_to_quat(A.quat_to_dcm(q))[1] >= 0 for q in qs)
+
+        # Las cuatro ramas: identidad (mayor |q_η|) y 180° alrededor de x, y, z (mayor |q_i|)
+        @test A.dcm_to_quat(A.elementary_dcm(1, 0.0)) ≈ SVector(1.0, 0.0, 0.0, 0.0)
+        @test all(A.dcm_to_quat(A.elementary_dcm(i, π)) ≈ SVector(ntuple(j -> j == i + 1 ? 1.0 : 0.0, 4)) for i in 1:3)
         @test A.dcm_to_quat(A.elementary_dcm(3, π/2)) ≈ SVector(cosd(45), 0, 0, sind(45))
 
-        # Giro de 180° (q_η = 0): la fórmula del T6 divide por q_η, así que da error
-        q180 = SVector(0.0, 0.0, 1.0, 0.0)                              # 180° alrededor de y
-        @test_throws ErrorException A.dcm_to_quat(A.quat_to_dcm(q180))
+        # A 1e-9 de 180° (q_η = 1e-9), donde la fórmula del T6 perdía toda la precisión
+        q_near = normalize(SVector(1e-9, 0.0, 1.0, 0.0))
+        @test A.dcm_to_quat(A.quat_to_dcm(q_near)) ≈ q_near atol = 1e-12
 
-        # Shepperd: vale para cualquier actitud, también cerca de 180°, y da q_η ≥ 0
-        qs_all = [A.random_quaternion(rng) for _ in 1:1000]
-        @test all(isapprox(A.quat_to_dcm(A.dcm_to_quat_shepperd(A.quat_to_dcm(q))), A.quat_to_dcm(q); atol = 1e-12) for q in qs_all)
-        @test all(A.dcm_to_quat_shepperd(A.quat_to_dcm(q))[1] >= 0 for q in qs_all)
-        @test A.dcm_to_quat_shepperd(A.quat_to_dcm(q180)) ≈ q180
-        @test A.dcm_to_quat_shepperd(A.elementary_dcm(3, π/2)) ≈ SVector(cosd(45), 0, 0, sind(45))
-        # En spin, el mismo giro dado como "q" no pasa por la fórmula; con Euler, error claro
+        # En spin, un giro de 180° vale dado como "q" o con ángulos de Euler
+        q180 = SVector(0.0, 0.0, 1.0, 0.0)                              # 180° alrededor de y
         s180 = parse_attitude(Dict("type" => "spin", "w_deg_s" => 0, "q" => [0, 0, 1, 0]), "deb")
         @test compute_attitude(s180, TRAJ, SUN).DCM_b2i[1] ≈ A.quat_to_dcm(q180)'
-        @test_throws ErrorException parse_attitude(Dict("type" => "spin", "w_deg_s" => 0,
-                                                        "euler_deg" => [180, 0, 0], "sequence" => "321"), "deb")
+        s180_euler = parse_attitude(Dict("type" => "spin", "w_deg_s" => 0,
+                                         "euler_deg" => [180, 0, 0], "sequence" => "321"), "deb")
+        @test compute_attitude(s180_euler, TRAJ, SUN).DCM_b2i[1] ≈ A.elementary_dcm(3, π)'
 
         # RK4 paso a paso ≈ solución analítica de salto único C_ib(t) = C_ib(0)·R(ê, ωt) (ω constante).
         # Un día a 4 °/s son ≈ 3.5e5 subpasos de 1°: error esperado ≈ 1.5e-7

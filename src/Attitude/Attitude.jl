@@ -56,7 +56,7 @@ module Attitude
 export AttitudeSpec, register_attitude!, parse_attitude, parse_member_attitude
 export compute_attitude, attitude_block, bind_attitude
 export camera_mount_block, parse_camera_mount, camera_dcm_history
-export dcm_to_quat_shepperd             # DCM -> cuaternión para las salidas (relative_vectors.csv)
+export dcm_to_quat                      # DCM -> cuaternión para las salidas (relative_vectors.csv)
 
 using ..Types: AttitudeData, TrajectoryData
 using ..Parameters: RANDOM_W_RANGE_DEG_S         # rango de |ω| del modo "random" (parámetro maestro)
