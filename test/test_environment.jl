@@ -3,7 +3,7 @@
 #
 # Pruebas de las tablas de salida de Environment con casos calculados a mano:
 # geometría relativa observador-objetivo (vector en ECI y en ejes cámara, distancia,
-# ángulo de fase, cuaternión del objetivo) y relative_vectors.csv (instante de cada
+# ángulo de fase, cuaterniones del objetivo y de la cámara) y relative_vectors.csv (instante de cada
 # medida, dirección medida en ejes cámara, columnas con y sin error de medida).
 #
 # Uso (desde la raíz del repositorio):
@@ -51,6 +51,7 @@ const C_Y = @SMatrix [1.0 0 0; 0 0 -1; 0 1 0]          # cámara con el eje ópt
         @test g.range_km ≈ 100.0
         @test g.phase_angle_deg ≈ 90.0                      # Sol en +x, observador en -y desde el objetivo
         @test g.q_bi ≈ SVector(1.0, 0, 0, 0)
+        @test g.q_ci ≈ SVector(cosd(45), -sind(45), 0, 0)    # C_Y = C_x(-90°)
 
         # Objetivo girado 90° alrededor de z (C_bi = C_z(90°), C_ib = C_biᵀ) y Sol detrás del observador
         g = E.relative_geometry(r_obs, r_obj, C_Y, Attitude.elementary_dcm(3, π/2)', SVector(0.0, -1, 0))
@@ -78,7 +79,7 @@ const C_Y = @SMatrix [1.0 0 0; 0 0 -1; 0 1 0]          # cámara con el eje ópt
         @test !hasproperty(df, :los_cam_x_meas) && hasproperty(df, :rho_cam_z_true)
         df_empty = E.build_relative_vectors_df(Dict{Symbol, Dict{Symbol, Vector{LOSMeasurement}}}(), :obs, data, geometry;
                                             has_nav_error = true)
-        @test nrow(df_empty) == 0 && hasproperty(df_empty, :q_bi_eta_true)
+        @test nrow(df_empty) == 0 && hasproperty(df_empty, :q_ci_eta_true)
 
         # Un instante que no está en la malla da error
         @test_throws ErrorException E.time_index([0.0, 120.0], 60.0)

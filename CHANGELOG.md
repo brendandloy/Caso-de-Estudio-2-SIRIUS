@@ -6,7 +6,7 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 
 ### 2026-12-01 (vectores relativos observador-objetivo)
 #### Añadido
-- `relative_vectors.csv` por observador: la salida sin imágenes para estimar la actitud. Por cada medida LOS, la dirección medida en ejes cámara y en ECI, la magnitud V, la dirección del Sol y, como referencia verdadera, el vector relativo en ECI y en ejes cámara, la distancia, el ángulo de fase y la actitud del RSO como cuaternión. Con `image_generation_flag = false` es el resultado principal.
+- `relative_vectors.csv` por observador: la salida sin imágenes para estimar la actitud. Por cada medida LOS, la dirección medida en ejes cámara y en ECI, la magnitud V, la dirección del Sol y, como referencia verdadera, el vector relativo en ECI y en ejes cámara, la distancia, el ángulo de fase, la actitud del RSO y la orientación de la cámara como cuaterniones (con las dos se obtiene la actitud del RSO respecto a la cámara). Con `image_generation_flag = false` es el resultado principal.
 - `Environment.build_relative_vectors_df`, `relative_geometry` y `time_index`.
 - `test/test_environment.jl`.
 

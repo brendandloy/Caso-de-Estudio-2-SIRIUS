@@ -417,12 +417,13 @@ end
 """
     relative_geometry(r_obs, r_obj, C_ci, C_ib_obj, u_sun) -> NamedTuple
 
-Geometría relativa observador-objetivo en un instante (Memoria Nagoya, ec. 2.27 y 3.9):
+Geometría relativa observador-objetivo en un instante (Memoria Nagoya, ec. 2.3 y 2.27):
 
     ρ = r_obj - r_obs (ECI),   ρ_c = C_ci ρ (ejes cámara),   d = |ρ|,
     α = arccos(û☉ · (-ρ/d))   (ángulo de fase: Sol y observador vistos desde el objetivo),
 
-y la actitud del objetivo como cuaternión de C_bi = C_ibᵀ (algoritmo de Markley).
+y las actitudes del objetivo (C_bi = C_ibᵀ) y de la cámara (C_ci) como cuaterniones (algoritmo de
+Markley). Con las dos se obtiene la del objetivo respecto a la cámara (pose): C_cb = C_ci C_ib.
 
 Por qué existe: son las columnas de referencia de `relative_vectors.csv`.
 
@@ -434,7 +435,7 @@ Por qué existe: son las columnas de referencia de `relative_vectors.csv`.
   difiere menos de 0,003° hasta GEO).
 
 # Devuelve
-- `(rho_eci, rho_cam, range_km, phase_angle_deg, q_bi)`.
+- `(rho_eci, rho_cam, range_km, phase_angle_deg, q_bi, q_ci)`.
 
 # Excepciones
 - Ninguna (si los dos puntos coinciden, el ángulo de fase sale `NaN`).
@@ -445,7 +446,7 @@ function relative_geometry(r_obs::AbstractVector, r_obj::AbstractVector, C_ci::A
     d = norm(ρ)
     return (rho_eci = ρ, rho_cam = SVector{3,Float64}(C_ci * ρ), range_km = d,
             phase_angle_deg = acosd(clamp(dot(u_sun, -ρ / d), -1.0, 1.0)),
-            q_bi = dcm_to_quat(C_ib_obj'))
+            q_bi = dcm_to_quat(C_ib_obj'), q_ci = dcm_to_quat(C_ci))
 end
 
 """
@@ -457,7 +458,7 @@ Tabla de vectores relativos observador-objetivo de una cámara: una fila por med
   C_ci û) y en ECI (`los_eci_*_meas`);
 - `Vmag` (sin ruido) y la dirección del Sol en ECI (`sun_eci_*`);
 - referencia verdadera: ρ en ECI y en ejes cámara (km), distancia, ángulo de fase y
-  cuaternión C_bi del objetivo (escalar primero, `relative_geometry`).
+  cuaterniones C_bi del objetivo y C_ci de la cámara (escalar primero, `relative_geometry`).
 
 Por qué existe: es `relative_vectors.csv`, la salida sin imágenes para estimar la actitud
 (de los objetivos, con su pose o su curva de luz, o del observador) sin cruzar otros CSV.
@@ -493,7 +494,7 @@ function build_relative_vectors_df(los_meas, obs_name::Symbol, data, geometry; h
     end
     sun = SVector{3,Float64}[geometry.sun_dir[k] for k in ks]
     ρ, ρc = SVector{3,Float64}[g.rho_eci for g in geo], SVector{3,Float64}[g.rho_cam for g in geo]
-    q = SVector{4,Float64}[g.q_bi for g in geo]
+    q, qc = SVector{4,Float64}[g.q_bi for g in geo], SVector{4,Float64}[g.q_ci for g in geo]
     df.Vmag = Float64[m.Vmag for (_, m) in pairs]
     df.sun_eci_x = component(sun, 1); df.sun_eci_y = component(sun, 2); df.sun_eci_z = component(sun, 3)
     df.rho_eci_x_true = component(ρ, 1); df.rho_eci_y_true = component(ρ, 2); df.rho_eci_z_true = component(ρ, 3)
@@ -501,6 +502,7 @@ function build_relative_vectors_df(los_meas, obs_name::Symbol, data, geometry; h
     df.range_km_true = Float64[g.range_km for g in geo]
     df.phase_angle_deg_true = Float64[g.phase_angle_deg for g in geo]
     df.q_bi_eta_true = component(q, 1); df.q_bi_1_true = component(q, 2); df.q_bi_2_true = component(q, 3); df.q_bi_3_true = component(q, 4)
+    df.q_ci_eta_true = component(qc, 1); df.q_ci_1_true = component(qc, 2); df.q_ci_2_true = component(qc, 3); df.q_ci_3_true = component(qc, 4)
     return df
 end
 
