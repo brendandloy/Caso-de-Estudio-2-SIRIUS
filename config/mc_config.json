@@ -1,12 +1,12 @@
 {
-  "n_runs": 100,
+  "n_runs": 20,
   "base_seed": 20260819,
   "make_plots": true,
 
   "sim_script": "../scripts/main.jl",
   "ukf_script": "../scripts/Kalman_RSO.jl",
 
-  "sim_base_config": "legacy/config _cross_e.json",
+  "sim_spec": "specs/ejemplo_kalman.json",
   "ukf_base_config": "kalman_config.json",
   "output_root": "../output",
 

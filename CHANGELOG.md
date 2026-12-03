@@ -9,7 +9,11 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 - `config/specs/ejemplo_kalman.json`: el escenario del antiguo `config/legacy/config _cross_e.json` (cinco cámaras en LEO polar apuntando a +y de ECI y cuatro objetivos en órbitas keplerianas) en formato de spec, para el filtro de Kalman y el Monte Carlo.
 
 #### Cambiado
+- `scripts/MonteCarlo.jl` y `config/mc_config.json`: el escenario se define con una spec (`"sim_spec"`, en lugar de `"sim_base_config"` con un JSON del formato antiguo, que ya no se podía simular); el JSON completo se genera una vez y se guarda con los resultados. 20 ejecuciones por defecto (antes 100). Los resultados van a `output/montecarlo/<spec>/`, que se reescribe en cada Monte Carlo (antes, una carpeta `output/MC-<n>/` nueva cada vez), con una subcarpeta por ejecución (`runs/run-001/sim`, `runs/run-001/kalman_obs-02`…).
 - `config/kalman_config.json`: objetivo `deb_cross` (`deb_perp` solo se ve 26 s), medidas con V ≤ 10 (el límite de la cámara; con 8 el arco se queda en 2 min) y σ de navegación de los observadores de 15 m y 0,02 m/s, la misma que usa la simulación por defecto. Con 0,5 km el filtro no converge: el error de navegación es un sesgo y el filtro lo trata como ruido independiente en cada medida.
+
+#### Eliminado
+- `config/legacy/`: configuraciones del formato anterior. El Monte Carlo era lo último que las usaba; el escenario que se sigue usando está traducido en `ejemplo_kalman.json`.
 
 ### 2026-12-01 (vectores relativos observador-objetivo)
 #### Añadido

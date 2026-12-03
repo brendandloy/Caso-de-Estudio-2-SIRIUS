@@ -62,6 +62,8 @@ La primera ejecución tras clonar el repositorio o cambiar `src/` tarda más por
 
 Filtro de Kalman (UKF) sobre las medidas LOS de una simulación ya hecha: `julia --project=. scripts/Kalman_RSO.jl output/ejemplo_kalman config/kalman_config.json output/ejemplo_kalman/kalman`. `config/kalman_config.json` está preparado para `ejemplo_kalman.json`: objetivo `deb_cross`, cámaras `cam1`–`cam5`, medidas con V ≤ 10 y la misma σ de navegación de los observadores que la simulación (15 m y 0,02 m/s, los valores por defecto de `DEFAULT_MEMBER_FIELDS`). Si se cambia la σ de navegación de la spec, hay que cambiarla también aquí.
 
+Monte Carlo del filtro: `julia --project=. scripts/MonteCarlo.jl [config/mc_config.json]`. Genera una vez el escenario de la spec `sim_spec` (`ejemplo_kalman.json`) y repite `n_runs` veces (20 por defecto) la simulación y el filtro con 2, 3, 4 y 5 cámaras; cada ejecución cambia solo el ruido de navegación y de las medidas LOS (semilla `base_seed + run_id − 1`). Los resultados se escriben en `output/montecarlo/<spec>/`, que se vacía y se reescribe en cada Monte Carlo: `mc_summary.csv`, `mc_statistics.csv` y gráficas de convergencia por número de cámaras, y en `runs/run-001/` … la simulación (`sim/`) y el filtro de cada caso (`kalman_obs-02/` …) de cada ejecución.
+
 Ejemplo de *spec* (observador en LEO polar, objetivo en órbita kepleriana):
 
 ```json
@@ -97,7 +99,6 @@ Una clave mal escrita en la spec, en `scenario` o en `member_fields` (p. ej. `"i
 │   ├── specs/         # Specs de escenario escritas a mano; plantilla.json lista todas las opciones
 │   ├── generated/     # Configuraciones completas generadas a partir de las specs
 │   ├── tle/           # Archivos TLE de ejemplo
-│   ├── legacy/        # Configuraciones heredadas escritas a mano (formato anterior, sin "attitude" ni "shape")
 │   └── *.json         # Configuración del Kalman y de Monte Carlo
 ├── data/              # Kernels SPICE y catálogo Hipparcos
 ├── output/            # Resultados de simulación (ignorado por git)
@@ -272,6 +273,7 @@ Criterio: aquí van los valores que cambian el modelo o los resultados y que se 
 - Simulación completa de `config/specs/ejemplo_actitud.json` sin errores (≈ 10 s): seis objetivos con los cuatro modos de actitud y formas con medidas concretas, sorteadas y `random`.
 - Orientación de la cámara, con `ejemplo_actitud.json` y propagación a dos cuerpos (sin `DifferentialEquations` ni PNG): `cam1` (apuntado fijo a ECI +y, norte arriba) da las 657 posiciones de RSOs y las 1818 estrellas de la versión anterior, con la misma fila y magnitud y la columna reflejada (x → 1025 − x, ±1 px por redondeo); `cam_track` (`tracking` a `sat_nadir`) ve a su objetivo en los 361 instantes, siempre en el píxel central (512–513, 512). Las 9 specs de `config/specs/` se generan sin errores.
 - Filtro de Kalman con `ejemplo_kalman.json` (`deb_cross`, 5 cámaras, V ≤ 10, unas 180 medidas por cámara en 6 min) y la σ de navegación por defecto (15 m): converge en posición desde el primer instante (error de 0,42 km, umbral de 5 km) y en velocidad a los 24 s (umbral de 10 m/s); tras la convergencia, error medio de 0,43 km y 3,5 m/s (RMS 0,48 km y 3,6 m/s). Los errores están dentro de unas 2σ del filtro hasta los 200 s y llegan a 5–6σ al final del arco: queda un efecto pequeño del sesgo de navegación. Con el error de navegación de 0,5 km del escenario antiguo no converge (error de posición de 10 km y creciendo, de 7σ en la dirección de la línea de visión): el error de navegación es un sesgo (la órbita de navegación se propaga desde un estado inicial con error) y el filtro lo trata como ruido independiente en cada medida; sin error de navegación converge (0,27 km y 2,3 m/s de media tras la convergencia, errores dentro de 1σ).
+- Monte Carlo del filtro con `ejemplo_kalman.json` (20 ejecuciones, `base_seed = 20260819`): el filtro converge en las 80 ejecuciones (2, 3, 4 y 5 cámaras). RMS medio de posición tras la convergencia de 779, 452, 471 y 380 m (desviación de 442, 164, 213 y 207 m entre ejecuciones), de velocidad de 4,2, 3,2, 3,3 y 2,9 m/s, y tiempo medio de convergencia en velocidad de 63, 38, 35 y 28 s; la posición converge desde el primer instante en todas. La diferencia entre 3 y 4 cámaras está dentro de la dispersión entre ejecuciones.
 - Resto de la herramienta: [PENDIENTE]
 
 ## Créditos

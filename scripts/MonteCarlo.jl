@@ -48,18 +48,16 @@ end
 # OUTPUT DIRECTORY
 # =============================================================================
 
-function create_next_mc_directory(output_root::AbstractString)
-    mkpath(output_root)
-
-    n = 1
-    while isdir(joinpath(output_root, "MC-$n"))
-        n += 1
+# Carpeta del Monte Carlo de una spec, output/montecarlo/<spec>/: se vacía y se reescribe en cada
+# Monte Carlo, como output/<spec>/ en una simulación normal (sin restos de una campaña anterior)
+function reset_mc_directory(output_root::AbstractString, spec_name::AbstractString)
+    mc_dir = joinpath(output_root, "montecarlo", spec_name)
+    if isdir(mc_dir)
+        println("Overwriting previous Monte Carlo results in $mc_dir")
+        rm(mc_dir; recursive=true)
     end
-
-    mc_dir = joinpath(output_root, "MC-$n")
     mkpath(mc_dir)
-
-    return mc_dir, n
+    return mc_dir
 end
 
 
@@ -548,6 +546,9 @@ if !isdefined(Main, :run_kalman)
     include(ukf_script_boot)
 end
 
+# Generador del JSON completo a partir de una spec (paquete SIRIUS, cargado por main.jl)
+using SIRIUS.Scenario: generate_config, write_config, read_json
+
 # =============================================================================
 # MAIN
 # =============================================================================
@@ -565,12 +566,14 @@ function main()
 
     base_seed = Int(mc_cfg["base_seed"])
 
-    sim_base_config_path = resolve_path(String(mc_cfg["sim_base_config"]), mc_cfg_dir)
+    sim_spec_path = resolve_path(String(mc_cfg["sim_spec"]), mc_cfg_dir)
     ukf_base_config_path = resolve_path(String(mc_cfg["ukf_base_config"]), mc_cfg_dir)
     output_root = resolve_path(String(mc_cfg["output_root"]), mc_cfg_dir)
     make_plots = Bool(get(mc_cfg, "make_plots", true))
 
-    sim_base_cfg = load_json_dict(sim_base_config_path)
+    # Mismo escenario en todas las ejecuciones (semillas de la spec); cada ejecución cambia solo
+    # el ruido de navegación y de las medidas LOS, que usan la semilla global (Random.seed!)
+    sim_base_cfg = generate_config(read_json(sim_spec_path); spec_dir = dirname(sim_spec_path))
     ukf_base_cfg = load_json_dict(ukf_base_config_path)
 
     observer_cases = mc_cfg["observer_cases"]
@@ -586,10 +589,10 @@ function main()
         Dict{String,Any}(mc_cfg["ukf_overrides"]) :
         Dict{String,Any}()
 
-    mc_dir, mc_number = create_next_mc_directory(output_root)
+    mc_dir = reset_mc_directory(output_root, splitext(basename(sim_spec_path))[1])
 
     cp(mc_config_path, joinpath(mc_dir, "mc_config.json"); force=true)
-    cp(sim_base_config_path, joinpath(mc_dir, "sim_base_config.json"); force=true)
+    write_config(joinpath(mc_dir, "sim_base_config.json"), sim_base_cfg)
     cp(ukf_base_config_path, joinpath(mc_dir, "kalman_base_config.json"); force=true)
 
 
@@ -599,7 +602,7 @@ function main()
     max_observers = length(sim_base_cfg["observers"])
 
     println("============================================================")
-    println("Monte Carlo batch: MC-$mc_number")
+    println("Monte Carlo batch: $(basename(mc_dir))")
     println("Runs: $n_runs")
     println("Maximum simulated observers: $max_observers")
     println("Output: $mc_dir")
@@ -611,10 +614,7 @@ function main()
 
         println("\n[$run_tag] Starting simulator...")
 
-        sim_output = joinpath(
-            mc_dir,
-            @sprintf("sim_%s_obsmax-%02d", run_tag, max_observers)
-        )
+        sim_output = joinpath(mc_dir, "runs", run_tag, "sim")
         mkpath(sim_output)
 
         sim_cfg = deepcopy(sim_base_cfg)
@@ -642,10 +642,7 @@ function main()
             observers = String.(case["observers"])
             n_obs = length(observers)
 
-            ukf_output = joinpath(
-                mc_dir,
-                @sprintf("ukf_%s_%s", run_tag, case_tag)
-            )
+            ukf_output = joinpath(mc_dir, "runs", run_tag, "kalman_" * case_tag)
             mkpath(ukf_output)
 
             ukf_cfg = deepcopy(ukf_base_cfg)
