@@ -1,0 +1,76 @@
+{
+  "seed": 2026,
+
+  "scenario": {
+    "init_epoch": "2000-01-01T11:59:28",
+    "Duration_hours": 0.2,
+    "Data_time_step_seconds": 2,
+
+    "navigation_error_flag": true,
+    "graphic_display_flag": false,
+    "image_generation_flag": false,
+    "ignore_fov_for_measurements_flag": false,
+    "star_csv_flag": false
+  },
+
+  "objectives": {
+    "deb_polar_fwd": {
+      "orbit": {"type": "keplerian", "SMA": 8450.0, "ECC": 0.2, "INC": 90.0, "RAAN": 3.5, "AOP": 0.0, "TA": 357.5},
+      "attitude": {"type": "spin", "w_deg_s": 0},
+      "shape": {"type": "prism"}
+    },
+    "deb_polar_rev": {
+      "orbit": {"type": "keplerian", "SMA": 8500.0, "ECC": 0.2, "INC": -90.0, "RAAN": 3.5, "AOP": 0.0, "TA": 335.0},
+      "attitude": {"type": "spin", "w_deg_s": 0},
+      "shape": {"type": "prism"}
+    },
+    "deb_cross": {
+      "orbit": {"type": "keplerian", "SMA": 17100.0, "ECC": 0.6, "INC": 55.0, "RAAN": 1.0, "AOP": 0.0, "TA": 359.5},
+      "attitude": {"type": "spin", "w_deg_s": 0},
+      "shape": {"type": "prism"}
+    },
+    "deb_perp": {
+      "orbit": {"type": "keplerian", "SMA": 8500.0, "ECC": 0.2, "INC": 2.5, "RAAN": 270.0, "AOP": 90.0, "TA": 0.0},
+      "attitude": {"type": "spin", "w_deg_s": 0},
+      "shape": {"type": "prism"}
+    }
+  },
+
+  "observers": {
+    "cam1": {
+      "orbit": {"type": "keplerian", "SMA": 6800.0, "ECC": 0.0, "INC": 90.0, "RAAN": 0.0, "AOP": 0.0, "TA": 0.0},
+      "attitude": {"type": "pointing",
+                   "primary":   {"body_axis": [0, 0, 1],  "direction": [0.0, 1.0, 0.0]},
+                   "secondary": {"body_axis": [0, -1, 0], "direction": [0, 0, 1]}},
+      "camera_mount": {"boresight": [0, 0, 1], "up": [0, -1, 0]}
+    },
+    "cam2": {
+      "orbit": {"type": "keplerian", "SMA": 6800.0, "ECC": 0.0, "INC": 90.0, "RAAN": 0.0, "AOP": 0.0, "TA": -0.3},
+      "attitude": {"type": "pointing",
+                   "primary":   {"body_axis": [0, 0, 1],  "direction": [0.0, 1.0, 0.0]},
+                   "secondary": {"body_axis": [0, -1, 0], "direction": [0, 0, 1]}},
+      "camera_mount": {"boresight": [0, 0, 1], "up": [0, -1, 0]}
+    },
+    "cam3": {
+      "orbit": {"type": "keplerian", "SMA": 6800.0, "ECC": 0.0, "INC": 90.0, "RAAN": 0.0, "AOP": 0.0, "TA": 0.3},
+      "attitude": {"type": "pointing",
+                   "primary":   {"body_axis": [0, 0, 1],  "direction": [0.0, 1.0, 0.0]},
+                   "secondary": {"body_axis": [0, -1, 0], "direction": [0, 0, 1]}},
+      "camera_mount": {"boresight": [0, 0, 1], "up": [0, -1, 0]}
+    },
+    "cam4": {
+      "orbit": {"type": "keplerian", "SMA": 6800.0, "ECC": 0.005, "INC": 90.0, "RAAN": 0.0, "AOP": 0.0, "TA": 0.0},
+      "attitude": {"type": "pointing",
+                   "primary":   {"body_axis": [0, 0, 1],  "direction": [0.0, 1.0, 0.0]},
+                   "secondary": {"body_axis": [0, -1, 0], "direction": [0, 0, 1]}},
+      "camera_mount": {"boresight": [0, 0, 1], "up": [0, -1, 0]}
+    },
+    "cam5": {
+      "orbit": {"type": "keplerian", "SMA": 6800.0, "ECC": 0.005, "INC": 90.0, "RAAN": 0.0, "AOP": 180.0, "TA": 180.0},
+      "attitude": {"type": "pointing",
+                   "primary":   {"body_axis": [0, 0, 1],  "direction": [0.0, 1.0, 0.0]},
+                   "secondary": {"body_axis": [0, -1, 0], "direction": [0, 0, 1]}},
+      "camera_mount": {"boresight": [0, 0, 1], "up": [0, -1, 0]}
+    }
+  }
+}

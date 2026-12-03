@@ -4,6 +4,13 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 
 ## [Sin publicar]
 
+### 2026-12-03 (filtro de Kalman)
+#### Añadido
+- `config/specs/ejemplo_kalman.json`: el escenario del antiguo `config/legacy/config _cross_e.json` (cinco cámaras en LEO polar apuntando a +y de ECI y cuatro objetivos en órbitas keplerianas) en formato de spec, para el filtro de Kalman y el Monte Carlo.
+
+#### Cambiado
+- `config/kalman_config.json`: objetivo `deb_cross` (`deb_perp` solo se ve 26 s), medidas con V ≤ 10 (el límite de la cámara; con 8 el arco se queda en 2 min) y σ de navegación de los observadores de 15 m y 0,02 m/s, la misma que usa la simulación por defecto. Con 0,5 km el filtro no converge: el error de navegación es un sesgo y el filtro lo trata como ruido independiente en cada medida.
+
 ### 2026-12-01 (vectores relativos observador-objetivo)
 #### Añadido
 - `relative_vectors.csv` por observador: la salida sin imágenes para estimar la actitud. Por cada medida LOS, la dirección medida en ejes cámara y en ECI, la magnitud V, la dirección del Sol y, como referencia verdadera, el vector relativo en ECI y en ejes cámara, la distancia, el ángulo de fase, la actitud del RSO y la orientación de la cámara como cuaterniones (con las dos se obtiene la actitud del RSO respecto a la cámara). Con `image_generation_flag = false` es el resultado principal.

@@ -60,6 +60,8 @@ Para varias ejecuciones seguidas conviene el REPL (lanzador o `run_spec`); para 
 
 La primera ejecución tras clonar el repositorio o cambiar `src/` tarda más porque Julia precompila (`julia --project=. -e "import Pkg; Pkg.precompile()"` lo hace por adelantado). Otros usos: simular directamente un JSON completo (lo hace `MonteCarlo.jl`) con `include("scripts/main.jl"); run_simulation("config/generated/ejemplo_leo.json", "output")`, y generar el JSON sin simular con `julia --project=. scripts/generate_config.jl <spec.json>`.
 
+Filtro de Kalman (UKF) sobre las medidas LOS de una simulación ya hecha: `julia --project=. scripts/Kalman_RSO.jl output/ejemplo_kalman config/kalman_config.json output/ejemplo_kalman/kalman`. `config/kalman_config.json` está preparado para `ejemplo_kalman.json`: objetivo `deb_cross`, cámaras `cam1`–`cam5`, medidas con V ≤ 10 y la misma σ de navegación de los observadores que la simulación (15 m y 0,02 m/s, los valores por defecto de `DEFAULT_MEMBER_FIELDS`). Si se cambia la σ de navegación de la spec, hay que cambiarla también aquí.
+
 Ejemplo de *spec* (observador en LEO polar, objetivo en órbita kepleriana):
 
 ```json
@@ -76,7 +78,7 @@ Ejemplo de *spec* (observador en LEO polar, objetivo en órbita kepleriana):
 }
 ```
 
-Hay más ejemplos en `config/specs/` (SSO + GEO, formaciones, CW, Walker, TLE, órbitas aleatorias y modos de actitud, formas y una cámara en `tracking` en `ejemplo_actitud.json`; el mismo escenario con distorsión de barril, `k1 = -0.2`, en `ejemplo_distorsion.json`).
+Hay más ejemplos en `config/specs/` (SSO + GEO, formaciones, CW, Walker, TLE, órbitas aleatorias y modos de actitud, formas y una cámara en `tracking` en `ejemplo_actitud.json`; el mismo escenario con distorsión de barril, `k1 = -0.2`, en `ejemplo_distorsion.json`; cinco cámaras y cuatro objetivos para el filtro de Kalman en `ejemplo_kalman.json`).
 
 ### Crear una spec nueva: `config/specs/plantilla.json`
 
@@ -269,6 +271,7 @@ Criterio: aquí van los valores que cambian el modelo o los resultados y que se 
 - Rendimiento (`scripts/benchmark.jl`, Julia 1.13.1, sin contar la compilación), 2026-11-06: `ejemplo_actitud.json` (0,2 h, paso de 120 s, 6 objetivos, 2 cámaras, con imágenes) tarda 0,75 s (502 MiB reservados, 32 % en el recolector de basura); la propagación supone 1,2 ms. Según el perfil (`Profile`), ≈ 75 % del tiempo es guardar los PNG (copia de la imagen, percentil para el contraste y codificación) y ≈ 7 % el campo estelar con actitud variable; la fotometría queda por debajo del 5 %. `ejemplo_leo.json` (0,2 h, paso de 2 s, sin imágenes) tarda 14 ms. Tras pasar la fotometría a `DebrisModel` y al bucle por facetas, las reservas no cambian (3,51 M, 501 MiB) y el tiempo de una ejecución a otra varía entre 0,75 y 1,26 s por la escritura de los PNG; la diferencia no se debe al cambio.
 - Simulación completa de `config/specs/ejemplo_actitud.json` sin errores (≈ 10 s): seis objetivos con los cuatro modos de actitud y formas con medidas concretas, sorteadas y `random`.
 - Orientación de la cámara, con `ejemplo_actitud.json` y propagación a dos cuerpos (sin `DifferentialEquations` ni PNG): `cam1` (apuntado fijo a ECI +y, norte arriba) da las 657 posiciones de RSOs y las 1818 estrellas de la versión anterior, con la misma fila y magnitud y la columna reflejada (x → 1025 − x, ±1 px por redondeo); `cam_track` (`tracking` a `sat_nadir`) ve a su objetivo en los 361 instantes, siempre en el píxel central (512–513, 512). Las 9 specs de `config/specs/` se generan sin errores.
+- Filtro de Kalman con `ejemplo_kalman.json` (`deb_cross`, 5 cámaras, V ≤ 10, unas 180 medidas por cámara en 6 min) y la σ de navegación por defecto (15 m): converge en posición desde el primer instante (error de 0,42 km, umbral de 5 km) y en velocidad a los 24 s (umbral de 10 m/s); tras la convergencia, error medio de 0,43 km y 3,5 m/s (RMS 0,48 km y 3,6 m/s). Los errores están dentro de unas 2σ del filtro hasta los 200 s y llegan a 5–6σ al final del arco: queda un efecto pequeño del sesgo de navegación. Con el error de navegación de 0,5 km del escenario antiguo no converge (error de posición de 10 km y creciendo, de 7σ en la dirección de la línea de visión): el error de navegación es un sesgo (la órbita de navegación se propaga desde un estado inicial con error) y el filtro lo trata como ruido independiente en cada medida; sin error de navegación converge (0,27 km y 2,3 m/s de media tras la convergencia, errores dentro de 1σ).
 - Resto de la herramienta: [PENDIENTE]
 
 ## Créditos

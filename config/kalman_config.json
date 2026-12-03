@@ -5,8 +5,8 @@
     "rso_truth_file": "rso_states.csv",
 
     "load_truth": true,
-    "target_rso": "deb_perp",
-    "max_vmag": 8,
+    "target_rso": "deb_cross",
+    "max_vmag": 10,
     "filter_observers": ["cam1", "cam2", "cam3", "cam4", "cam5"],
 
     "init_date": "2000-01-01T11:59:28",
@@ -18,8 +18,8 @@
     "initial_position_sigma_km": [100.0, 100.0, 100.0],
     "initial_velocity_sigma_km_s": [0.1, 0.1, 0.1],
 
-    "observer_position_sigma_km": [0.5, 0.5, 0.5], 
-    "observer_velocity_sigma_km_s": [0.0005, 0.0005, 0.0005],
+    "observer_position_sigma_km": [0.015, 0.015, 0.015],
+    "observer_velocity_sigma_km_s": [0.00002, 0.00002, 0.00002],
 
     "los_sigma_arcsec": 42.43,
 
