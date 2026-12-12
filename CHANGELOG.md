@@ -4,6 +4,10 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 
 ## [Sin publicar]
 
+### 2026-12-12 (comparación DCM → cuaternión)
+#### Añadido
+- `scripts/compare_dcm_to_quat.jl`: compara la precisión de la fórmula del T6 (diap. 36) y del algoritmo de Markley (`dcm_to_quat`) al pasar de DCM a cuaternión, en función del ángulo de giro y con un error añadido a la DCM. Escribe `output/compare_dcm_to_quat/dcm_to_quat_error.csv` y un resumen.
+
 ### 2026-12-12 (magnitud límite de los RSOs y salida del Monte Carlo)
 #### Cambiado
 - `scripts/MonteCarlo.jl`: lo que escriben el simulador y el filtro en cada ejecución va a `simulation.log` y `kalman.log`, en su carpeta de la ejecución; la terminal solo muestra el progreso del Monte Carlo.
