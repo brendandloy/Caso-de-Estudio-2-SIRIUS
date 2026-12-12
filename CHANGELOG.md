@@ -4,8 +4,9 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 
 ## [Sin publicar]
 
-### 2026-12-12 (magnitud límite de los RSOs)
+### 2026-12-12 (magnitud límite de los RSOs y salida del Monte Carlo)
 #### Cambiado
+- `scripts/MonteCarlo.jl`: lo que escriben el simulador y el filtro en cada ejecución va a `simulation.log` y `kalman.log`, en su carpeta de la ejecución; la terminal solo muestra el progreso del Monte Carlo.
 - `Vmag_lim` de `camera_config` se aplica también a los RSOs (`build_debris_catalog`): un objetivo más débil que la magnitud límite de la cámara no se dibuja ni sale en `debris_positions.csv`, en las medidas LOS ni en `relative_vectors.csv`. Antes solo se aplicaba a las estrellas, y salían medidas de RSOs hasta V ≈ 11. Cambian los resultados de los escenarios con objetivos débiles (en `ejemplo_actitud`, 5 de las 12 medidas de cada cámara).
 
 ### 2026-12-03 (filtro de Kalman)

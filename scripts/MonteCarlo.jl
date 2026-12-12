@@ -50,6 +50,14 @@ end
 
 # Carpeta del Monte Carlo de una spec, output/montecarlo/<spec>/: se vacía y se reescribe en cada
 # Monte Carlo, como output/<spec>/ en una simulación normal (sin restos de una campaña anterior)
+# Ejecuta f() con la salida estándar y de errores escrita en el archivo `path`, para que la
+# terminal muestre solo el progreso del Monte Carlo (los avisos de @warn siguen saliendo)
+function with_log(f, path::AbstractString)
+    open(path, "w") do io
+        redirect_stdio(f; stdout = io, stderr = io)
+    end
+end
+
 function reset_mc_directory(output_root::AbstractString, spec_name::AbstractString)
     mc_dir = joinpath(output_root, "montecarlo", spec_name)
     if isdir(mc_dir)
@@ -628,10 +636,9 @@ function main()
         try
             Random.seed!(run_seed)
 
-            run_simulation(
-                sim_cfg_path,
-                sim_output
-            )
+            with_log(joinpath(sim_output, "simulation.log")) do
+                run_simulation(sim_cfg_path, sim_output)
+            end
         catch err
             sim_status = "failed"
             @warn "Simulator failed for $run_tag." exception=(err, catch_backtrace())
@@ -670,11 +677,9 @@ function main()
                 )
 
                 try
-                    run_kalman(
-                        sim_output,
-                        ukf_cfg_path,
-                        ukf_output
-                    )
+                    with_log(joinpath(ukf_output, "kalman.log")) do
+                        run_kalman(sim_output, ukf_cfg_path, ukf_output)
+                    end
 
                     ukf_status = "ok"
                 catch err
