@@ -4,6 +4,10 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 
 ## [Sin publicar]
 
+### 2026-12-12 (magnitud límite de los RSOs)
+#### Cambiado
+- `Vmag_lim` de `camera_config` se aplica también a los RSOs (`build_debris_catalog`): un objetivo más débil que la magnitud límite de la cámara no se dibuja ni sale en `debris_positions.csv`, en las medidas LOS ni en `relative_vectors.csv`. Antes solo se aplicaba a las estrellas, y salían medidas de RSOs hasta V ≈ 11. Cambian los resultados de los escenarios con objetivos débiles (en `ejemplo_actitud`, 5 de las 12 medidas de cada cámara).
+
 ### 2026-12-03 (filtro de Kalman)
 #### Añadido
 - `config/specs/ejemplo_kalman.json`: el escenario del antiguo `config/legacy/config _cross_e.json` (cinco cámaras en LEO polar apuntando a +y de ECI y cuatro objetivos en órbitas keplerianas) en formato de spec, para el filtro de Kalman y el Monte Carlo.

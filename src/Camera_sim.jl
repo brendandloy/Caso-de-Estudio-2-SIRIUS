@@ -785,9 +785,32 @@ function add_read_noise!(img::Matrix{Float64}, sigma::Real;
 end
 
 
+"""
+    build_debris_catalog(obj_names, obj_trajs, photometry_data, obs_name, r_obs, i, vmag_lim) -> DataFrame
+
+RSOs que detecta el observador en el instante `i`: visibles según la fotometría (línea de
+visión libre y no en umbra) y con magnitud `V ≤ vmag_lim`, la misma magnitud límite de la
+cámara que se aplica a las estrellas del catálogo.
+
+Por qué existe: es el único punto donde se decide qué RSOs entran en la imagen, en
+`debris_positions.csv` y en las medidas LOS, así que el corte de magnitud vale para todos.
+
+# Argumentos
+- `obj_names`, `obj_trajs`: objetivos y sus trayectorias (ECI, km).
+- `photometry_data`: `Vmag` e `is_visible` de cada par (observador, objetivo).
+- `obs_name::Symbol`, `r_obs::SVector{3,Float64}`: observador y su posición (ECI, km).
+- `i::Int`: índice del instante.
+- `vmag_lim::Real`: magnitud límite de la cámara (`Vmag_lim` de `camera_config`).
+
+# Devuelve
+- `DataFrame` con `obj_name`, `ra`, `dec` (°) y `mag`.
+
+# Excepciones
+- Ninguna.
+"""
 function build_debris_catalog(obj_names::Vector{Symbol}, obj_trajs::Vector{TrajectoryData},
     photometry_data::AbstractDict{Tuple{Symbol,Symbol},<:NamedTuple},
-    obs_name::Symbol, r_obs::SVector{3,Float64}, i::Int)
+    obs_name::Symbol, r_obs::SVector{3,Float64}, i::Int, vmag_lim::Real)
 
     obj_name_col = Symbol[]
     ra_col  = Float64[]
@@ -799,7 +822,7 @@ function build_debris_catalog(obj_names::Vector{Symbol}, obj_trajs::Vector{Traje
         phot.is_visible[i] || continue
 
         m_obj = phot.Vmag[i]
-        isfinite(m_obj) || continue
+        (isfinite(m_obj) && m_obj <= vmag_lim) || continue    # más débil que el límite: no se detecta
 
         rel = obj_traj.r[i] - r_obs
         d = norm(rel)
@@ -1309,8 +1332,8 @@ end
 """
     debris_in_view(obj_names, obj_trajs, photometry_data, obs_name, r_obs, i, C_ci, config) -> (DataFrame, DataFrame, NamedTuple)
 
-RSOs visibles desde el observador en el instante `i` (iluminados y en LOS, según la
-fotometría) y, de ellos, los que caen en el sensor de la cámara
+RSOs que detecta el observador en el instante `i` (iluminados, en LOS y con `V ≤ Vmag_lim`,
+ver `build_debris_catalog`) y, de ellos, los que caen en el sensor de la cámara
 (`sources_in_view`), con sus píxeles.
 
 Por qué existe: separa la selección de RSOs del bucle de `camera_sim!`.
@@ -1321,7 +1344,7 @@ Por qué existe: separa la selección de RSOs del bucle de `camera_sim!`.
 - `obs_name::Symbol`, `r_obs::SVector{3,Float64}`: observador y su posición (ECI, km).
 - `i::Int`: índice del instante.
 - `C_ci::AbstractMatrix`: DCM ECI -> cámara en este instante.
-- `config`: `camera_config` (usa `intrinsics`, `mag0` y `flux0`).
+- `config`: `camera_config` (usa `intrinsics`, `mag0`, `flux0` y `Vmag_lim`).
 
 # Devuelve
 - `(debris, debris_fov, render_debris)`: tablas con `obj_name`, `ra`, `dec` (°) y `mag`,
@@ -1332,7 +1355,7 @@ Por qué existe: separa la selección de RSOs del bucle de `camera_sim!`.
 """
 function debris_in_view(obj_names, obj_trajs, photometry_data, obs_name::Symbol, r_obs::SVector{3,Float64},
                         i::Int, C_ci::AbstractMatrix, config)
-    debris = build_debris_catalog(obj_names, obj_trajs, photometry_data, obs_name, r_obs, i)
+    debris = build_debris_catalog(obj_names, obj_trajs, photometry_data, obs_name, r_obs, i, config.Vmag_lim)
     nrow(debris) == 0 && return debris, debris, (x = Int[], y = Int[], flux = Float64[])
 
     debris_fov, render_debris = sources_in_view(debris, C_ci, config)

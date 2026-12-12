@@ -189,6 +189,20 @@ const C = CameraSim                    # acceso corto a las funciones internas
         @test nrow(kept) == 1 && kept.dec[1] == 0.0
     end
 
+    @testset "Magnitud límite de los RSOs" begin
+        # Dos objetivos visibles con V = 9 y V = 11 y límite de 10: solo se detecta el primero;
+        # con límite de 12, los dos (el mismo corte que a las estrellas del catálogo)
+        traj(r) = TrajectoryData([r], [SVector(0.0, 0.0, 0.0)], [0.0])
+        names = [:obj_a, :obj_b]
+        trajs = [traj(SVector(8000.0, 0.0, 0.0)), traj(SVector(0.0, 8000.0, 0.0))]
+        phot = Dict((:obs, :obj_a) => (is_visible = [true], Vmag = [9.0]),
+                    (:obs, :obj_b) => (is_visible = [true], Vmag = [11.0]))
+        r_obs = SVector(7000.0, 0.0, 0.0)
+        cat = C.build_debris_catalog(names, trajs, phot, :obs, r_obs, 1, 10.0)
+        @test cat.obj_name == [:obj_a] && cat.mag == [9.0]
+        @test nrow(C.build_debris_catalog(names, trajs, phot, :obs, r_obs, 1, 12.0)) == 2
+    end
+
     @testset "Exclusión solar" begin
         # Lectura: 30° vale; 180° y la clave ausente dan error
         @test C.sun_exclusion_deg(Dict("sun_exclusion_deg" => 30.0)) == 30.0
