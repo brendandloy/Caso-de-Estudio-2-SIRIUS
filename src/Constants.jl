@@ -12,13 +12,14 @@
 #   WGS84_A, WGS84_F, WGS84_E2   : elipsoide WGS84 (posición de las estaciones)
 #   R_SUN, D_SUN                 : radio del Sol y distancia media Tierra-Sol (eclipses)
 #   TROPICAL_YEAR_DAYS           : duración del año trópico (órbitas heliosíncronas)
+#   SUN_VMAG                     : magnitud visual aparente del Sol (brillo de la Tierra en la imagen)
 #   DATA_DIR                     : carpeta data/ (kernels SPICE y catálogo Hipparcos)
 # =============================================================================
 
 module Constants
 
 export MU_EARTH, R_EARTH, J2_EARTH, OMEGA_EARTH, JD_J2000, DATA_DIR
-export WGS84_A, WGS84_F, WGS84_E2, R_SUN, D_SUN, TROPICAL_YEAR_DAYS
+export WGS84_A, WGS84_F, WGS84_E2, R_SUN, D_SUN, TROPICAL_YEAR_DAYS, SUN_VMAG
 
 # Campo gravitatorio terrestre (EGM2008); J2_EARTH = -C20 de la tabla de Propagator.load_coefs_n4
 const MU_EARTH = 398600.4415       # km³/s²
@@ -42,5 +43,8 @@ const D_SUN = 149597870.7          # km
 
 # Año trópico (días); el nodo de una SSO debe seguir al Sol medio
 const TROPICAL_YEAR_DAYS = 365.2421897
+
+# Magnitud visual aparente del Sol a 1 UA, el mismo valor que la fotometría de Ortiz (CE2, ec. 4.6)
+const SUN_VMAG = -26.7
 
 end

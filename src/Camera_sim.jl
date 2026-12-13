@@ -24,9 +24,11 @@
 # medidas. Cada instante queda en frame_status.csv con el ángulo Sol-boresight.
 #
 # Tierra: las estrellas que tapa la Tierra (esfera de radio R⊕ + altura de la atmósfera)
-# no se pintan; los RSOs tapados ya los quita la fotometría (losECI). El disco de la Tierra
-# queda negro, también de día. frame_status.csv guarda si la Tierra está en la imagen y qué
-# fracción ocupa, y cuánta de ella está de día, medidas con una malla de rayos.
+# no se pintan; los RSOs tapados ya los quita la fotometría (losECI). Si se generan imágenes,
+# cada píxel cuyo rayo choca con la Tierra recibe la luz de una superficie lambertiana de
+# albedo EARTH_ALBEDO (paint_earth!): máxima en el punto subsolar, nula de noche. frame_status.csv
+# guarda si la Tierra está en la imagen y qué fracción ocupa, y cuánta de ella está de día,
+# medidas con una malla de rayos.
 #
 # Funciones principales: CameraIntrinsics, camera_intrinsics, distort, undistort,
 # sensor_fov_deg, prefilter_cone_deg, sun_exclusion_deg, load_hipparcos, prefilter_box, filter_cone, radec_to_pixels!,
@@ -34,12 +36,13 @@
 # ruido (add_*), build_debris_catalog, err_meas!, star_frame, camera_sim! (punto de entrada)
 # y sus pasos: setup_star_field, frame_star_field!, start_frame!, paint_star_field!,
 # sky_background, frame_conditions, earth_coverage (con is_earth_near_view, is_earth_on_border,
-# pixel_ray_eci y grid_centers), hide_stars_behind_earth, debris_in_view, log_debris!,
-# finish_frame!, frame_name y star_catalog_rows.
+# pixel_ray_eci y grid_centers), hide_stars_behind_earth, paint_earth! (con camera_rays,
+# earth_lambert_factor y earth_pixel_vmag), debris_in_view, log_debris!, finish_frame!,
+# frame_name y star_catalog_rows.
 #
-# Dependencias: Types, Constants (DATA_DIR), Parameters (FOV_PREFILTER_MARGIN,
-# EARTH_COVERAGE_GRID_SIZE), JSONUtils (lectura de camera_config) y Visibility (ángulo
-# Sol-boresight y geometría de la Tierra), que deben estar cargados antes.
+# Dependencias: Types, Constants (DATA_DIR, SUN_VMAG), Parameters (FOV_PREFILTER_MARGIN,
+# EARTH_COVERAGE_GRID_SIZE, EARTH_ALBEDO), JSONUtils (lectura de camera_config) y Visibility
+# (ángulo Sol-boresight y geometría de la Tierra), que deben estar cargados antes.
 # =============================================================================
 
 module CameraSim
@@ -57,8 +60,8 @@ using CSV
 using Dates
 
 using ..Types
-using ..Constants: DATA_DIR     # carpeta data/ (catálogo Hipparcos)
-using ..Parameters: FOV_PREFILTER_MARGIN, EARTH_COVERAGE_GRID_SIZE   # parámetros maestros de la cámara
+using ..Constants: DATA_DIR, SUN_VMAG     # carpeta data/ (catálogo Hipparcos); magnitud del Sol
+using ..Parameters: FOV_PREFILTER_MARGIN, EARTH_COVERAGE_GRID_SIZE, EARTH_ALBEDO   # parámetros maestros de la cámara
 using ..JSONUtils: todict, getnum, check_keys   # lectura y validación de camera_config
 using ..Visibility: sun_boresight_angle_deg, earth_angular_radius_deg, earth_ray_hit, is_earth_occulted
 
@@ -996,6 +999,7 @@ function camera_sim!(data::Dict{Symbol,TrajectoryData}, los_measurements::Dict{S
 
     # --- Estrellas e imágenes, y tablas de salida ---
     sky = setup_star_field(C_ci, outdir, config)
+    rays_cam = nothing                            # rayos de los píxeles: se calculan la primera vez que se pinta la Tierra
     debris_log = DataFrame(observer_name = String[], debris_name = String[], image_name = String[],
                            x_pix = Int[], y_pix = Int[], Vmag = String[])
     star_catalog = DataFrame(image_name = String[], x = Int[], y = Int[], Vmag = Float64[])
@@ -1012,6 +1016,10 @@ function camera_sim!(data::Dict{Symbol,TrajectoryData}, los_measurements::Dict{S
 
         star_field = frame_star_field!(star_catalog, sky, C, obs_traj.r[i], image_name, config)
         config.image_generation_flag && start_frame!(sky, star_field, config)
+        if config.image_generation_flag && status.is_earth_in_view
+            rays_cam === nothing && (rays_cam = camera_rays(config.intrinsics))
+            paint_earth!(sky.img, rays_cam, C, obs_traj.r[i], sun_dir[i], config)
+        end
 
         debris, debris_fov, render_debris = debris_in_view(obj_names, obj_trajs, photometry_data, obs_name, obs_traj.r[i], i, C, config)
         debris_meas = config.ignore_fov_for_measurements_flag ? debris : debris_fov
@@ -1078,8 +1086,8 @@ Tierra en la imagen de un instante:
 Si el disco de la Tierra no toca el cono de prefiltro (`is_earth_near_view`), no se lanza
 ningún rayo y todo vale `false` o 0.
 
-Por qué existe: la Tierra de día satura la cámara y está pendiente decidir qué hacer con
-esas imágenes; con estas columnas se pueden filtrar después sin repetir la simulación.
+Por qué existe: la Tierra de día satura la cámara (`paint_earth!`); con estas columnas se
+pueden filtrar después las imágenes sin repetir la simulación.
 
 # Argumentos
 - `C_ci::AbstractMatrix`: DCM ECI -> cámara; `r_obs`: posición del observador (ECI, km).
@@ -1131,6 +1139,114 @@ end
 
 # Centros de n celdas iguales a lo largo de N píxeles (el sensor va de ½ a N + ½)
 grid_centers(N::Integer, n::Integer) = range(0.5 + N / (2n), N + 0.5 - N / (2n); length = n)
+
+"""
+    camera_rays(cam) -> Matrix{SVector{3,Float64}}
+
+Dirección unitaria, en ejes cámara, del rayo que llega al centro de cada píxel:
+`rays[v, u] = normalize([x', y', 1])`, con `(x', y')` las coordenadas normalizadas del píxel
+(`pixel_to_normalized`, que deshace K y la distorsión). Misma forma que la imagen (ny × nx).
+
+Por qué existe: los rayos solo dependen de los intrínsecos; se calculan una vez por cámara y
+en cada imagen solo se giran a ECI, en lugar de deshacer K y la distorsión en cada píxel.
+
+# Argumentos
+- `cam::CameraIntrinsics`.
+
+# Devuelve
+- `Matrix{SVector{3,Float64}}` de tamaño `resolution_y × resolution_x`.
+
+# Excepciones
+- Ninguna.
+"""
+function camera_rays(cam::CameraIntrinsics)
+    rays = Matrix{SVector{3,Float64}}(undef, cam.resolution_y, cam.resolution_x)
+    for u in 1:cam.resolution_x, v in 1:cam.resolution_y
+        x, y = pixel_to_normalized(cam, u, v)
+        rays[v, u] = normalize(SVector(x, y, 1.0))
+    end
+    return rays
+end
+
+# Factor de Lambert en el punto P de la superficie terrestre (ECI, km): coseno del ángulo entre la
+# normal local P/|P| y la dirección del Sol u_sun; 0 en el lado de noche
+earth_lambert_factor(P::AbstractVector, u_sun::AbstractVector) = max(0.0, dot(P, u_sun) / norm(P))
+
+"""
+    earth_pixel_vmag(cos_sun, Ω_pix) -> Float64
+
+Magnitud V de la luz de la Tierra que recoge un píxel de ángulo sólido `Ω_pix` (sr):
+
+    V = V☉ - 2,5 log₁₀(A cos θ☉ Ω_pix / π)
+
+con A = `EARTH_ALBEDO`, θ☉ el ángulo entre la normal local y el Sol (`cos_sun`, factor de
+Lambert) y V☉ = `SUN_VMAG`. Una superficie lambertiana iluminada con irradiancia E☉ cos θ☉
+refleja con radiancia L = A E☉ cos θ☉ / π, igual en todas direcciones (es el factor
+a cos θ / π de Montenbruck y Gill, 2000, ec. 3.137). El píxel recoge L Ω_pix sea cual sea la
+distancia, y el Sol llega a la cámara con la misma E☉, así que F_pix / F☉ = A cos θ☉ Ω_pix / π
+y la magnitud sale como en la fotometría de los RSOs (CE2 de Ortiz, ec. 4.6).
+
+# Argumentos
+- `cos_sun::Real`: factor de Lambert, en [0, 1] (`earth_lambert_factor`).
+- `Ω_pix::Real`: ángulo sólido del píxel (sr).
+
+# Devuelve
+- `Float64`: magnitud V; `Inf` de noche (`cos_sun = 0`), que da flujo nulo.
+
+# Excepciones
+- Ninguna.
+
+# Ejemplo
+```julia
+earth_pixel_vmag(1.0, 1e-6π / EARTH_ALBEDO)      # = SUN_VMAG + 15: F_pix / F☉ = 1e-6
+```
+"""
+function earth_pixel_vmag(cos_sun::Real, Ω_pix::Real)
+    cos_sun > 0 || return Inf
+    return SUN_VMAG - 2.5 * log10(EARTH_ALBEDO * cos_sun * Ω_pix / π)
+end
+
+"""
+    paint_earth!(img, rays_cam, C_ci, r_obs, u_sun, config) -> Nothing
+
+Suma a la imagen la luz de la Tierra: a cada píxel cuyo rayo choca con la Tierra
+(`earth_ray_hit`, esfera de radio R⊕ + atmósfera) le añade el flujo de su magnitud
+(`earth_pixel_vmag`, `mag_to_flux`), con el factor de Lambert del punto de choque. El ángulo
+sólido del píxel es el de una cámara pinhole, Ω = cos³γ / (f_x f_y), con γ el ángulo del rayo
+con el eje óptico (`ray[3] = cos γ`); no se corrige la distorsión.
+
+Por qué existe: la Tierra iluminada es lo más brillante de la imagen; así entra en la misma
+escala de flujo que estrellas y RSOs y pasa por el mismo ruido y el mismo estiramiento al guardar.
+
+# Argumentos
+- `img::Matrix{Float64}`: imagen (ny × nx) en flujo; se modifica.
+- `rays_cam::Matrix{SVector{3,Float64}}`: rayos de cada píxel en ejes cámara (`camera_rays`).
+- `C_ci::AbstractMatrix`: DCM ECI -> cámara en este instante.
+- `r_obs::SVector{3,Float64}`: posición del observador en ECI (km).
+- `u_sun::SVector{3,Float64}`: dirección unitaria del Sol en ECI.
+- `config`: `camera_config` (usa `intrinsics`, `mag0` y `flux0`).
+
+# Devuelve
+- `nothing`.
+
+# Excepciones
+- `ErrorException`: si `img` y `rays_cam` no tienen el mismo tamaño.
+"""
+function paint_earth!(img::Matrix{Float64}, rays_cam::Matrix{SVector{3,Float64}}, C_ci::AbstractMatrix,
+                      r_obs::SVector{3,Float64}, u_sun::SVector{3,Float64}, config)
+    size(img) == size(rays_cam) || error("paint_earth!: image $(size(img)) and rays $(size(rays_cam)) differ in size.")
+    cam = config.intrinsics
+    C_ic = SMatrix{3,3,Float64,9}(C_ci')                  # ejes cámara -> ECI
+    Ω_axis = 1 / (cam.fx_px * cam.fy_px)                  # ángulo sólido del píxel en el eje óptico (sr)
+    @inbounds for k in eachindex(img, rays_cam)
+        ray = rays_cam[k]
+        P = earth_ray_hit(r_obs, C_ic * ray)
+        P === nothing && continue
+        vmag = earth_pixel_vmag(earth_lambert_factor(P, u_sun), Ω_axis * ray[3]^3)
+        img[k] += mag_to_flux(vmag, config.mag0, config.flux0)
+    end
+    return nothing
+end
 
 """
     hide_stars_behind_earth(field, r_obs, C_ci, cam) -> NamedTuple

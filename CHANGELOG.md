@@ -4,6 +4,14 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 
 ## [Sin publicar]
 
+### 2026-12-12 (Tierra iluminada en la imagen)
+#### Añadido
+- `paint_earth!` (con `camera_rays`, `earth_lambert_factor` y `earth_pixel_vmag`): la Tierra se pinta en las imágenes como una superficie lambertiana de albedo `EARTH_ALBEDO = 0.34` (`Parameters.jl`), con brillo máximo en el punto subsolar y nulo de noche o con el observador en eclipse, en la misma escala de flujo que estrellas y RSOs. Antes el disco de la Tierra quedaba negro también de día.
+- `SUN_VMAG = -26.7` en `Constants.jl`.
+
+#### Cambiado
+- Las imágenes con la Tierra de día en el campo de visión cambian: la Tierra es lo más brillante y el estiramiento al guardar el PNG deja el resto de la imagen casi negro. Las medidas LOS, `debris_positions.csv` y `frame_status.csv` no cambian.
+
 ### 2026-12-12 (comparación DCM → cuaternión)
 #### Añadido
 - `scripts/compare_dcm_to_quat.jl`: compara la precisión de la fórmula del T6 (diap. 36) y del algoritmo de Markley (`dcm_to_quat`) al pasar de DCM a cuaternión, en función del ángulo de giro y con un error añadido a la DCM. Escribe `output/compare_dcm_to_quat/dcm_to_quat_error.csv` y un resumen.

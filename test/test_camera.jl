@@ -9,7 +9,8 @@
 # rectangular: esquina dentro, fuera del sensor no), PSF gaussiana (suma 1, mitad del
 # máximo a FWHM/2, elíptica con f_x ≠ f_y, conserva el flujo), escala de magnitudes,
 # filtro del cono, exclusión solar (lectura y condiciones de cada instante) y la Tierra
-# en la imagen (fracción ocupada y de día, borde del sensor, estrellas tapadas).
+# en la imagen (fracción ocupada y de día, borde del sensor, estrellas tapadas, brillo de
+# Lambert: factor, magnitud por píxel, rayos de la cámara y Tierra pintada de día y de noche).
 #
 # Uso (desde la raíz del repositorio):
 #   julia --project=. test/test_camera.jl
@@ -256,5 +257,45 @@ const C = CameraSim                    # acceso corto a las funciones internas
         hidden = C.hide_stars_behind_earth(field, r_leo, C_nadir, cam)
         @test nrow(hidden.stars) == 0 && isempty(hidden.render.x)
         @test C.hide_stars_behind_earth(field, SVector(0.0, 0, -7000.0), C_nadir, cam) === field
+    end
+
+    @testset "Brillo de la Tierra" begin
+        # Factor de Lambert: Sol en la normal (1), a 60° (0,5) y en el lado de noche (0)
+        P = SVector(0.0, 0, R_EARTH)
+        @test C.earth_lambert_factor(P, SVector(0.0, 0, 1)) ≈ 1.0
+        @test C.earth_lambert_factor(P, SVector(sind(60), 0, cosd(60))) ≈ 0.5
+        @test C.earth_lambert_factor(P, SVector(0.0, 0, -1)) == 0.0
+
+        # Magnitud de un píxel: con Ω = 1e-6 π / A y el Sol en la normal, F_pix / F☉ = 1e-6, 15 mag
+        # más débil que el Sol; con cos θ☉ = 0,01, 5 mag más; de noche no hay luz
+        Ω = 1e-6π / EARTH_ALBEDO
+        @test C.earth_pixel_vmag(1.0, Ω) ≈ SUN_VMAG + 15
+        @test C.earth_pixel_vmag(0.01, Ω) ≈ SUN_VMAG + 20
+        @test C.earth_pixel_vmag(0.0, Ω) == Inf
+
+        # Rayos de una cámara de 65 × 65 px con el punto principal en el píxel 33: el central es el eje
+        # óptico y el de la esquina (1, 1) va hacia [(1 - 33)/f, (1 - 33)/f, 1]
+        f = 2132.6334822862937
+        cam = C.CameraIntrinsics(65, 65, f, f, 33.0, 33.0, 0.0)
+        rays = C.camera_rays(cam)
+        @test size(rays) == (65, 65)
+        @test rays[33, 33] ≈ SVector(0.0, 0, 1)
+        @test rays[1, 1] ≈ normalize(SVector(-32 / f, -32 / f, 1.0))
+
+        # Desde 7000 km mirando al nadir con el Sol detrás del observador: el píxel central ve el punto
+        # subsolar (Lambert = 1) con Ω = 1/f², V = V☉ - 2,5 log10(A / (π f²)) ≈ -7,6; el de la esquina,
+        # más oblicuo, recibe menos. Con el Sol detrás de la Tierra, todo es de noche y no se suma nada
+        config = (intrinsics = cam, mag0 = 8.0, flux0 = 20_000.0)
+        C_nadir = SMatrix{3,3,Float64,9}(1.0, 0, 0, 0, -1, 0, 0, 0, -1)
+        r_leo = SVector(0.0, 0, 7000.0)
+        img = zeros(65, 65)
+        C.paint_earth!(img, rays, C_nadir, r_leo, SVector(0.0, 0, 1), config)
+        V_center = SUN_VMAG - 2.5 * log10(EARTH_ALBEDO / (π * f^2))
+        @test img[33, 33] ≈ 20_000.0 * 10^(-0.4 * (V_center - 8.0))
+        @test 0 < img[1, 1] < img[33, 33]
+        img_night = zeros(65, 65)
+        C.paint_earth!(img_night, rays, C_nadir, r_leo, SVector(0.0, 0, -1), config)
+        @test all(iszero, img_night)
+        @test_throws ErrorException C.paint_earth!(zeros(10, 10), rays, C_nadir, r_leo, SVector(0.0, 0, 1), config)
     end
 end

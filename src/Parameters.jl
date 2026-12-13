@@ -31,6 +31,7 @@ module Parameters
 #   FOV_PREFILTER_MARGIN        : margen del cono de prefiltro de la cámara sobre la esquina del sensor
 #   EARTH_ATMOSPHERE_ALTITUDE_KM : altura de la atmósfera que tapa la línea de visión (km)
 #   EARTH_COVERAGE_GRID_SIZE    : rayos por lado de la malla que mide la Tierra en la imagen
+#   EARTH_ALBEDO                : albedo medio de la Tierra (brillo de la Tierra en la imagen)
 #
 # Criterio: aquí van los valores que cambian el modelo o los resultados y que se
 # podrían querer ajustar. Las tolerancias que solo protegen un cálculo (evitar
@@ -53,7 +54,7 @@ export OPTICS_BODY, OPTICS_TOP, OPTICS_PANEL
 export SPHERE_MESH_DIVISIONS, CYLINDER_MESH_DIVISIONS, CONE_MESH_DIVISIONS, FRAGMENT_NUM_POINTS_RANGE
 export RANDOM_LEO_ALTITUDE_RANGE_KM, CW_MAX_ECC, CW_MAX_RATIO, TLE_MAX_DAYS
 export PROPAGATOR_RELTOL, PROPAGATOR_ABSTOL
-export FOV_PREFILTER_MARGIN, EARTH_ATMOSPHERE_ALTITUDE_KM, EARTH_COVERAGE_GRID_SIZE
+export FOV_PREFILTER_MARGIN, EARTH_ATMOSPHERE_ALTITUDE_KM, EARTH_COVERAGE_GRID_SIZE, EARTH_ALBEDO
 
 # -----------------------------------------------------------------------------
 # Actitud
@@ -193,6 +194,11 @@ const FOV_PREFILTER_MARGIN = 1.25
 # Malla de n × n rayos con la que se mide qué fracción de la imagen ocupa la Tierra (y la Tierra
 # de día) en frame_status.csv; cada rayo representa 1/n² de la imagen
 const EARTH_COVERAGE_GRID_SIZE = 64
+
+# Albedo de la superficie terrestre, igual en todos los puntos: fracción de la luz solar que la Tierra
+# refleja, como superficie lambertiana. 0,34 es la media global (Montenbruck y Gill, 2000, sec. 3.7.1);
+# varía de ≈ 0,06 en el océano a ≈ 0,8 sobre nubes y hielo
+const EARTH_ALBEDO = 0.34
 
 # -----------------------------------------------------------------------------
 # Visibilidad
