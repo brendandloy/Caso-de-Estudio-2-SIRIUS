@@ -4,6 +4,10 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 
 ## [Sin publicar]
 
+### 2026-12-19 (escenario de curva de luz)
+#### Añadido
+- `config/specs/ejemplo_curva_luz.json`: dos prismas iguales de 2 × 2 × 6 m a 800 km (misma `seed` de forma), uno en `spin` a 2 °/s y otro fijo respecto a ECI, seguidos por una cámara en `tracking`; 0,2 h con paso de 2 s y sin imágenes. Sirve para ver la curva de luz y comprobar `relative_vectors.csv` frente a la fotometría (ver *Validación y resultados* en el README).
+
 ### 2026-12-19 (semilla de la forma en la spec)
 #### Cambiado
 - El bloque `shape` de una spec admite `seed`: todos los miembros del grupo usan esa semilla y comparten malla y propiedades ópticas, para comparar el mismo objeto con una sola diferencia (p. ej. la actitud). Antes daba error y cada miembro sacaba siempre su propia semilla de la `seed` de la spec. Sin `seed` en el bloque todo sigue igual y las specs existentes dan los mismos resultados. `class` sigue sin admitirse en la spec.
