@@ -4,6 +4,10 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 
 ## [Sin publicar]
 
+### 2026-12-19 (semilla de la forma en la spec)
+#### Cambiado
+- El bloque `shape` de una spec admite `seed`: todos los miembros del grupo usan esa semilla y comparten malla y propiedades ópticas, para comparar el mismo objeto con una sola diferencia (p. ej. la actitud). Antes daba error y cada miembro sacaba siempre su propia semilla de la `seed` de la spec. Sin `seed` en el bloque todo sigue igual y las specs existentes dan los mismos resultados. `class` sigue sin admitirse en la spec.
+
 ### 2026-12-12 (Tierra iluminada en la imagen)
 #### Añadido
 - `paint_earth!` (con `camera_rays`, `earth_lambert_factor` y `earth_pixel_vmag`): la Tierra se pinta en las imágenes como una superficie lambertiana de albedo `EARTH_ALBEDO = 0.34` (`Parameters.jl`), con brillo máximo en el punto subsolar y nulo de noche o con el observador en eclipse, en la misma escala de flujo que estrellas y RSOs. Antes el disco de la Tierra quedaba negro también de día.

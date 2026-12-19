@@ -2,7 +2,8 @@
 # test_scenario.jl
 #
 # Pruebas del generador de escenarios (módulo Scenario): reproducibilidad (misma
-# spec y semilla -> mismo JSON; otra semilla -> otro escenario), ida y vuelta
+# spec y semilla -> mismo JSON; otra semilla -> otro escenario), semilla de la
+# forma escrita en la spec, ida y vuelta
 # elementos -> r, v -> elementos, misma convención que el simulador
 # (kepler_to_cartesian) e inclinación de una órbita heliosíncrona.
 #
@@ -12,11 +13,12 @@
 # Carga Types, Constants, Parameters, Integrators, JSON_utils, Transformations, Attitude,
 # Geometry y Scenario. El generador imprime las formas sorteadas; es normal.
 #
-# Funciones: spec
+# Funciones: spec, prism_spec
 # =============================================================================
 
 using Test
 using LinearAlgebra
+using Random
 
 # Raíz del repositorio (este script vive en test/)
 const ROOT = normpath(joinpath(@__DIR__, ".."))
@@ -45,6 +47,17 @@ spec(seed) = Dict{String,Any}(
         "orbit"    => Dict{String,Any}("type" => "LEO", "altitude_km" => 600, "INC" => 97.0, "RAAN" => 0.0, "TA" => 0.0),
         "attitude" => Dict{String,Any}("type" => "fixed", "frame" => "ECI", "q" => [1, 0, 0, 0]))))
 
+# La spec mínima con un prisma de medidas dadas; `extra` se añade al bloque shape
+function prism_spec(seed; extra...)
+    s = spec(seed)
+    shape = Dict{String,Any}("type" => "prism", "x_m" => 2.0, "y_m" => 2.0, "z_m" => 6.0)
+    for (k, v) in extra
+        shape[String(k)] = v
+    end
+    s["objectives"]["deb"]["shape"] = shape
+    return s
+end
+
 @testset "Scenario" begin
 
     @testset "Reproducibilidad" begin
@@ -53,6 +66,17 @@ spec(seed) = Dict{String,Any}(
         other = generate_config(spec(8))
         @test other["objectives"]["deb"]["SMA"] != cfg["objectives"]["deb"]["SMA"]   # otra semilla: otra órbita
         @test other["objectives"]["deb"]["shape"]["seed"] != cfg["objectives"]["deb"]["shape"]["seed"]
+    end
+
+    @testset "Semilla de la forma en la spec" begin
+        # Dada en la spec: se usa tal cual (misma malla y ópticas en todos los miembros)
+        @test generate_config(prism_spec(7; seed = 2026))["objectives"]["deb"]["shape"]["seed"] == 2026
+        # Sin ella: la primera del flujo de formas, MersenneTwister(seed + 2), como antes
+        @test generate_config(prism_spec(7))["objectives"]["deb"]["shape"]["seed"] ==
+              Int(rand(MersenneTwister(7 + 2), UInt32))
+        # Semilla no válida o clase escrita a mano: error
+        @test_throws ErrorException generate_config(prism_spec(7; seed = -1))
+        @test_throws ErrorException generate_config(prism_spec(7; class = "payload"))
     end
 
     @testset "Elementos <-> r, v" begin

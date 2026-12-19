@@ -44,7 +44,8 @@ module Geometry
 #     población). Con medidas concretas no hay mínimo: si L_c < SHAPE_LC_MIN_M se avisa
 #     de que probablemente no se verá en la imagen.
 #   - "seed": semilla de la malla del fragmento y de las propiedades ópticas. El
-#     generador de JSON pone una por miembro; sin ella se sortea una y se imprime.
+#     generador de JSON pone una por miembro, salvo que la spec la dé (entonces la
+#     comparten todos los miembros del grupo); sin ella se sortea una y se imprime.
 #   - "class": solo informativa (la escribe el generador cuando sortea la forma).
 #
 # Contrato de una forma (para añadir una nueva basta con crear un archivo en shapes/):

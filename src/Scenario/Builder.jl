@@ -36,7 +36,8 @@
 #   - Cámara:    cada grupo de observadores puede dar su bloque "camera_mount"; si no,
 #                se usa el montaje por defecto (boresight = +z cuerpo) y se avisa.
 #   - Forma:     sin valor por defecto; cada grupo de objetivos la define con su
-#                bloque "shape" (lo que no se dé se sortea, una vez por miembro).
+#                bloque "shape" (lo que no se dé se sortea, una vez por miembro; con
+#                "seed" en el bloque, todos los miembros comparten malla y ópticas).
 # =============================================================================
 
 # Los seis elementos keplerianos que lee el simulador
@@ -479,9 +480,12 @@ no se dé (forma con `"random"` o medidas) se sortea con el modelo de población
 
 Reglas:
 - El grupo debe tener un bloque `shape` (ver `Geometry.shape_block`).
-- Cada miembro recibe su propia semilla, sacada de un flujo aleatorio de la spec
-  separado del de las órbitas y del de las actitudes. Por eso la spec no admite
-  `seed` (ni `class`, que solo escribe el generador) dentro del bloque.
+- Sin `seed` en el bloque, cada miembro recibe su propia semilla, sacada de un flujo
+  aleatorio de la spec separado del de las órbitas y del de las actitudes.
+- Con `seed`, todos los miembros del grupo la usan: misma malla y mismas ópticas.
+  Sirve para experimentos controlados (p. ej. el mismo objeto con dos actitudes).
+  La semilla del flujo se saca igual, para no cambiar la del resto de objetivos.
+- `class` no se admite en la spec: solo la escribe el generador.
 - Con medidas sorteadas se imprime la forma y la L_c de cada miembro.
 
 # Argumentos
@@ -493,7 +497,8 @@ Reglas:
 - `Dict{String,Any}`: bloque `shape` con todas las medidas y `seed`, listo para el JSON.
 
 # Excepciones
-- `ErrorException`: si el grupo no tiene bloque `shape` o pone `seed` / `class` en él.
+- `ErrorException`: si el grupo no tiene bloque `shape`, pone `class` en él o la
+  `seed` no es un entero ≥ 0.
 - Cualquier error de `Geometry.resolve_shape`.
 
 # Ejemplo
@@ -505,17 +510,19 @@ resolve_member_shape(Dict("shape" => Dict("type" => "random")), "deb1", ctx)
 function resolve_member_shape(group::AbstractDict, name::AbstractString, ctx)
     block = shape_block(group, name)
 
-    # La semilla la pone el generador (una por miembro); la clase solo la escribe él
-    for k in ("seed", "class")
-        haskey(block, k) && error("Objective '$name': do not put '$k' in the 'shape' block of a spec; " *
-            "each member gets its own seed from the spec's top-level 'seed'.")
-    end
+    # La clase solo la escribe el generador, cuando sortea la forma
+    haskey(block, "class") && error("Objective '$name': do not put 'class' in the 'shape' block " *
+        "of a spec; the generator writes it when it draws the shape.")
 
-    seed = Int(rand(ctx.rng_shape, UInt32))
+    # Se saca siempre del flujo, para que una semilla dada no cambie la de los demás miembros
+    drawn = Int(rand(ctx.rng_shape, UInt32))
+    seed = haskey(block, "seed") ? get_or_draw_seed(block, "Objective '$name' (shape)";
+                                                    hint = "to its 'shape' block") : drawn
     out = resolve_shape(block, name; seed = seed)
 
     # Si algo se ha sorteado, se muestra para saber qué objeto se va a simular
-    if length(out) > length(block) + 1 || block["type"] == "random"
+    n_written = length(block) + !haskey(block, "seed")     # lo dado en la spec más la seed
+    if length(out) > n_written || block["type"] == "random"
         lc = char_length(parse_shape(out, name))
         println("  $name: $(out["type"])", haskey(out, "class") ? " ($(out["class"]))" : "",
                 ", L_c = $(round(lc; sigdigits = 3)) m")
