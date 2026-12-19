@@ -2,7 +2,7 @@
 
 julia_version = "1.13.1"
 manifest_format = "2.1"
-project_hash = "5a23c2d68e0d9c30a82f9e89c4a0b303a2449ac8"
+project_hash = "a7930b6a12dc598be1680fef2da9cf3b0f65ee43"
 
 [[deps.ADTypes]]
 deps = ["PrecompileTools"]
@@ -3321,7 +3321,7 @@ uuid = "73ee47e5-2521-49db-aea1-685399926e86"
 version = "1.0.0"
 
 [[deps.SIRIUS_Estimation]]
-deps = ["SIRIUS"]
+deps = ["CSV", "DataFrames", "LinearAlgebra", "Printf", "SIRIUS", "StaticArrays"]
 path = "."
 uuid = "2632420c-0a24-489e-ba85-e2a02c176458"
 version = "0.1.0"

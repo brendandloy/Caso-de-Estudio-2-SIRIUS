@@ -3,12 +3,22 @@ uuid = "2632420c-0a24-489e-ba85-e2a02c176458"
 version = "0.1.0"
 
 [deps]
+CSV = "336ed68f-0bac-5ca0-87d4-7b16caf5d00b"
+DataFrames = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
 SIRIUS = "73ee47e5-2521-49db-aea1-685399926e86"
+StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
 
 [sources]
 SIRIUS = {path = ".."}
 
 [compat]
+CSV = "0.10.16"
+DataFrames = "1.8.1"
+LinearAlgebra = "1.11.0"
+Printf = "1.11.0"
+StaticArrays = "1.9.16"
 julia = "1.11"
 
 [extras]

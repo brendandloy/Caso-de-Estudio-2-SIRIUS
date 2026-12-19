@@ -7,6 +7,7 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 ### 2026-12-19 (paquete de estimación)
 #### Añadido
 - `SIRIUS_Estimation/`: paquete aparte para el filtro de Kalman y el Monte Carlo, que dependerá de SIRIUS y leerá sus salidas (SIRIUS no depende de él). De momento solo el esqueleto: `Project.toml` con SIRIUS por ruta, módulo raíz y `test/runtests.jl`. `scripts/Kalman_RSO.jl` y `scripts/MonteCarlo.jl` siguen funcionando como antes mientras se trasladan.
+- `SIRIUS_Estimation.Inputs`: estructuras de datos del filtro (`StateTrack`, `LosTrack`, `LosDatum`, `KalmanInputs`, `ValidationData`) y lectores de los CSV de salida de SIRIUS (`load_kalman_inputs` y los lectores de cada archivo), trasladados de `scripts/Kalman_RSO.jl` sin cambiar su comportamiento, con pruebas sobre CSV escritos a mano.
 
 ### 2026-12-19 (escenario de curva de luz)
 #### Añadido

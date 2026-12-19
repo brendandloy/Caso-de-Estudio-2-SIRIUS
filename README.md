@@ -106,8 +106,12 @@ Una clave mal escrita en la spec, en `scenario` o en `member_fields` (p. ej. `"i
 ├── data/              # Kernels SPICE y catálogo Hipparcos
 ├── SIRIUS_Estimation/ # Paquete aparte de estimación (Kalman y Monte Carlo) que lee las salidas de SIRIUS; en traslado desde scripts/
 │   ├── Project.toml     # Depende de SIRIUS por ruta ([sources], carpeta de arriba); Manifest.toml propio
-│   ├── src/SIRIUS_Estimation.jl  # Módulo raíz del paquete
-│   └── test/runtests.jl # Pruebas del paquete
+│   ├── src/
+│   │   ├── SIRIUS_Estimation.jl  # Módulo raíz del paquete
+│   │   └── Inputs.jl             # Estructuras de datos y lectores de los CSV de salida de SIRIUS (estados de observadores, LOS, verdad del RSO)
+│   └── test/
+│       ├── runtests.jl           # Pruebas del paquete (cada archivo en su propio módulo)
+│       └── test_inputs.jl        # Pruebas de Inputs con CSV escritos a mano
 ├── output/            # Resultados de simulación (ignorado por git)
 ├── test/
 │   ├── runtests.jl                 # Ejecuta todas las pruebas (cada archivo en su propio módulo)

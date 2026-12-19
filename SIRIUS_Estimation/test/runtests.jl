@@ -8,14 +8,16 @@
 #   julia --project=SIRIUS_Estimation SIRIUS_Estimation/test/runtests.jl
 #   (o ] test con el entorno SIRIUS_Estimation activo)
 #
-# Por ahora solo comprueba que el paquete carga y ve SIRIUS; cada módulo que se
-# traslade añade su test_<módulo>.jl a TEST_FILES.
+# Comprueba que el paquete carga y ve SIRIUS y después ejecuta TEST_FILES; cada
+# módulo que se traslade añade su test_<módulo>.jl.
 # =============================================================================
 
 using Test
 
 # Archivos de prueba, de los módulos más básicos a los que dependen de más módulos
-const TEST_FILES = String[]
+const TEST_FILES = [
+    "test_inputs.jl",
+]
 
 @testset "SIRIUS_Estimation" begin
     @testset "Carga del paquete" begin
