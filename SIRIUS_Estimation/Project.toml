@@ -1,0 +1,18 @@
+name = "SIRIUS_Estimation"
+uuid = "2632420c-0a24-489e-ba85-e2a02c176458"
+version = "0.1.0"
+
+[deps]
+SIRIUS = "73ee47e5-2521-49db-aea1-685399926e86"
+
+[sources]
+SIRIUS = {path = ".."}
+
+[compat]
+julia = "1.11"
+
+[extras]
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Test"]

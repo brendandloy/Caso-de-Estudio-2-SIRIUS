@@ -41,6 +41,8 @@ julia --project=.
 
 Para comprobar la instalación, todas las pruebas de `test/` se ejecutan con `julia --project=. test/runtests.jl` (o `] test` en el REPL con el entorno activo).
 
+El paquete de estimación `SIRIUS_Estimation/` tiene su propio entorno, que encuentra SIRIUS en la carpeta de arriba. Se instala una vez, desde la raíz del repositorio, con `julia --project=SIRIUS_Estimation -e "import Pkg; Pkg.resolve(); Pkg.instantiate()"`, y sus pruebas se ejecutan con `julia --project=SIRIUS_Estimation SIRIUS_Estimation/test/runtests.jl`. Tras cambiar las dependencias de SIRIUS hay que repetir `Pkg.resolve()` en los dos entornos.
+
 El catálogo reducido se genera a partir del Hipparcos completo con `scripts/reduce_hipparcos_catalog.py` (Python + `astropy`).
 
 ## Uso rápido
@@ -102,6 +104,10 @@ Una clave mal escrita en la spec, en `scenario` o en `member_fields` (p. ej. `"i
 │   ├── tle/           # Archivos TLE de ejemplo
 │   └── *.json         # Configuración del Kalman y de Monte Carlo
 ├── data/              # Kernels SPICE y catálogo Hipparcos
+├── SIRIUS_Estimation/ # Paquete aparte de estimación (Kalman y Monte Carlo) que lee las salidas de SIRIUS; en traslado desde scripts/
+│   ├── Project.toml     # Depende de SIRIUS por ruta ([sources], carpeta de arriba); Manifest.toml propio
+│   ├── src/SIRIUS_Estimation.jl  # Módulo raíz del paquete
+│   └── test/runtests.jl # Pruebas del paquete
 ├── output/            # Resultados de simulación (ignorado por git)
 ├── test/
 │   ├── runtests.jl                 # Ejecuta todas las pruebas (cada archivo en su propio módulo)

@@ -4,6 +4,10 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 
 ## [Sin publicar]
 
+### 2026-12-19 (paquete de estimación)
+#### Añadido
+- `SIRIUS_Estimation/`: paquete aparte para el filtro de Kalman y el Monte Carlo, que dependerá de SIRIUS y leerá sus salidas (SIRIUS no depende de él). De momento solo el esqueleto: `Project.toml` con SIRIUS por ruta, módulo raíz y `test/runtests.jl`. `scripts/Kalman_RSO.jl` y `scripts/MonteCarlo.jl` siguen funcionando como antes mientras se trasladan.
+
 ### 2026-12-19 (escenario de curva de luz)
 #### Añadido
 - `config/specs/ejemplo_curva_luz.json`: dos prismas iguales de 2 × 2 × 6 m a 800 km (misma `seed` de forma), uno en `spin` a 2 °/s y otro fijo respecto a ECI, seguidos por una cámara en `tracking`; 0,2 h con paso de 2 s y sin imágenes. Sirve para ver la curva de luz y comprobar `relative_vectors.csv` frente a la fotometría (ver *Validación y resultados* en el README).

@@ -1,0 +1,34 @@
+# =============================================================================
+# runtests.jl (SIRIUS_Estimation)
+#
+# Ejecuta las pruebas del paquete de estimación, cada archivo en su propio módulo,
+# como test/runtests.jl de SIRIUS.
+#
+# Uso (desde la raíz del repositorio):
+#   julia --project=SIRIUS_Estimation SIRIUS_Estimation/test/runtests.jl
+#   (o ] test con el entorno SIRIUS_Estimation activo)
+#
+# Por ahora solo comprueba que el paquete carga y ve SIRIUS; cada módulo que se
+# traslade añade su test_<módulo>.jl a TEST_FILES.
+# =============================================================================
+
+using Test
+
+# Archivos de prueba, de los módulos más básicos a los que dependen de más módulos
+const TEST_FILES = String[]
+
+@testset "SIRIUS_Estimation" begin
+    @testset "Carga del paquete" begin
+        @eval using SIRIUS_Estimation
+        @test isdefined(SIRIUS_Estimation, :SIRIUS)          # ve el paquete SIRIUS por ruta
+        @test isdefined(SIRIUS_Estimation.SIRIUS, :Propagator)
+    end
+
+    for file in TEST_FILES
+        name = Symbol("Test_", splitext(file)[1])
+        path = joinpath(@__DIR__, file)
+        @eval module $name
+            include($path)
+        end
+    end
+end
