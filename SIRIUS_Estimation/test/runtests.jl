@@ -17,6 +17,7 @@ using Test
 # Archivos de prueba, de los módulos más básicos a los que dependen de más módulos
 const TEST_FILES = [
     "test_inputs.jl",
+    "test_ukf.jl",
 ]
 
 @testset "SIRIUS_Estimation" begin

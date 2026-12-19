@@ -13,6 +13,7 @@
 # Submódulos (el resto del filtro y el Monte Carlo siguen en scripts/ de SIRIUS
 # mientras se trasladan, tanda a tanda):
 #   Inputs : estructuras de datos y lectores de los CSV de salida de SIRIUS
+#   UKF    : núcleo genérico del filtro unscented (puntos sigma, predicción, actualización)
 #
 # Dependencias: SIRIUS, por ruta relativa ([sources] en Project.toml); CSV,
 # DataFrames, StaticArrays, LinearAlgebra y Printf.
@@ -23,7 +24,9 @@ module SIRIUS_Estimation
 using SIRIUS
 
 include("Inputs.jl")
+include("UKF.jl")
 
 using .Inputs
+using .UKF
 
 end # module SIRIUS_Estimation

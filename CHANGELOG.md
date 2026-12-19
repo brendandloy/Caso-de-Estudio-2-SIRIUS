@@ -8,6 +8,7 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 #### Añadido
 - `SIRIUS_Estimation/`: paquete aparte para el filtro de Kalman y el Monte Carlo, que dependerá de SIRIUS y leerá sus salidas (SIRIUS no depende de él). De momento solo el esqueleto: `Project.toml` con SIRIUS por ruta, módulo raíz y `test/runtests.jl`. `scripts/Kalman_RSO.jl` y `scripts/MonteCarlo.jl` siguen funcionando como antes mientras se trasladan.
 - `SIRIUS_Estimation.Inputs`: estructuras de datos del filtro (`StateTrack`, `LosTrack`, `LosDatum`, `KalmanInputs`, `ValidationData`) y lectores de los CSV de salida de SIRIUS (`load_kalman_inputs` y los lectores de cada archivo), trasladados de `scripts/Kalman_RSO.jl` sin cambiar su comportamiento, con pruebas sobre CSV escritos a mano.
+- `SIRIUS_Estimation.UKF`: núcleo del filtro de Kalman unscented (`build_ukf_parameters`, `generate_sigma_points`, `ukf_predict`, `build_measurement_update_matrices`, `ukf_update`), trasladado de `scripts/Kalman_RSO.jl` con las mismas fórmulas. Recibe la dinámica y el modelo de medida como funciones, y α, β, κ y el jitter como números, en lugar de la configuración completa. Las pruebas comprueban que, con dinámica y medida lineales y sin ruido de proceso, da lo mismo que el Kalman lineal. Como en el script, la actualización reutiliza los puntos sigma propagados, de modo que el ruido de proceso Q no entra en P_xy ni en P_yy; se corregirá aparte.
 
 ### 2026-12-19 (escenario de curva de luz)
 #### Añadido
