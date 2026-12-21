@@ -8,9 +8,9 @@
 # Funciones:
 #   evaluate_filter    : errores, módulos, última medida y convergencia
 #   print_convergence  : convergencia en la terminal
-#   run_kalman         : todo el proceso, de los CSV de SIRIUS a los del filtro
+#   run_kalman         : todo el proceso, de los CSV de SIRIUS a los CSV y gráficas del filtro
 #
-# Dependencias: Config, Inputs, Filter, Diagnostics, Outputs, Printf.
+# Dependencias: Config, Inputs, Filter, Diagnostics, Outputs, Figures, Printf.
 # =============================================================================
 
 module KalmanRun
@@ -23,6 +23,7 @@ using ..Inputs
 using ..Filter
 using ..Diagnostics
 using ..Outputs
+using ..Figures
 
 """
     evaluate_filter(history, truth_track, measurements_by_time, thresholds) -> NamedTuple
@@ -83,8 +84,8 @@ end
     run_kalman(input_dir, config_path, output_dir) -> NamedTuple
 
 Ejecuta el filtro sobre los resultados de una simulación de SIRIUS y escribe en
-`output_dir` los CSV que pida la configuración (`?save_detailed_csvs`,
-`?save_summary_csv`).
+`output_dir` los CSV y las gráficas que pida la configuración
+(`?save_detailed_csvs`, `?save_summary_csv`, `?plot_filter_results`).
 
 # Argumentos
 - `input_dir`: carpeta de resultados de SIRIUS (`output/<spec>/`).
@@ -115,7 +116,10 @@ function run_kalman(input_dir::AbstractString, config_path::AbstractString, outp
     print_convergence("Position", evaluation.position_convergence, thresholds.position_km, "km")
     print_convergence("Velocity", evaluation.velocity_convergence, thresholds.velocity_m_s, "m/s")
 
-    cfg.plot_results && println("Plots: not available yet in SIRIUS_Estimation (coming with CairoMakie).")
+    if cfg.plot_results
+        println("Plotting results...")
+        plot_filter_results(output_dir, evaluation, history, inputs, thresholds)
+    end
     cfg.save_detailed_csv && save_detailed_csvs(output_dir, evaluation, history.P_est, thresholds)
     cfg.save_summary_csv && save_summary_csv(output_dir, evaluation, history.dop, thresholds)
 

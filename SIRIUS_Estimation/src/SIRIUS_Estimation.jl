@@ -10,8 +10,7 @@
 # Uso (desde la raíz del repositorio):
 #   julia --project=SIRIUS_Estimation SIRIUS_Estimation/scripts/kalman.jl output/<spec>
 #
-# Submódulos (las gráficas del filtro y el Monte Carlo siguen en scripts/ de
-# SIRIUS mientras se trasladan, tanda a tanda):
+# Submódulos (el Monte Carlo sigue en scripts/ de SIRIUS mientras se traslada):
 #   Inputs         : estructuras de datos y lectores de los CSV de salida de SIRIUS
 #   UKF            : núcleo genérico del filtro unscented (puntos sigma, predicción, actualización)
 #   Measurements   : modelo de medida LOS (h(x), vector de medidas y R)
@@ -21,9 +20,10 @@
 #   Diagnostics    : errores frente a la verdad, σ, DOP y convergencia
 #   Filter         : bucle del UKF (run_filter)
 #   Outputs        : CSV de resultados del filtro
+#   Figures        : gráficas del filtro (PNG, CairoMakie)
 #   KalmanRun      : proceso completo sobre una carpeta de resultados (run_kalman)
 #
-# Dependencias: SIRIUS, por ruta relativa ([sources] en Project.toml); CSV,
+# Dependencias: SIRIUS, por ruta relativa ([sources] en Project.toml); CairoMakie, CSV,
 # DataFrames, DifferentialEquations, Dates, JSON3, StaticArrays, Statistics,
 # LinearAlgebra y Printf.
 # =============================================================================
@@ -41,6 +41,7 @@ include("Config.jl")
 include("Diagnostics.jl")       # usa Inputs
 include("Filter.jl")            # usa todos los anteriores
 include("Outputs.jl")           # usa Diagnostics
+include("Figures.jl")           # usa Inputs, Filter y Diagnostics
 include("KalmanRun.jl")         # el último
 
 using .Inputs
@@ -52,6 +53,7 @@ using .Config
 using .Diagnostics
 using .Filter
 using .Outputs
+using .Figures
 using .KalmanRun
 
 end # module SIRIUS_Estimation

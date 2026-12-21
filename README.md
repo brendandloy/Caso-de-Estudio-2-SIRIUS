@@ -65,7 +65,7 @@ La primera ejecución tras clonar el repositorio o cambiar `src/` tarda más por
 
 Filtro de Kalman (UKF) sobre las medidas LOS de una simulación ya hecha: `julia --project=. scripts/Kalman_RSO.jl output/ejemplo_kalman config/kalman_config.json output/ejemplo_kalman/kalman`. `config/kalman_config.json` está preparado para `ejemplo_kalman.json`: objetivo `deb_cross`, cámaras `cam1`–`cam5`, medidas con V ≤ 10 y la misma σ de navegación de los observadores que la simulación (15 m y 0,02 m/s, los valores por defecto de `DEFAULT_MEMBER_FIELDS`). Si se cambia la σ de navegación de la spec, hay que cambiarla también aquí.
 
-El mismo filtro, trasladado al paquete de estimación (que sustituirá a `Kalman_RSO.jl`): `julia --project=SIRIUS_Estimation SIRIUS_Estimation/scripts/kalman.jl output/ejemplo_kalman [<config>] [<salida>]`. Por defecto usa `config/kalman_config.json` y escribe en `output/ejemplo_kalman/kalman`. De momento escribe los mismos CSV que el script antiguo, pero no las gráficas.
+El mismo filtro, trasladado al paquete de estimación (que sustituirá a `Kalman_RSO.jl`): `julia --project=SIRIUS_Estimation SIRIUS_Estimation/scripts/kalman.jl output/ejemplo_kalman [<config>] [<salida>]`. Por defecto usa `config/kalman_config.json` y escribe en `output/ejemplo_kalman/kalman`. Escribe los mismos CSV que el script antiguo y las mismas 14 gráficas en PNG (con CairoMakie y títulos en español).
 
 Monte Carlo del filtro: `julia --project=. scripts/MonteCarlo.jl [config/mc_config.json]`. Genera una vez el escenario de la spec `sim_spec` (`ejemplo_kalman.json`) y repite `n_runs` veces (20 por defecto) la simulación y el filtro con 2, 3, 4 y 5 cámaras; cada ejecución cambia solo el ruido de navegación y de las medidas LOS (semilla `base_seed + run_id − 1`). Los resultados se escriben en `output/montecarlo/<spec>/`, que se vacía y se reescribe en cada Monte Carlo: `mc_summary.csv`, `mc_statistics.csv` y gráficas de convergencia por número de cámaras, y en `runs/run-001/` … la simulación (`sim/`) y el filtro de cada caso (`kalman_obs-02/` …) de cada ejecución. La terminal solo muestra el progreso; lo que escriben el simulador y el filtro queda en `sim/simulation.log` y `kalman_obs-XX/kalman.log`.
 
@@ -119,6 +119,7 @@ Una clave mal escrita en la spec, en `scenario` o en `member_fields` (p. ej. `"i
 │   │   ├── Diagnostics.jl        # Errores frente a la verdad, σ del filtro, DOP de la geometría y tiempo de convergencia
 │   │   ├── Filter.jl             # Bucle del UKF sobre las LOS (run_filter), con su historial
 │   │   ├── Outputs.jl            # CSV del filtro (errores por componente, módulos y summary.csv)
+│   │   ├── Figures.jl            # Gráficas del filtro en PNG con CairoMakie (error ±3σ, módulo, DOP, observadores)
 │   │   └── KalmanRun.jl          # Proceso completo sobre una carpeta de resultados de SIRIUS (run_kalman)
 │   ├── scripts/
 │   │   └── kalman.jl             # Lanzador de terminal del filtro
@@ -132,7 +133,8 @@ Una clave mal escrita en la spec, en `scenario` o en `member_fields` (p. ej. `"i
 │       ├── test_config.jl        # Pruebas de la lectura de la configuración
 │       ├── test_diagnostics.jl   # Pruebas de errores, σ, DOP (dos LOS perpendiculares) y convergencia
 │       ├── test_outputs.jl       # Pruebas de los CSV del filtro
-│       └── test_filter.jl        # Prueba del filtro completo con un escenario sintético sin ruido
+│       ├── test_filter.jl        # Prueba del filtro completo con un escenario sintético sin ruido
+│       └── test_figures.jl       # Pruebas de las gráficas (se escriben las 14 PNG)
 ├── output/            # Resultados de simulación (ignorado por git)
 ├── test/
 │   ├── runtests.jl                 # Ejecuta todas las pruebas (cada archivo en su propio módulo)
