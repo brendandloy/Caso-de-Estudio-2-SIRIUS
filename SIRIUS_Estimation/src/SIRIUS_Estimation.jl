@@ -9,8 +9,9 @@
 #
 # Uso (desde la raíz del repositorio):
 #   julia --project=SIRIUS_Estimation SIRIUS_Estimation/scripts/kalman.jl output/<spec>
+#   julia --project=SIRIUS_Estimation SIRIUS_Estimation/scripts/montecarlo.jl [<mc_config.json>]
 #
-# Submódulos (el Monte Carlo sigue en scripts/ de SIRIUS mientras se traslada):
+# Submódulos:
 #   Inputs         : estructuras de datos y lectores de los CSV de salida de SIRIUS
 #   UKF            : núcleo genérico del filtro unscented (puntos sigma, predicción, actualización)
 #   Measurements   : modelo de medida LOS (h(x), vector de medidas y R)
@@ -22,10 +23,13 @@
 #   Outputs        : CSV de resultados del filtro
 #   Figures        : gráficas del filtro (PNG, CairoMakie)
 #   KalmanRun      : proceso completo sobre una carpeta de resultados (run_kalman)
+#   MonteCarloStats   : tablas del Monte Carlo (mc_summary.csv, mc_statistics.csv)
+#   MonteCarloFigures : gráficas del Monte Carlo
+#   MonteCarloRun     : Monte Carlo completo a partir de mc_config.json (run_montecarlo)
 #
 # Dependencias: SIRIUS, por ruta relativa ([sources] en Project.toml); CairoMakie, CSV,
 # DataFrames, DifferentialEquations, Dates, JSON3, StaticArrays, Statistics,
-# LinearAlgebra y Printf.
+# LinearAlgebra, Printf y Random.
 # =============================================================================
 
 module SIRIUS_Estimation
@@ -42,7 +46,10 @@ include("Diagnostics.jl")       # usa Inputs
 include("Filter.jl")            # usa todos los anteriores
 include("Outputs.jl")           # usa Diagnostics
 include("Figures.jl")           # usa Inputs, Filter y Diagnostics
-include("KalmanRun.jl")         # el último
+include("KalmanRun.jl")
+include("MonteCarloStats.jl")
+include("MonteCarloFigures.jl")   # usa Figures
+include("MonteCarloRun.jl")       # el último
 
 using .Inputs
 using .UKF
@@ -55,5 +62,8 @@ using .Filter
 using .Outputs
 using .Figures
 using .KalmanRun
+using .MonteCarloStats
+using .MonteCarloFigures
+using .MonteCarloRun
 
 end # module SIRIUS_Estimation

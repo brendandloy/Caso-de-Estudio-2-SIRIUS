@@ -69,6 +69,8 @@ El mismo filtro, trasladado al paquete de estimación (que sustituirá a `Kalman
 
 Monte Carlo del filtro: `julia --project=. scripts/MonteCarlo.jl [config/mc_config.json]`. Genera una vez el escenario de la spec `sim_spec` (`ejemplo_kalman.json`) y repite `n_runs` veces (20 por defecto) la simulación y el filtro con 2, 3, 4 y 5 cámaras; cada ejecución cambia solo el ruido de navegación y de las medidas LOS (semilla `base_seed + run_id − 1`). Los resultados se escriben en `output/montecarlo/<spec>/`, que se vacía y se reescribe en cada Monte Carlo: `mc_summary.csv`, `mc_statistics.csv` y gráficas de convergencia por número de cámaras, y en `runs/run-001/` … la simulación (`sim/`) y el filtro de cada caso (`kalman_obs-02/` …) de cada ejecución. La terminal solo muestra el progreso; lo que escriben el simulador y el filtro queda en `sim/simulation.log` y `kalman_obs-XX/kalman.log`.
 
+El mismo Monte Carlo, trasladado al paquete de estimación (que sustituirá a `MonteCarlo.jl`): `julia --project=SIRIUS_Estimation SIRIUS_Estimation/scripts/montecarlo.jl [config/mc_config.json]`, con las mismas tablas y gráficas (estas, con CairoMakie). Ignora las claves `sim_script` y `ukf_script` de `mc_config.json`.
+
 Ejemplo de *spec* (observador en LEO polar, objetivo en órbita kepleriana):
 
 ```json
@@ -120,9 +122,13 @@ Una clave mal escrita en la spec, en `scenario` o en `member_fields` (p. ej. `"i
 │   │   ├── Filter.jl             # Bucle del UKF sobre las LOS (run_filter), con su historial
 │   │   ├── Outputs.jl            # CSV del filtro (errores por componente, módulos y summary.csv)
 │   │   ├── Figures.jl            # Gráficas del filtro en PNG con CairoMakie (error ±3σ, módulo, DOP, observadores)
-│   │   └── KalmanRun.jl          # Proceso completo sobre una carpeta de resultados de SIRIUS (run_kalman)
+│   │   ├── KalmanRun.jl          # Proceso completo sobre una carpeta de resultados de SIRIUS (run_kalman)
+│   │   ├── MonteCarloStats.jl    # Tablas del Monte Carlo (mc_summary.csv y estadísticas por número de observadores)
+│   │   ├── MonteCarloFigures.jl  # Gráficas del Monte Carlo en PNG con CairoMakie
+│   │   └── MonteCarloRun.jl      # Monte Carlo completo a partir de mc_config.json (run_montecarlo)
 │   ├── scripts/
-│   │   └── kalman.jl             # Lanzador de terminal del filtro
+│   │   ├── kalman.jl             # Lanzador de terminal del filtro
+│   │   └── montecarlo.jl         # Lanzador de terminal del Monte Carlo
 │   └── test/
 │       ├── runtests.jl           # Pruebas del paquete (cada archivo en su propio módulo)
 │       ├── test_inputs.jl        # Pruebas de Inputs con CSV escritos a mano
@@ -134,7 +140,8 @@ Una clave mal escrita en la spec, en `scenario` o en `member_fields` (p. ej. `"i
 │       ├── test_diagnostics.jl   # Pruebas de errores, σ, DOP (dos LOS perpendiculares) y convergencia
 │       ├── test_outputs.jl       # Pruebas de los CSV del filtro
 │       ├── test_filter.jl        # Prueba del filtro completo con un escenario sintético sin ruido
-│       └── test_figures.jl       # Pruebas de las gráficas (se escriben las 14 PNG)
+│       ├── test_figures.jl       # Pruebas de las gráficas (se escriben las 14 PNG)
+│       └── test_montecarlo.jl    # Pruebas del Monte Carlo sin simular (utilidades, tablas y estadísticas)
 ├── output/            # Resultados de simulación (ignorado por git)
 ├── test/
 │   ├── runtests.jl                 # Ejecuta todas las pruebas (cada archivo en su propio módulo)

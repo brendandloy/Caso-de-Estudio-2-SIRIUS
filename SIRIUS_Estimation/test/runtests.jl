@@ -26,6 +26,7 @@ const TEST_FILES = [
     "test_outputs.jl",
     "test_filter.jl",
     "test_figures.jl",
+    "test_montecarlo.jl",
 ]
 
 @testset "SIRIUS_Estimation" begin
