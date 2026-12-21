@@ -109,11 +109,15 @@ Una clave mal escrita en la spec, en `scenario` o en `member_fields` (p. ej. `"i
 │   ├── src/
 │   │   ├── SIRIUS_Estimation.jl  # Módulo raíz del paquete
 │   │   ├── Inputs.jl             # Estructuras de datos y lectores de los CSV de salida de SIRIUS (estados de observadores, LOS, verdad del RSO)
-│   │   └── UKF.jl                # Núcleo genérico del filtro de Kalman unscented: puntos sigma, predicción y actualización con f y h como funciones
+│   │   ├── UKF.jl                # Núcleo genérico del filtro de Kalman unscented: puntos sigma, predicción y actualización con f y h como funciones
+│   │   ├── Measurements.jl       # Modelo de medida LOS: dirección prevista h(x), vector de medidas y covarianza R (LOS + error del observador)
+│   │   └── Initialization.jl     # Arranque del filtro: triangulación de las primeras LOS, velocidad por interpolación cuadrática y P0
 │   └── test/
 │       ├── runtests.jl           # Pruebas del paquete (cada archivo en su propio módulo)
 │       ├── test_inputs.jl        # Pruebas de Inputs con CSV escritos a mano
-│       └── test_ukf.jl           # Pruebas del UKF, con la equivalencia con el Kalman lineal
+│       ├── test_ukf.jl           # Pruebas del UKF, con la equivalencia con el Kalman lineal
+│       ├── test_measurements.jl  # Pruebas del modelo de medida LOS (h y estructura de R)
+│       └── test_initialization.jl # Pruebas del arranque (triangulación y velocidad exactas con una parábola)
 ├── output/            # Resultados de simulación (ignorado por git)
 ├── test/
 │   ├── runtests.jl                 # Ejecuta todas las pruebas (cada archivo en su propio módulo)

@@ -14,6 +14,8 @@
 # mientras se trasladan, tanda a tanda):
 #   Inputs : estructuras de datos y lectores de los CSV de salida de SIRIUS
 #   UKF    : núcleo genérico del filtro unscented (puntos sigma, predicción, actualización)
+#   Measurements   : modelo de medida LOS (h(x), vector de medidas y R)
+#   Initialization : arranque del filtro (triangulación, x0 y P0)
 #
 # Dependencias: SIRIUS, por ruta relativa ([sources] en Project.toml); CSV,
 # DataFrames, StaticArrays, LinearAlgebra y Printf.
@@ -25,8 +27,12 @@ using SIRIUS
 
 include("Inputs.jl")
 include("UKF.jl")
+include("Measurements.jl")     # usa Inputs
+include("Initialization.jl")   # usa Inputs
 
 using .Inputs
 using .UKF
+using .Measurements
+using .Initialization
 
 end # module SIRIUS_Estimation

@@ -18,6 +18,8 @@ using Test
 const TEST_FILES = [
     "test_inputs.jl",
     "test_ukf.jl",
+    "test_measurements.jl",
+    "test_initialization.jl",
 ]
 
 @testset "SIRIUS_Estimation" begin
