@@ -65,6 +65,8 @@ La primera ejecución tras clonar el repositorio o cambiar `src/` tarda más por
 
 Filtro de Kalman (UKF) sobre las medidas LOS de una simulación ya hecha: `julia --project=. scripts/Kalman_RSO.jl output/ejemplo_kalman config/kalman_config.json output/ejemplo_kalman/kalman`. `config/kalman_config.json` está preparado para `ejemplo_kalman.json`: objetivo `deb_cross`, cámaras `cam1`–`cam5`, medidas con V ≤ 10 y la misma σ de navegación de los observadores que la simulación (15 m y 0,02 m/s, los valores por defecto de `DEFAULT_MEMBER_FIELDS`). Si se cambia la σ de navegación de la spec, hay que cambiarla también aquí.
 
+El mismo filtro, trasladado al paquete de estimación (que sustituirá a `Kalman_RSO.jl`): `julia --project=SIRIUS_Estimation SIRIUS_Estimation/scripts/kalman.jl output/ejemplo_kalman [<config>] [<salida>]`. Por defecto usa `config/kalman_config.json` y escribe en `output/ejemplo_kalman/kalman`. De momento escribe los mismos CSV que el script antiguo, pero no las gráficas.
+
 Monte Carlo del filtro: `julia --project=. scripts/MonteCarlo.jl [config/mc_config.json]`. Genera una vez el escenario de la spec `sim_spec` (`ejemplo_kalman.json`) y repite `n_runs` veces (20 por defecto) la simulación y el filtro con 2, 3, 4 y 5 cámaras; cada ejecución cambia solo el ruido de navegación y de las medidas LOS (semilla `base_seed + run_id − 1`). Los resultados se escriben en `output/montecarlo/<spec>/`, que se vacía y se reescribe en cada Monte Carlo: `mc_summary.csv`, `mc_statistics.csv` y gráficas de convergencia por número de cámaras, y en `runs/run-001/` … la simulación (`sim/`) y el filtro de cada caso (`kalman_obs-02/` …) de cada ejecución. La terminal solo muestra el progreso; lo que escriben el simulador y el filtro queda en `sim/simulation.log` y `kalman_obs-XX/kalman.log`.
 
 Ejemplo de *spec* (observador en LEO polar, objetivo en órbita kepleriana):
@@ -112,14 +114,25 @@ Una clave mal escrita en la spec, en `scenario` o en `member_fields` (p. ej. `"i
 │   │   ├── UKF.jl                # Núcleo genérico del filtro de Kalman unscented: puntos sigma, predicción y actualización con f y h como funciones
 │   │   ├── Measurements.jl       # Modelo de medida LOS: dirección prevista h(x), vector de medidas y covarianza R (LOS + error del observador)
 │   │   ├── Initialization.jl     # Arranque del filtro: triangulación de las primeras LOS, velocidad por interpolación cuadrática y P0
-│   │   └── Dynamics.jl           # Dinámica del filtro: propagación de un estado (dos cuerpos; armónicos de SIRIUS opcionales) y ruido de proceso Q
+│   │   ├── Dynamics.jl           # Dinámica del filtro: propagación de un estado (dos cuerpos; armónicos de SIRIUS opcionales) y ruido de proceso Q
+│   │   ├── Config.jl             # Lectura de kalman_config.json en el struct KalmanConfig
+│   │   ├── Diagnostics.jl        # Errores frente a la verdad, σ del filtro, DOP de la geometría y tiempo de convergencia
+│   │   ├── Filter.jl             # Bucle del UKF sobre las LOS (run_filter), con su historial
+│   │   ├── Outputs.jl            # CSV del filtro (errores por componente, módulos y summary.csv)
+│   │   └── KalmanRun.jl          # Proceso completo sobre una carpeta de resultados de SIRIUS (run_kalman)
+│   ├── scripts/
+│   │   └── kalman.jl             # Lanzador de terminal del filtro
 │   └── test/
 │       ├── runtests.jl           # Pruebas del paquete (cada archivo en su propio módulo)
 │       ├── test_inputs.jl        # Pruebas de Inputs con CSV escritos a mano
 │       ├── test_ukf.jl           # Pruebas del UKF, con la equivalencia con el Kalman lineal
 │       ├── test_measurements.jl  # Pruebas del modelo de medida LOS (h y estructura de R)
 │       ├── test_initialization.jl # Pruebas del arranque (triangulación y velocidad exactas con una parábola)
-│       └── test_dynamics.jl      # Pruebas de la dinámica (órbita circular, conservación de energía y momento angular, Q)
+│       ├── test_dynamics.jl      # Pruebas de la dinámica (órbita circular, conservación de energía y momento angular, Q)
+│       ├── test_config.jl        # Pruebas de la lectura de la configuración
+│       ├── test_diagnostics.jl   # Pruebas de errores, σ, DOP (dos LOS perpendiculares) y convergencia
+│       ├── test_outputs.jl       # Pruebas de los CSV del filtro
+│       └── test_filter.jl        # Prueba del filtro completo con un escenario sintético sin ruido
 ├── output/            # Resultados de simulación (ignorado por git)
 ├── test/
 │   ├── runtests.jl                 # Ejecuta todas las pruebas (cada archivo en su propio módulo)

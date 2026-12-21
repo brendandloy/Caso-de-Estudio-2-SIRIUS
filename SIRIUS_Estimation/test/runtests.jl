@@ -21,6 +21,10 @@ const TEST_FILES = [
     "test_measurements.jl",
     "test_initialization.jl",
     "test_dynamics.jl",
+    "test_config.jl",
+    "test_diagnostics.jl",
+    "test_outputs.jl",
+    "test_filter.jl",
 ]
 
 @testset "SIRIUS_Estimation" begin

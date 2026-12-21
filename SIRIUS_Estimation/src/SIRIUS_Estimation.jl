@@ -8,18 +8,24 @@
 # armónicos, constantes), pero SIRIUS no conoce este paquete.
 #
 # Uso (desde la raíz del repositorio):
-#   julia --project=SIRIUS_Estimation -e "using SIRIUS_Estimation"
+#   julia --project=SIRIUS_Estimation SIRIUS_Estimation/scripts/kalman.jl output/<spec>
 #
-# Submódulos (el resto del filtro y el Monte Carlo siguen en scripts/ de SIRIUS
-# mientras se trasladan, tanda a tanda):
-#   Inputs : estructuras de datos y lectores de los CSV de salida de SIRIUS
-#   UKF    : núcleo genérico del filtro unscented (puntos sigma, predicción, actualización)
+# Submódulos (las gráficas del filtro y el Monte Carlo siguen en scripts/ de
+# SIRIUS mientras se trasladan, tanda a tanda):
+#   Inputs         : estructuras de datos y lectores de los CSV de salida de SIRIUS
+#   UKF            : núcleo genérico del filtro unscented (puntos sigma, predicción, actualización)
 #   Measurements   : modelo de medida LOS (h(x), vector de medidas y R)
 #   Initialization : arranque del filtro (triangulación, x0 y P0)
 #   Dynamics       : propagación del estado (f del UKF) y ruido de proceso Q, con herramientas de SIRIUS
+#   Config         : configuración del filtro (kalman_config.json -> KalmanConfig)
+#   Diagnostics    : errores frente a la verdad, σ, DOP y convergencia
+#   Filter         : bucle del UKF (run_filter)
+#   Outputs        : CSV de resultados del filtro
+#   KalmanRun      : proceso completo sobre una carpeta de resultados (run_kalman)
 #
 # Dependencias: SIRIUS, por ruta relativa ([sources] en Project.toml); CSV,
-# DataFrames, DifferentialEquations, Dates, StaticArrays, LinearAlgebra y Printf.
+# DataFrames, DifferentialEquations, Dates, JSON3, StaticArrays, Statistics,
+# LinearAlgebra y Printf.
 # =============================================================================
 
 module SIRIUS_Estimation
@@ -31,11 +37,21 @@ include("UKF.jl")
 include("Measurements.jl")     # usa Inputs
 include("Initialization.jl")   # usa Inputs
 include("Dynamics.jl")
+include("Config.jl")
+include("Diagnostics.jl")       # usa Inputs
+include("Filter.jl")            # usa todos los anteriores
+include("Outputs.jl")           # usa Diagnostics
+include("KalmanRun.jl")         # el último
 
 using .Inputs
 using .UKF
 using .Measurements
 using .Initialization
 using .Dynamics
+using .Config
+using .Diagnostics
+using .Filter
+using .Outputs
+using .KalmanRun
 
 end # module SIRIUS_Estimation
