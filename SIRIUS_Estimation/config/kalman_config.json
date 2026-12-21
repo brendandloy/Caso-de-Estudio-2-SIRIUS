@@ -19,7 +19,6 @@
     "initial_velocity_sigma_km_s": [0.1, 0.1, 0.1],
 
     "observer_position_sigma_km": [0.015, 0.015, 0.015],
-    "observer_velocity_sigma_km_s": [0.00002, 0.00002, 0.00002],
 
     "los_sigma_arcsec": 42.43,
 

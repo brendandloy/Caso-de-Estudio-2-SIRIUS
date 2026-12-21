@@ -7,13 +7,13 @@
 # Uso (desde la raíz del repositorio):
 #   julia --project=SIRIUS_Estimation SIRIUS_Estimation/scripts/kalman.jl <resultados> [<config>] [<salida>]
 #   <resultados> : carpeta de resultados de SIRIUS (p. ej. output/ejemplo_kalman), obligatoria
-#   <config>     : por defecto, config/kalman_config.json
+#   <config>     : por defecto, SIRIUS_Estimation/config/kalman_config.json
 #   <salida>     : por defecto, <resultados>/kalman
 # =============================================================================
 
 using SIRIUS_Estimation.KalmanRun: run_kalman
 
-const DEFAULT_CONFIG = normpath(joinpath(@__DIR__, "..", "..", "config", "kalman_config.json"))
+const DEFAULT_CONFIG = normpath(joinpath(@__DIR__, "..", "config", "kalman_config.json"))
 
 if !(1 <= length(ARGS) <= 3)
     println("Usage: julia --project=SIRIUS_Estimation SIRIUS_Estimation/scripts/kalman.jl <results_dir> [<config>] [<output_dir>]")

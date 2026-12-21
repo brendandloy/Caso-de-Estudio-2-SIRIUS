@@ -18,8 +18,8 @@
 #   run_montecarlo           : todo el proceso a partir de mc_config.json
 #
 # Convenio: las rutas de mc_config.json son relativas a la carpeta del propio
-# archivo. Las claves sim_script y ukf_script ya no se usan (el paquete llama
-# directamente a run_simulation y run_kalman).
+# archivo. La simulación y el filtro se llaman directamente (run_simulation de
+# SIRIUS y run_kalman), sin cargar scripts.
 # Dependencias: SIRIUS (Scenario, Simulation), KalmanRun, MonteCarloStats,
 # MonteCarloFigures, CSV, DataFrames, JSON3, Printf, Random.
 # =============================================================================

@@ -16,6 +16,12 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 
 #### Cambiado
 - `Propagator` exporta `load_coefs_n4` y `accel_earth_perturbations`, que también usa `SIRIUS_Estimation`. Su código no cambia.
+- `kalman_config.json` y `mc_config.json` pasan de `config/` a `SIRIUS_Estimation/config/`, y son la configuración por defecto de `kalman.jl` y `montecarlo.jl`. En `mc_config.json`, `sim_spec` y `output_root` apuntan ahora a `../../config/specs/ejemplo_kalman.json` y `../../output` (las rutas siguen siendo relativas a su carpeta); los resultados no cambian.
+- El lanzador de VS Code del filtro pasa a `SIRIUS_Estimation/scripts/run_kalman_vscode.jl`: activa el entorno del paquete y filtra la carpeta indicada en `results_dir` (por defecto, `output/ejemplo_kalman`).
+
+#### Eliminado
+- `scripts/Kalman_RSO.jl`, `scripts/MonteCarlo.jl` y `scripts/run_kalman_vscode.jl`: sustituidos por `SIRIUS_Estimation` (`kalman.jl`, `montecarlo.jl` y su `run_kalman_vscode.jl`), que dan los mismos CSV.
+- Claves sin uso: `observer_velocity_sigma_km_s` de `kalman_config.json` (el filtro solo usa el error de posición de los observadores) y `sim_script` y `ukf_script` de `mc_config.json`.
 
 ### 2026-12-19 (escenario de curva de luz)
 #### Añadido

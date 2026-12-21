@@ -20,7 +20,7 @@ Objetivos de esta iteración:
 - **Dinámica de actitud de los objetos:** modos de actitud de los objetivos y de los satélites observadores, seguimiento de un RSO y montaje de la cámara (módulo `Attitude`). En curso.
 - **Forma de los objetivos:** bloque `shape` con medidas concretas o sorteadas según la población real (módulo `Geometry`). Completado; paneles solares e importación de modelos STP/STL/OBJ, pendientes.
 - **Mayor realismo en la magnitud relativa de los objetos de la imagen.** No iniciado.
-- **Filtro de Kalman y Monte Carlo:** los scripts heredados `Kalman_RSO.jl` y `MonteCarlo.jl` vuelven a funcionar con el escenario `ejemplo_kalman.json`. Completado.
+- **Filtro de Kalman y Monte Carlo:** vuelven a funcionar con el escenario `ejemplo_kalman.json` y están separados de SIRIUS en el paquete `SIRIUS_Estimation/`, que lee sus salidas. Completado.
 
 El detalle de lo añadido está en [CHANGELOG.md](CHANGELOG.md).
 
@@ -61,15 +61,11 @@ Para varias ejecuciones seguidas conviene el REPL (lanzador o `run_spec`); para 
 
 > **Aviso:** una sesión de REPL abierta sigue usando el código de `src/` que cargó al principio. Si se modifica algún archivo de `src/`, hay que cerrar el REPL (`exit()` o la papelera del terminal de Julia) y abrir uno nuevo; si no, se ejecuta el código antiguo.
 
-La primera ejecución tras clonar el repositorio o cambiar `src/` tarda más porque Julia precompila (`julia --project=. -e "import Pkg; Pkg.precompile()"` lo hace por adelantado). Otros usos: simular directamente un JSON completo (lo hace `MonteCarlo.jl`) con `include("scripts/main.jl"); run_simulation("config/generated/ejemplo_leo.json", "output")`, y generar el JSON sin simular con `julia --project=. scripts/generate_config.jl <spec.json>`.
+La primera ejecución tras clonar el repositorio o cambiar `src/` tarda más porque Julia precompila (`julia --project=. -e "import Pkg; Pkg.precompile()"` lo hace por adelantado). Otros usos: simular directamente un JSON completo (lo hace el Monte Carlo de `SIRIUS_Estimation`) con `include("scripts/main.jl"); run_simulation("config/generated/ejemplo_leo.json", "output")`, y generar el JSON sin simular con `julia --project=. scripts/generate_config.jl <spec.json>`.
 
-Filtro de Kalman (UKF) sobre las medidas LOS de una simulación ya hecha: `julia --project=. scripts/Kalman_RSO.jl output/ejemplo_kalman config/kalman_config.json output/ejemplo_kalman/kalman`. `config/kalman_config.json` está preparado para `ejemplo_kalman.json`: objetivo `deb_cross`, cámaras `cam1`–`cam5`, medidas con V ≤ 10 y la misma σ de navegación de los observadores que la simulación (15 m y 0,02 m/s, los valores por defecto de `DEFAULT_MEMBER_FIELDS`). Si se cambia la σ de navegación de la spec, hay que cambiarla también aquí.
+Filtro de Kalman (UKF) sobre las medidas LOS de una simulación ya hecha, con el paquete de estimación: `julia --project=SIRIUS_Estimation SIRIUS_Estimation/scripts/kalman.jl output/ejemplo_kalman [<config>] [<salida>]`. Por defecto usa `SIRIUS_Estimation/config/kalman_config.json` y escribe en `output/ejemplo_kalman/kalman` los CSV del filtro y 14 gráficas en PNG (CairoMakie, títulos en español). Desde VS Code, `SIRIUS_Estimation/scripts/run_kalman_vscode.jl` hace lo mismo con la carpeta de resultados indicada en `results_dir`. `kalman_config.json` está preparado para `ejemplo_kalman.json`: objetivo `deb_cross`, cámaras `cam1`–`cam5`, medidas con V ≤ 10 y la misma σ de posición de navegación de los observadores que la simulación (15 m, el valor por defecto de `DEFAULT_MEMBER_FIELDS`; el filtro no usa la de velocidad). Si se cambia la σ de navegación de la spec, hay que cambiarla también aquí.
 
-El mismo filtro, trasladado al paquete de estimación (que sustituirá a `Kalman_RSO.jl`): `julia --project=SIRIUS_Estimation SIRIUS_Estimation/scripts/kalman.jl output/ejemplo_kalman [<config>] [<salida>]`. Por defecto usa `config/kalman_config.json` y escribe en `output/ejemplo_kalman/kalman`. Escribe los mismos CSV que el script antiguo y las mismas 14 gráficas en PNG (con CairoMakie y títulos en español).
-
-Monte Carlo del filtro: `julia --project=. scripts/MonteCarlo.jl [config/mc_config.json]`. Genera una vez el escenario de la spec `sim_spec` (`ejemplo_kalman.json`) y repite `n_runs` veces (20 por defecto) la simulación y el filtro con 2, 3, 4 y 5 cámaras; cada ejecución cambia solo el ruido de navegación y de las medidas LOS (semilla `base_seed + run_id − 1`). Los resultados se escriben en `output/montecarlo/<spec>/`, que se vacía y se reescribe en cada Monte Carlo: `mc_summary.csv`, `mc_statistics.csv` y gráficas de convergencia por número de cámaras, y en `runs/run-001/` … la simulación (`sim/`) y el filtro de cada caso (`kalman_obs-02/` …) de cada ejecución. La terminal solo muestra el progreso; lo que escriben el simulador y el filtro queda en `sim/simulation.log` y `kalman_obs-XX/kalman.log`.
-
-El mismo Monte Carlo, trasladado al paquete de estimación (que sustituirá a `MonteCarlo.jl`): `julia --project=SIRIUS_Estimation SIRIUS_Estimation/scripts/montecarlo.jl [config/mc_config.json]`, con las mismas tablas y gráficas (estas, con CairoMakie). Ignora las claves `sim_script` y `ukf_script` de `mc_config.json`.
+Monte Carlo del filtro: `julia --project=SIRIUS_Estimation SIRIUS_Estimation/scripts/montecarlo.jl [<mc_config.json>]` (por defecto, `SIRIUS_Estimation/config/mc_config.json`, cuyas rutas son relativas a su carpeta). Genera una vez el escenario de la spec `sim_spec` (`ejemplo_kalman.json`) y repite `n_runs` veces (20 por defecto) la simulación y el filtro con 2, 3, 4 y 5 cámaras; cada ejecución cambia solo el ruido de navegación y de las medidas LOS (semilla `base_seed + run_id − 1`). Los resultados se escriben en `output/montecarlo/<spec>/`, que se vacía y se reescribe en cada Monte Carlo: `mc_summary.csv`, `mc_statistics.csv` y gráficas de convergencia por número de cámaras, y en `runs/run-001/` … la simulación (`sim/`) y el filtro de cada caso (`kalman_obs-02/` …) de cada ejecución. La terminal solo muestra el progreso; lo que escriben el simulador y el filtro queda en `sim/simulation.log` y `kalman_obs-XX/kalman.log`.
 
 Ejemplo de *spec* (observador en LEO polar, objetivo en órbita kepleriana):
 
@@ -105,11 +101,13 @@ Una clave mal escrita en la spec, en `scenario` o en `member_fields` (p. ej. `"i
 ├── config/
 │   ├── specs/         # Specs de escenario escritas a mano; plantilla.json lista todas las opciones
 │   ├── generated/     # Configuraciones completas generadas a partir de las specs
-│   ├── tle/           # Archivos TLE de ejemplo
-│   └── *.json         # Configuración del Kalman y de Monte Carlo
+│   └── tle/           # Archivos TLE de ejemplo
 ├── data/              # Kernels SPICE y catálogo Hipparcos
-├── SIRIUS_Estimation/ # Paquete aparte de estimación (Kalman y Monte Carlo) que lee las salidas de SIRIUS; en traslado desde scripts/
+├── SIRIUS_Estimation/ # Paquete aparte de estimación (Kalman y Monte Carlo) que lee las salidas de SIRIUS
 │   ├── Project.toml     # Depende de SIRIUS por ruta ([sources], carpeta de arriba); Manifest.toml propio
+│   ├── config/
+│   │   ├── kalman_config.json    # Configuración del filtro (preparada para ejemplo_kalman.json)
+│   │   └── mc_config.json        # Configuración del Monte Carlo (rutas relativas a esta carpeta)
 │   ├── src/
 │   │   ├── SIRIUS_Estimation.jl  # Módulo raíz del paquete
 │   │   ├── Inputs.jl             # Estructuras de datos y lectores de los CSV de salida de SIRIUS (estados de observadores, LOS, verdad del RSO)
@@ -128,7 +126,8 @@ Una clave mal escrita en la spec, en `scenario` o en `member_fields` (p. ej. `"i
 │   │   └── MonteCarloRun.jl      # Monte Carlo completo a partir de mc_config.json (run_montecarlo)
 │   ├── scripts/
 │   │   ├── kalman.jl             # Lanzador de terminal del filtro
-│   │   └── montecarlo.jl         # Lanzador de terminal del Monte Carlo
+│   │   ├── montecarlo.jl         # Lanzador de terminal del Monte Carlo
+│   │   └── run_kalman_vscode.jl  # Lanzador del filtro para VS Code (se elige la carpeta de resultados)
 │   └── test/
 │       ├── runtests.jl           # Pruebas del paquete (cada archivo en su propio módulo)
 │       ├── test_inputs.jl        # Pruebas de Inputs con CSV escritos a mano
@@ -160,9 +159,7 @@ Una clave mal escrita en la spec, en `scenario` o en `member_fields` (p. ej. `"i
 │   ├── generate_config.jl          # Spec → JSON de escenario
 │   ├── benchmark.jl                # Tiempo y memoria de la propagación y de la simulación completa de una spec
 │   ├── compare_dcm_to_quat.jl      # Precisión de la fórmula del T6 frente a Markley (DCM → cuaternión) cerca de 180°
-│   ├── Kalman_RSO.jl               # Filtro de Kalman sobre las medidas LOS simuladas
-│   ├── MonteCarlo.jl               # Campañas Monte Carlo sobre la configuración
-│   ├── run_*_vscode.jl             # Lanzadores para VS Code (en el de simulación se elige la spec)
+│   ├── run_simulation_vscode.jl    # Lanzador de la simulación para VS Code (se elige la spec)
 │   └── reduce_hipparcos_catalog.py # Reducción del catálogo Hipparcos
 └── src/
     ├── SIRIUS.jl           # Módulo raíz del paquete SIRIUS: incluye todos los submódulos

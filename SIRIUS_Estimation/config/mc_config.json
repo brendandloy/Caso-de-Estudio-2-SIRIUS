@@ -3,12 +3,9 @@
   "base_seed": 20260819,
   "make_plots": true,
 
-  "sim_script": "../scripts/main.jl",
-  "ukf_script": "../scripts/Kalman_RSO.jl",
-
-  "sim_spec": "specs/ejemplo_kalman.json",
+  "sim_spec": "../../config/specs/ejemplo_kalman.json",
   "ukf_base_config": "kalman_config.json",
-  "output_root": "../output",
+  "output_root": "../../output",
 
   "observer_cases": [
     {

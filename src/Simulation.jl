@@ -3,7 +3,7 @@
 #
 # Módulo Simulation: encadena los módulos de SIRIUS para simular un escenario
 # completo. Es lo que ejecutan scripts/main.jl, el lanzador de VS Code,
-# benchmark.jl y MonteCarlo.jl.
+# benchmark.jl y el Monte Carlo de SIRIUS_Estimation.
 #
 # Flujo de run_simulation (JSON completo -> resultados):
 #   1. Configuración (Environment.load_config) y error de navegación de las cámaras
@@ -49,7 +49,8 @@ Simula un escenario a partir de su JSON completo (el que escribe el generador en
 `config/generated/`) y escribe los resultados en `output_path`.
 
 Por qué existe: es el punto de entrada común de la simulación; `run_spec` la llama
-tras generar el JSON y MonteCarlo.jl la llama directamente con JSON ya hechos.
+tras generar el JSON y el Monte Carlo de `SIRIUS_Estimation` la llama directamente
+con JSON ya hechos.
 
 # Argumentos
 - `cfg_path::AbstractString`: JSON completo del escenario.

@@ -4,13 +4,16 @@ Simulador de imágenes de objetos residentes en el espacio (RSOs) captados por c
 
 - Julia 1.13 (versiones fijadas en `Manifest.toml`). Paquete `SIRIUS` (`src/SIRIUS.jl`).
 - Unidades del código: km, km/s, s, rad (grados solo en el JSON y donde el nombre lo indica, p. ej. `_deg`). Sistema de referencia: ECI (J2000) salvo que se indique.
-- Estado actual: Kalman (`scripts/Kalman_RSO.jl`) y Monte Carlo (`scripts/MonteCarlo.jl`) no se usan en esta iteración; no los modifiques salvo que lo pida.
+- Kalman y Monte Carlo están en el paquete `SIRIUS_Estimation/` (depende de SIRIUS; SIRIUS no depende de él).
 
 ## Comandos
 
 - Todas las pruebas: `julia --project=. test/runtests.jl` (o `] test`). Una: `julia --project=. test/test_<módulo>.jl`.
 - Simulación: `julia --project=. scripts/main.jl config/specs/<spec>.json`.
 - Rendimiento: `julia --project=. scripts/benchmark.jl [<spec>]` (tiempo y memoria, sin compilación).
+- Pruebas de estimación: `julia --project=SIRIUS_Estimation SIRIUS_Estimation/test/runtests.jl`. Si cambia `src/` de SIRIUS, ejecutar también estas, porque el paquete usa sus funciones.
+- Filtro: `julia --project=SIRIUS_Estimation SIRIUS_Estimation/scripts/kalman.jl <resultados> [<config>] [<salida>]` (p. ej. `output/ejemplo_kalman`).
+- Monte Carlo: `julia --project=SIRIUS_Estimation SIRIUS_Estimation/scripts/montecarlo.jl [<mc_config.json>]`.
 - Dependencias: `] instantiate`; tras renombrar el paquete o cambiar dependencias, `] resolve`.
 
 ## Cómo escribir código
