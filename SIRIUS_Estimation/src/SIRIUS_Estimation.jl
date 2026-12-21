@@ -16,9 +16,10 @@
 #   UKF    : núcleo genérico del filtro unscented (puntos sigma, predicción, actualización)
 #   Measurements   : modelo de medida LOS (h(x), vector de medidas y R)
 #   Initialization : arranque del filtro (triangulación, x0 y P0)
+#   Dynamics       : propagación del estado (f del UKF) y ruido de proceso Q, con herramientas de SIRIUS
 #
 # Dependencias: SIRIUS, por ruta relativa ([sources] en Project.toml); CSV,
-# DataFrames, StaticArrays, LinearAlgebra y Printf.
+# DataFrames, DifferentialEquations, Dates, StaticArrays, LinearAlgebra y Printf.
 # =============================================================================
 
 module SIRIUS_Estimation
@@ -29,10 +30,12 @@ include("Inputs.jl")
 include("UKF.jl")
 include("Measurements.jl")     # usa Inputs
 include("Initialization.jl")   # usa Inputs
+include("Dynamics.jl")
 
 using .Inputs
 using .UKF
 using .Measurements
 using .Initialization
+using .Dynamics
 
 end # module SIRIUS_Estimation

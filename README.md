@@ -111,13 +111,15 @@ Una clave mal escrita en la spec, en `scenario` o en `member_fields` (p. ej. `"i
 │   │   ├── Inputs.jl             # Estructuras de datos y lectores de los CSV de salida de SIRIUS (estados de observadores, LOS, verdad del RSO)
 │   │   ├── UKF.jl                # Núcleo genérico del filtro de Kalman unscented: puntos sigma, predicción y actualización con f y h como funciones
 │   │   ├── Measurements.jl       # Modelo de medida LOS: dirección prevista h(x), vector de medidas y covarianza R (LOS + error del observador)
-│   │   └── Initialization.jl     # Arranque del filtro: triangulación de las primeras LOS, velocidad por interpolación cuadrática y P0
+│   │   ├── Initialization.jl     # Arranque del filtro: triangulación de las primeras LOS, velocidad por interpolación cuadrática y P0
+│   │   └── Dynamics.jl           # Dinámica del filtro: propagación de un estado (dos cuerpos; armónicos de SIRIUS opcionales) y ruido de proceso Q
 │   └── test/
 │       ├── runtests.jl           # Pruebas del paquete (cada archivo en su propio módulo)
 │       ├── test_inputs.jl        # Pruebas de Inputs con CSV escritos a mano
 │       ├── test_ukf.jl           # Pruebas del UKF, con la equivalencia con el Kalman lineal
 │       ├── test_measurements.jl  # Pruebas del modelo de medida LOS (h y estructura de R)
-│       └── test_initialization.jl # Pruebas del arranque (triangulación y velocidad exactas con una parábola)
+│       ├── test_initialization.jl # Pruebas del arranque (triangulación y velocidad exactas con una parábola)
+│       └── test_dynamics.jl      # Pruebas de la dinámica (órbita circular, conservación de energía y momento angular, Q)
 ├── output/            # Resultados de simulación (ignorado por git)
 ├── test/
 │   ├── runtests.jl                 # Ejecuta todas las pruebas (cada archivo en su propio módulo)
@@ -156,7 +158,7 @@ Una clave mal escrita en la spec, en `scenario` o en `member_fields` (p. ej. `"i
     │   └── modes/            # spin, random, fixed, pointing, tracking
     ├── Visibility.jl       # Función de sombra de la Tierra (umbra/penumbra), línea de visión, ángulo Sol-eje óptico y Tierra que tapa el cielo
     ├── Environment.jl      # Lectura de configuración, SPICE, dirección del Sol, error de navegación, exportación CSV (también los vectores relativos)
-    ├── Propagator.jl       # Propagación orbital
+    ├── Propagator.jl       # Propagación orbital (load_coefs_n4 y accel_earth_perturbations también los usa SIRIUS_Estimation)
     ├── Geometry/           # Forma de los objetivos (ver abajo)
     │   ├── Geometry.jl       # Bloque "shape", registro de formas, sorteo, ópticas y generate_debris
     │   ├── Meshes.jl         # Mallas, normales y áreas; envolvente convexa del fragmento

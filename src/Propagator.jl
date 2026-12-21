@@ -1,6 +1,7 @@
 module Propagator
 
 export propagate
+export load_coefs_n4, accel_earth_perturbations   # también los usa SIRIUS_Estimation (dinámica del filtro)
 
 using ..Constants
 using ..Parameters: PROPAGATOR_RELTOL, PROPAGATOR_ABSTOL   # tolerancias del integrador (parámetros maestros)
@@ -247,4 +248,4 @@ function propagate(obj_dict::Dict{Symbol, State}, start_time, sim_time, Δt_out)
 
 end
 
-end
+end

@@ -20,6 +20,7 @@ const TEST_FILES = [
     "test_ukf.jl",
     "test_measurements.jl",
     "test_initialization.jl",
+    "test_dynamics.jl",
 ]
 
 @testset "SIRIUS_Estimation" begin
