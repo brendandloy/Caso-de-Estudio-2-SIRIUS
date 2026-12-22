@@ -4,9 +4,8 @@
 # Pruebas del módulo UKF: pesos, puntos sigma (reproducen x y P), corrección de P
 # no definida positiva y, sobre todo, la equivalencia con el filtro de Kalman
 # lineal: con dinámica y medida lineales la transformada unscented es exacta y
-# el UKF debe dar lo mismo que el Kalman clásico, escrito aquí con sus fórmulas.
-# Con Q ≠ 0 se documenta la diferencia que introduce reutilizar los puntos
-# propagados en la actualización (ver la cabecera de UKF.jl).
+# el UKF debe dar lo mismo que el Kalman clásico, escrito aquí con sus fórmulas,
+# con y sin ruido de proceso Q.
 # =============================================================================
 
 using Test
@@ -34,7 +33,8 @@ end
 
 # Un paso del UKF con las mismas F y H
 function ukf_step(x, P, Q)
-    x_pred, P_pred, sp = ukf_predict(x, P, x -> F * x, Q, PARAMS, 0.0)
+    x_pred, P_pred = ukf_predict(x, P, x -> F * x, Q, PARAMS, 0.0)
+    sp = generate_sigma_points(x_pred, P_pred, PARAMS, 0.0)
     y_pred, Pyy, Pxy = build_measurement_update_matrices(x_pred, sp, PARAMS, x -> H * x, R)
     x_est, P_est, _, _ = ukf_update(x_pred, P_pred, Y, y_pred, Pyy, Pxy)
     return x_est, P_est, x_pred, P_pred, Pyy, Pxy
@@ -69,30 +69,22 @@ end
         @test_throws ErrorException make_positive_definite([1.0 0.0; 0.0 -1.0], 1e-12)
     end
 
-    @testset "Equivalencia con el Kalman lineal (Q = 0)" begin
-        Q = zeros(6, 6)
+    # Con Q ≠ 0 falla si la actualización reutiliza los puntos propagados, que no contienen Q
+    @testset "Equivalencia con el Kalman lineal ($name)" for (name, Q) in
+            [("Q = 0", zeros(6, 6)), ("Q ≠ 0", Matrix(Diagonal([0.3, 0.3, 0.3, 1e-3, 1e-3, 1e-3])))]
         x_kf, P_kf, xp_kf, Pp_kf = linear_kalman_step(X0, P0, Q)
-        x_ukf, P_ukf, xp_ukf, Pp_ukf, _, _ = ukf_step(X0, P0, Q)
+        x_ukf, P_ukf, xp_ukf, Pp_ukf, Pyy, Pxy = ukf_step(X0, P0, Q)
         @test xp_ukf ≈ xp_kf rtol = 1e-9
         @test Pp_ukf ≈ Pp_kf rtol = 1e-9
+        @test Pxy ≈ Pp_kf * H' rtol = 1e-9
+        @test Pyy ≈ H * Pp_kf * H' + R rtol = 1e-9
         @test x_ukf ≈ x_kf rtol = 1e-9
         @test P_ukf ≈ P_kf rtol = 1e-9
     end
 
-    @testset "Q ≠ 0: P_xy y P_yy sin Q (puntos reutilizados)" begin
-        Q = Matrix(Diagonal([0.3, 0.3, 0.3, 1e-3, 1e-3, 1e-3]))
-        _, _, xp_kf, Pp_kf = linear_kalman_step(X0, P0, Q)
-        x_ukf, _, xp_ukf, Pp_ukf, Pyy, Pxy = ukf_step(X0, P0, Q)
-        @test xp_ukf ≈ xp_kf rtol = 1e-9                 # la predicción sí coincide
-        @test Pp_ukf ≈ Pp_kf rtol = 1e-9
-        @test Pxy ≈ (Pp_kf - Q) * H' rtol = 1e-9         # el Kalman lineal usaría Pp_kf * H'
-        @test Pyy ≈ H * (Pp_kf - Q) * H' + R rtol = 1e-9
-        x_kf, _, _, _ = linear_kalman_step(X0, P0, Q)
-        @test !isapprox(x_ukf, x_kf; rtol = 1e-6)        # y por eso el estado final difiere
-    end
-
     @testset "Instante sin medidas" begin
-        x_pred, P_pred, sp = ukf_predict(X0, P0, x -> F * x, zeros(6, 6), PARAMS, 0.0)
+        x_pred, P_pred = ukf_predict(X0, P0, x -> F * x, zeros(6, 6), PARAMS, 0.0)
+        sp = generate_sigma_points(x_pred, P_pred, PARAMS, 0.0)
         y_pred, Pyy, Pxy = build_measurement_update_matrices(x_pred, sp, PARAMS, x -> Float64[], zeros(0, 0))
         @test isempty(y_pred) && size(Pyy) == (0, 0) && size(Pxy) == (6, 0)
         x_est, P_est, innovation, _ = ukf_update(x_pred, P_pred, Float64[], y_pred, Pyy, Pxy)

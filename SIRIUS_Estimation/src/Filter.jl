@@ -5,7 +5,8 @@
 # primer instante con al menos dos LOS y, en cada instante de la malla del
 # observador, predicción con la dinámica orbital y actualización con las LOS de
 # ese instante. Junta los módulos UKF, Measurements, Initialization y Dynamics.
-# Trasladado de run_kalman en scripts/Kalman_RSO.jl sin cambiar el algoritmo.
+# Trasladado de run_kalman en scripts/Kalman_RSO.jl; a diferencia del script,
+# saca puntos sigma nuevos de (x⁻, P⁻) antes de cada actualización.
 #
 # Tipos: FilterHistory
 # Funciones:
@@ -99,13 +100,13 @@ function run_filter(inputs::KalmanInputs, cfg::KalmanConfig)
 
         if n == 1
             x_pred, P_pred = x, P
-            sigma_points = generate_sigma_points(x_pred, P_pred, ukf_params, cfg.covariance_jitter)
         else
             dt = t - t_prev
             Q = build_process_noise_covariance(dt, accel_sigma)
             f = sp -> propagate_state(sp, t_prev, dt, model)
-            x_pred, P_pred, sigma_points = ukf_predict(x, P, f, Q, ukf_params, cfg.covariance_jitter)
+            x_pred, P_pred = ukf_predict(x, P, f, Q, ukf_params, cfg.covariance_jitter)
         end
+        sigma_points = generate_sigma_points(x_pred, P_pred, ukf_params, cfg.covariance_jitter)   # con Q incluido
 
         r_pred = SVector{3,Float64}(x_pred[1], x_pred[2], x_pred[3])
         dop = compute_dop(inputs, measurements, t, r_pred, los_sigma_rad)

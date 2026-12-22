@@ -4,8 +4,8 @@
 # Núcleo del filtro de Kalman unscented (UKF): pesos, puntos sigma, predicción y
 # actualización con medidas. Es genérico: recibe la dinámica f(x) y el modelo de
 # medida h(x) como funciones, así que no sabe nada de órbitas ni de LOS (esos
-# modelos van en otros módulos). Trasladado de scripts/Kalman_RSO.jl de SIRIUS
-# sin cambiar las fórmulas.
+# modelos van en otros módulos). Trasladado de scripts/Kalman_RSO.jl de SIRIUS;
+# a diferencia del script, la actualización usa puntos sigma nuevos.
 #
 # Tipos: UKFParameters
 # Funciones:
@@ -16,13 +16,16 @@
 #   build_measurement_update_matrices  : ŷ, P_yy y P_xy a partir de los puntos y h
 #   ukf_update                         : ganancia y estado y covarianza a posteriori
 #
-# Convenio: la actualización reutiliza los puntos sigma propagados en la
-# predicción, sin volver a sacarlos de (x⁻, P⁻); por eso Q no entra en P_xy ni
-# en P_yy. Es lo que hacía el script; la versión estándar (Wan y van der Merwe,
-# 2000, alg. 3.1) los vuelve a sacar. Se corregirá en una tanda aparte.
+# Convenio: el ruido de proceso es aditivo (P⁻ = … + Q), así que los puntos
+# propagados no lo contienen. Antes de la actualización hay que sacar puntos
+# nuevos de (x⁻, P⁻) con generate_sigma_points, para que Q entre en P_xy y P_yy
+# (van der Merwe, 2004, alg. 8, p. 108-109, variante de puntos nuevos).
 #
-# Referencias: Wan y van der Merwe (2000), The unscented Kalman filter for
-# nonlinear estimation; Bar-Shalom, Li y Kirubarajan (2001), cap. 5 (Kalman lineal).
+# Referencias: van der Merwe (2004), Sigma-Point Kalman Filters for Probabilistic
+# Inference in Dynamic State-Space Models (tesis); T8 (parte 2) de Dinámica Orbital
+# y Control de Actitud, diap. 49-58, que resume el UKF sin escribir Q ni R y con
+# los pesos Wᵢ = λ/(2(n+λ)) (aquí 1/(2(n+λ)), los que hacen que Σ Wᵢᵐ = 1);
+# Bar-Shalom, Li y Kirubarajan (2001), cap. 5 (Kalman lineal).
 # Dependencias: LinearAlgebra.
 # =============================================================================
 
@@ -59,7 +62,7 @@ end
 - `beta`: información previa de la distribución (2 es óptimo para una gaussiana).
 - `kappa`: escala secundaria (normalmente 0).
 
-Wan y van der Merwe (2000), ec. (15).
+Van der Merwe (2004), ec. 3.12; T8 (parte 2), diap. 51-52.
 """
 function build_ukf_parameters(n::Int; alpha::Real, beta::Real, kappa::Real)
     lambda = alpha^2 * (n + kappa) - n
@@ -102,7 +105,7 @@ end
 
 Los 2n+1 puntos sigma: χ₀ = x y χᵢ = x ± Lᵢ, con Lᵢ la columna i de L, siendo
 L·Lᵀ = (n+λ)·P (Cholesky, tras `make_positive_definite(P, jitter)`).
-Wan y van der Merwe (2000), ec. (15).
+Van der Merwe (2004), ec. 3.12; T8 (parte 2), diap. 51-52.
 """
 function generate_sigma_points(x::Vector{Float64}, P::AbstractMatrix{Float64},
                                ukf_params::UKFParameters, jitter::Real)
@@ -127,7 +130,7 @@ function generate_sigma_points(x::Vector{Float64}, P::AbstractMatrix{Float64},
 end
 
 """
-    ukf_predict(x, P, f, Q, ukf_params, jitter) -> (x_pred, P_pred, propagated_sigma_points)
+    ukf_predict(x, P, f, Q, ukf_params, jitter) -> (x_pred, P_pred)
 
 Paso de predicción: propaga cada punto sigma con la dinámica, χᵢ′ = f(χᵢ), y
 reconstruye x⁻ = Σ Wᵢᵐ χᵢ′ y P⁻ = Σ Wᵢᶜ (χᵢ′ − x⁻)(χᵢ′ − x⁻)ᵀ + Q.
@@ -137,8 +140,8 @@ reconstruye x⁻ = Σ Wᵢᵐ χᵢ′ y P⁻ = Σ Wᵢᶜ (χᵢ′ − x⁻)(�
 - `Q`: covarianza del ruido de proceso en ese intervalo.
 
 # Devuelve
-- `x_pred`, `P_pred` (simetrizada) y los puntos propagados, que reutiliza la
-  actualización (ver el convenio de la cabecera).
+- `x_pred` y `P_pred` (simetrizada). Los puntos propagados no se devuelven: no
+  incluyen Q y la actualización necesita puntos nuevos (ver la cabecera).
 """
 function ukf_predict(x::Vector{Float64}, P::AbstractMatrix{Float64}, f, Q::AbstractMatrix{Float64},
                      ukf_params::UKFParameters, jitter::Real)
@@ -164,16 +167,19 @@ function ukf_predict(x::Vector{Float64}, P::AbstractMatrix{Float64}, f, Q::Abstr
     P_pred += Matrix(Q)
     P_pred = 0.5 * (P_pred + P_pred')
 
-    return x_pred, P_pred, propagated_sigma_points
+    return x_pred, P_pred
 end
 
 """
     build_measurement_update_matrices(x_pred, sigma_points_pred, ukf_params, h, R) -> (y_pred, Pyy, Pxy)
 
-Medida prevista y covarianzas a partir de los puntos sigma: γᵢ = h(χᵢ′),
-ŷ = Σ Wᵢᵐ γᵢ, P_yy = Σ Wᵢᶜ (γᵢ − ŷ)(γᵢ − ŷ)ᵀ + R y P_xy = Σ Wᵢᶜ (χᵢ′ − x⁻)(γᵢ − ŷ)ᵀ.
+Medida prevista y covarianzas a partir de los puntos sigma χᵢ de (x⁻, P⁻):
+γᵢ = h(χᵢ), ŷ = Σ Wᵢᵐ γᵢ, P_yy = Σ Wᵢᶜ (γᵢ − ŷ)(γᵢ − ŷ)ᵀ + R y
+P_xy = Σ Wᵢᶜ (χᵢ − x⁻)(γᵢ − ŷ)ᵀ.
 
 # Argumentos
+- `sigma_points_pred`: puntos sacados de (x⁻, P⁻) con `generate_sigma_points`,
+  no los propagados en la predicción.
 - `h`: función `x -> y` con las medidas previstas para un estado; si devuelve un
   vector vacío (instante sin medidas), todo sale vacío.
 - `R`: covarianza del ruido de medida.
@@ -215,7 +221,7 @@ end
 
 Paso de actualización: K = P_xy P_yy⁻¹, x⁺ = x⁻ + K(y − ŷ) y P⁺ = P⁻ − K P_yy Kᵀ
 (simetrizada). Sin medidas (`y_meas` vacío) devuelve la predicción sin cambios.
-Wan y van der Merwe (2000), alg. 3.1.
+Van der Merwe (2004), ec. 3.179-3.181; T8 (parte 2), diap. 54.
 """
 function ukf_update(x_pred::Vector{Float64}, P_pred::Matrix{Float64}, y_meas::Vector{Float64},
                     y_pred::Vector{Float64}, Pyy::Matrix{Float64}, Pxy::Matrix{Float64})
