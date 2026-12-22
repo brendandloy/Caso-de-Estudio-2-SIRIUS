@@ -5,7 +5,7 @@
 # del UKF) y ruido de proceso Q. Usa las constantes, el ángulo de rotación
 # terrestre, los coeficientes EGM2008 y la aceleración de los armónicos de
 # SIRIUS (Constants, Transformations, Propagator), en lugar de copias propias.
-# Trasladado de scripts/Kalman_RSO.jl sin cambiar las fórmulas.
+# Trasladado de scripts/Kalman_RSO.jl; la dinámica incluye los armónicos.
 #
 # Tipos: PropagationModel
 # Funciones:
@@ -13,8 +13,9 @@
 #   propagate_state                : x(t) -> x(t + Δt) con Vern9
 #   build_process_noise_covariance : Q de aceleración de ruido blanco discreto
 #
-# Convenio: con has_harmonics = false (por defecto, como el script) la dinámica
-# es de dos cuerpos; con true se suman los armónicos hasta grado 4 de SIRIUS.
+# Convenio: la dinámica es la misma que la de la simulación de SIRIUS (dos
+# cuerpos más armónicos EGM2008 hasta grado 4), para que el filtro no tenga
+# error de modelo frente a la verdad.
 # Unidades: km, km/s, s; ECI. El tiempo t se cuenta desde la fecha inicial de la
 # simulación de SIRIUS (init_date de kalman_config.json).
 # Dependencias: SIRIUS, DifferentialEquations, Dates, LinearAlgebra, StaticArrays.
@@ -34,37 +35,36 @@ using SIRIUS.Transformations: theta0_from_utc
 using SIRIUS.Propagator: load_coefs_n4, accel_earth_perturbations
 
 """
-    PropagationModel(C, S, theta0, has_harmonics)
+    PropagationModel(C, S, theta0)
 
 Lo que necesita `propagate_state`: coeficientes no normalizados `C`, `S`
-(índice `[n+1, m+1]`, ver `?load_coefs_n4`), ángulo de rotación terrestre en la
-fecha inicial `theta0` (rad) y si se suman los armónicos.
+(índice `[n+1, m+1]`, ver `?load_coefs_n4`) y ángulo de rotación terrestre en
+la fecha inicial `theta0` (rad). Con `C = S = 0` la dinámica es de dos cuerpos.
 """
 struct PropagationModel
     C::Matrix{Float64}
     S::Matrix{Float64}
     theta0::Float64
-    has_harmonics::Bool
 end
 
 """
-    build_propagation_model(init_date; has_harmonics = false) -> PropagationModel
+    build_propagation_model(init_date) -> PropagationModel
 
 Modelo de propagación del filtro para una simulación que empieza en `init_date`
 (UTC): coeficientes EGM2008 hasta grado 4 y θ₀ de esa fecha.
 """
-function build_propagation_model(init_date::DateTime; has_harmonics::Bool = false)
+function build_propagation_model(init_date::DateTime)
     C, S = load_coefs_n4()
     theta0 = theta0_from_utc(datetime2julian(init_date))
-    return PropagationModel(C, S, theta0, has_harmonics)
+    return PropagationModel(C, S, theta0)
 end
 
 """
     propagate_state(x, t_current, dt, model) -> Vector{Float64}
 
 Propaga el estado `x = [r; v]` (km, km/s, ECI) desde `t_current` hasta
-`t_current + dt` (s desde la fecha inicial) integrando r̈ = −μ r/r³ y, si
-`model.has_harmonics`, la aceleración de los armónicos (M&G (2000) ec. 3.27–3.33).
+`t_current + dt` (s desde la fecha inicial) integrando r̈ = −μ r/r³ más la
+aceleración de los armónicos (M&G (2000) ec. 3.27–3.33), como `propagate` de SIRIUS.
 
 Por qué existe: es la dinámica f(x) que aplica el UKF a cada punto sigma.
 
@@ -78,10 +78,8 @@ function propagate_state(x::Vector{Float64}, t_current::Float64, dt::Float64, mo
         r = SVector{3,Float64}(u[1], u[2], u[3])
         v = SVector{3,Float64}(u[4], u[5], u[6])
 
-        a = -MU_EARTH / norm(r)^3 * r
-        if model.has_harmonics
-            a += accel_earth_perturbations(r, t_current + τ, model.C, model.S, model.theta0)
-        end
+        a = -MU_EARTH / norm(r)^3 * r +
+            accel_earth_perturbations(r, t_current + τ, model.C, model.S, model.theta0)
 
         return vcat(collect(v), collect(a))
     end

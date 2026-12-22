@@ -2,7 +2,7 @@
 # test_filter.jl
 #
 # Prueba de integración del filtro con un escenario sintético sin ruido: un RSO
-# en órbita circular de dos cuerpos (la misma dinámica que el filtro) visto por
+# que arranca en órbita circular, propagado con la dinámica del filtro, visto por
 # tres observadores quietos con LOS exactas. El filtro debe arrancar en el
 # primer instante con dos LOS, reducir el error inicial de la velocidad (que
 # viene de la interpolación cuadrática) y, sin medidas, solo predecir.

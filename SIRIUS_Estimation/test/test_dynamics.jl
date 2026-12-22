@@ -1,30 +1,33 @@
 # =============================================================================
 # test_dynamics.jl
 #
-# Pruebas de la dinámica del filtro con casos analíticos: órbita circular (tras
-# un cuarto de periodo, la posición ha girado 90°), conservación de la energía
-# y del momento angular en una órbita excéntrica, armónicos con C = S = 0 iguales
-# a dos cuerpos, y Q frente a la fórmula escrita a mano.
+# Pruebas de la dinámica del filtro. Con C = S = 0 (dos cuerpos), casos
+# analíticos: órbita circular (tras un cuarto de periodo, la posición ha girado
+# 90°) y conservación de la energía y del momento angular en una órbita
+# excéntrica. Con los armónicos, el mismo estado que el propagador de SIRIUS
+# (también empezando a mitad de la simulación). Q frente a la fórmula escrita a mano.
 # =============================================================================
 
 using Test
 using Dates
 using LinearAlgebra
+using StaticArrays
 using SIRIUS.Constants: MU_EARTH
+using SIRIUS.Types: State
+using SIRIUS.Propagator: propagate
 using SIRIUS_Estimation.Dynamics
 
 const INIT_DATE = DateTime(2000, 1, 1, 11, 59, 28)
-const TWO_BODY = build_propagation_model(INIT_DATE)
+const MODEL = build_propagation_model(INIT_DATE)
+const TWO_BODY = PropagationModel(zeros(5, 5), zeros(5, 5), MODEL.theta0)  # sin armónicos
 
 energy(x) = 0.5 * dot(x[4:6], x[4:6]) - MU_EARTH / norm(x[1:3]) # km²/s²
 angular_momentum(x) = cross(x[1:3], x[4:6])                      # km²/s
 
 @testset "Dynamics" begin
     @testset "Modelo de propagación" begin
-        @test !TWO_BODY.has_harmonics
-        @test build_propagation_model(INIT_DATE; has_harmonics = true).has_harmonics
-        @test size(TWO_BODY.C) == (5, 5)
-        @test 0.0 <= TWO_BODY.theta0 < 2π
+        @test size(MODEL.C) == (5, 5)
+        @test 0.0 <= MODEL.theta0 < 2π
     end
 
     @testset "Órbita circular: cuarto de periodo" begin
@@ -44,12 +47,15 @@ angular_momentum(x) = cross(x[1:3], x[4:6])                      # km²/s
         @test angular_momentum(x1) ≈ angular_momentum(x0) rtol = 1e-10
     end
 
-    @testset "Armónicos" begin
-        x0 = [7000.0, 0.0, 0.0, 0.0, 7.5, 0.0]
-        zero_field = PropagationModel(zeros(5, 5), zeros(5, 5), TWO_BODY.theta0, true)
-        @test propagate_state(x0, 0.0, 600.0, zero_field) == propagate_state(x0, 0.0, 600.0, TWO_BODY)
-        with_j2 = build_propagation_model(INIT_DATE; has_harmonics = true)
-        @test norm(propagate_state(x0, 0.0, 600.0, with_j2) - propagate_state(x0, 0.0, 600.0, TWO_BODY)) > 1e-3
+    @testset "Armónicos: igual que el propagador de SIRIUS" begin
+        x0 = [7000.0, 0.0, 0.0, 0.0, 6.0, 4.5]      # LEO inclinada, algo excéntrica
+        truth = propagate(Dict(:rso => State(SVector{3}(x0[1:3]), SVector{3}(x0[4:6]))),
+                          INIT_DATE, 600.0, 300.0)[:rso]   # salidas en 0, 300 y 600 s
+        x_300 = Vector(vcat(truth.r[2], truth.v[2]))    # propagate_state recibe un Vector
+        x_600 = Vector(vcat(truth.r[3], truth.v[3]))
+        @test propagate_state(x0, 0.0, 600.0, MODEL) ≈ x_600 atol = 1e-6       # km y km/s
+        @test propagate_state(x_300, 300.0, 300.0, MODEL) ≈ x_600 atol = 1e-6  # Tierra girada 300 s
+        @test norm(propagate_state(x0, 0.0, 600.0, TWO_BODY)[1:3] - x_600[1:3]) > 1e-2  # J2 desplaza > 10 m
     end
 
     @testset "Ruido de proceso Q" begin
