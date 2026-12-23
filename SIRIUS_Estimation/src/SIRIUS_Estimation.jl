@@ -16,6 +16,7 @@
 #   UKF            : núcleo genérico del filtro unscented (puntos sigma, predicción, actualización)
 #   Measurements   : modelo de medida LOS (h(x), vector de medidas y R)
 #   Initialization : arranque del filtro (triangulación, x0 y P0)
+#   OrbitStates    : variables del estado orbital (cartesianas o equinocciales modificadas)
 #   Dynamics       : propagación del estado (f del UKF) y ruido de proceso Q, con herramientas de SIRIUS
 #   Config         : configuración del filtro (kalman_config.json -> KalmanConfig)
 #   Diagnostics    : errores frente a la verdad, σ, DOP y convergencia
@@ -40,6 +41,7 @@ include("Inputs.jl")
 include("UKF.jl")
 include("Measurements.jl")     # usa Inputs
 include("Initialization.jl")   # usa Inputs
+include("OrbitStates/OrbitStates.jl")
 include("Dynamics.jl")
 include("Config.jl")
 include("Diagnostics.jl")       # usa Inputs
@@ -55,6 +57,7 @@ using .Inputs
 using .UKF
 using .Measurements
 using .Initialization
+using .OrbitStates
 using .Dynamics
 using .Config
 using .Diagnostics

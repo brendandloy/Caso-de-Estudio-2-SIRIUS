@@ -21,6 +21,7 @@ Objetivos de esta iteración:
 - **Forma de los objetivos:** bloque `shape` con medidas concretas o sorteadas según la población real (módulo `Geometry`). Completado; paneles solares e importación de modelos STP/STL/OBJ, pendientes.
 - **Mayor realismo en la magnitud relativa de los objetos de la imagen.** No iniciado.
 - **Filtro de Kalman y Monte Carlo:** vuelven a funcionar con el escenario `ejemplo_kalman.json` y están separados de SIRIUS en el paquete `SIRIUS_Estimation/`, que lee sus salidas. Completado.
+- **Elementos equinocciales modificados en el filtro de Kalman:** poder elegir las variables con las que el filtro describe la órbita (módulo `OrbitStates`). En curso: están las conversiones y las ecuaciones de movimiento; el filtro todavía no los usa.
 
 El detalle de lo añadido está en [CHANGELOG.md](CHANGELOG.md).
 
@@ -114,6 +115,10 @@ Una clave mal escrita en la spec, en `scenario` o en `member_fields` (p. ej. `"i
 │   │   ├── UKF.jl                # Núcleo genérico del filtro de Kalman unscented: puntos sigma, predicción y actualización con f y h como funciones
 │   │   ├── Measurements.jl       # Modelo de medida LOS: dirección prevista h(x), vector de medidas y covarianza R (LOS + error del observador)
 │   │   ├── Initialization.jl     # Arranque del filtro: triangulación de las primeras LOS, velocidad por interpolación cuadrática y P0
+│   │   ├── OrbitStates/          # Variables del estado orbital: conversión desde y hacia cartesianas y ecuaciones de movimiento
+│   │   │   ├── OrbitStates.jl         # Módulo: tipo OrbitStateType y las tres funciones que define cada juego de variables
+│   │   │   ├── cartesian.jl           # Posición y velocidad (Cartesian)
+│   │   │   └── modified_equinoctial.jl # Elementos equinocciales modificados p, f, g, h, k, L (ModifiedEquinoctial)
 │   │   ├── Dynamics.jl           # Dinámica del filtro: propagación de un estado (dos cuerpos y armónicos, como SIRIUS) y ruido de proceso Q
 │   │   ├── Config.jl             # Lectura de kalman_config.json en el struct KalmanConfig
 │   │   ├── Diagnostics.jl        # Errores frente a la verdad, σ del filtro, DOP de la geometría y tiempo de convergencia
@@ -135,6 +140,7 @@ Una clave mal escrita en la spec, en `scenario` o en `member_fields` (p. ej. `"i
 │       ├── test_measurements.jl  # Pruebas del modelo de medida LOS (h y estructura de R)
 │       ├── test_initialization.jl # Pruebas del arranque (triangulación y velocidad exactas con una parábola)
 │       ├── test_dynamics.jl      # Pruebas de la dinámica (órbita circular, conservación de energía y momento angular, Q)
+│       ├── test_orbit_states.jl  # Pruebas de OrbitStates (elementos a mano, ida y vuelta, ecuaciones de movimiento)
 │       ├── test_config.jl        # Pruebas de la lectura de la configuración
 │       ├── test_diagnostics.jl   # Pruebas de errores, σ, DOP (dos LOS perpendiculares) y convergencia
 │       ├── test_outputs.jl       # Pruebas de los CSV del filtro

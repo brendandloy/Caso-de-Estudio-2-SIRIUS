@@ -4,6 +4,10 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 
 ## [Sin publicar]
 
+### 2026-12-23 (elementos equinocciales en el filtro)
+#### Añadido
+- `SIRIUS_Estimation.OrbitStates`: variables con las que se describe el estado orbital, posición y velocidad (`Cartesian`) o elementos equinocciales modificados p, f, g, h, k, L (`ModifiedEquinoctial`), con su conversión desde y hacia cartesianas (`from_cartesian`, `to_cartesian`) y sus ecuaciones de movimiento (`state_derivative`). Las ecuaciones son las de Walker et al. (1985) con su errata de 1986, que corrige dg/dt. El filtro todavía no las usa, así que los resultados no cambian.
+
 ### 2026-12-19 (paquete de estimación)
 #### Añadido
 - `SIRIUS_Estimation/`: paquete aparte para el filtro de Kalman y el Monte Carlo, que dependerá de SIRIUS y leerá sus salidas (SIRIUS no depende de él). De momento solo el esqueleto: `Project.toml` con SIRIUS por ruta, módulo raíz y `test/runtests.jl`. `scripts/Kalman_RSO.jl` y `scripts/MonteCarlo.jl` siguen funcionando como antes mientras se trasladan.

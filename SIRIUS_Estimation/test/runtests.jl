@@ -21,6 +21,7 @@ const TEST_FILES = [
     "test_measurements.jl",
     "test_initialization.jl",
     "test_dynamics.jl",
+    "test_orbit_states.jl",
     "test_config.jl",
     "test_diagnostics.jl",
     "test_outputs.jl",
