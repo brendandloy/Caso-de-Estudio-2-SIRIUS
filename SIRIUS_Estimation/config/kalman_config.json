@@ -11,7 +11,7 @@
 
     "init_date": "2000-01-01T11:59:28",
 
-    "orbit_state_type": "cartesian",
+    "orbit_state_type": "modified_equinoctial",
 
     "ukf_alpha": 0.01,
     "ukf_beta": 2.0,
