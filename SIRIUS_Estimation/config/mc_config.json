@@ -36,7 +36,7 @@
   "ukf_overrides": {
     "plot_results": false,
     "save_detailed_csv": false,
-    "target_rso": "deb_cross",
+    "target_rso": "filter_target",
     "save_summary_csv": true
   }
 }

@@ -4,7 +4,8 @@
 # Pruebas del módulo Inputs con CSV pequeños escritos a mano en una carpeta
 # temporal, con la misma estructura que output/<spec>/ de SIRIUS: conversión de
 # valores, comprobación de columnas, lectura de estados y LOS (orden por tiempo,
-# filtro por RSO y por Vmag, normalización), índice por instante y errores.
+# filtro por RSO y por Vmag, normalización), índice por instante (con las cámaras en
+# el mismo orden sea cual sea el nombre del objeto) y errores.
 # =============================================================================
 
 using Test
@@ -104,6 +105,15 @@ toy_cfg(; kwargs...) = (obs_dir_prefix = "obs_", filter_observers = ["cam1"],
             @test rso[:obj_deb].r[2] == SVector(7100.0, 0.0, 0.0)
             @test_throws ErrorException parse_rso_truth_file(joinpath(dir, "rso_states.csv"), "nadie")
             @test isempty(parse_rso_truth_file(joinpath(dir, "no.csv"), "deb"))
+        end
+    end
+
+    @testset "Orden de las cámaras independiente del nombre del objeto" begin
+        observers = [Symbol("obs_cam$i") for i in 1:5]
+        track = LosTrack([0.0], [SVector(1.0, 0.0, 0.0)], [5.0])
+        for obj_name in (:obj_a, :obj_b, :obj_deb_cross, :obj_filter_target)
+            by_time = build_measurement_time_index(Dict((obs, obj_name) => track for obs in observers))
+            @test [datum.obs_name for datum in by_time[0.0]] == observers
         end
     end
 

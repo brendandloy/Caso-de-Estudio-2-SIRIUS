@@ -389,12 +389,15 @@ end
     build_measurement_time_index(los_tracks) -> Dict{Float64,Vector{LosDatum}}
 
 Agrupa por instante las medidas LOS de todos los observadores, porque el filtro
-actualiza una vez por instante con todas las medidas de ese instante.
+actualiza una vez por instante con todas las medidas de ese instante. Dentro de cada
+instante van en orden alfabético de observador.
 """
 function build_measurement_time_index(los_tracks::Dict{Tuple{Symbol,Symbol},LosTrack})
     by_time = Dict{Float64,Vector{LosDatum}}()
 
-    for ((obs_name, obj_name), track) in los_tracks
+    # Se ordena porque el orden del Dict depende del nombre del RSO, y sumar las cámaras en
+    # otro orden cambia los redondeos: 0.1 + 0.2 + 0.3 ≠ 0.3 + 0.2 + 0.1
+    for ((obs_name, obj_name), track) in sort!(collect(los_tracks); by = first)
         for k in eachindex(track.t)
             datum = LosDatum(
                 track.t[k],

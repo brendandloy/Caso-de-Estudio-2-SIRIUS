@@ -5,7 +5,7 @@
     "rso_truth_file": "rso_states.csv",
 
     "load_truth": true,
-    "target_rso": "deb_cross",
+    "target_rso": "filter_target",
     "max_vmag": 10,
     "filter_observers": ["cam1", "cam2", "cam3", "cam4", "cam5"],
 
