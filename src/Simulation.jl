@@ -6,8 +6,9 @@
 # benchmark.jl y el Monte Carlo de SIRIUS_Estimation.
 #
 # Flujo de run_simulation (JSON completo -> resultados):
-#   1. Configuración (Environment.load_config) y error de navegación de las cámaras
-#   2. Propagación de órbitas, posiciones de las estaciones y dirección del Sol
+#   1. Configuración (Environment.load_config)
+#   2. Propagación de órbitas, posiciones de las estaciones, dirección del Sol y error de
+#      navegación de los observadores (antes de propagar o en cada instante, según su tipo)
 #   3. Objetivos: forma (Geometry), actitud (Attitude) y magnitud vista desde cada
 #      observador (Photometry)
 #   4. Observadores: actitud, orientación de la cámara y simulación de la cámara (CameraSim)
@@ -67,9 +68,6 @@ function run_simulation(cfg_path::AbstractString, output_path::AbstractString)
     load_kernels(DATA_DIR)                              # efemérides SPICE (solo la primera vez)
 
     env = load_config(cfg_path)
-    env.navigation_error_flag &&
-        nav_err!(env.objects, env.obs_keys, env.obs_pos_sigma, env.obs_vel_sigma)
-
     data, sun_dir = propagate_scenario(env)
     env.graphic_display_flag && show_orbits(data)
 
@@ -86,13 +84,15 @@ end
     propagate_scenario(env) -> (Dict{Symbol,TrajectoryData}, Vector{SVector{3,Float64}})
 
 Propaga todas las órbitas del escenario y calcula, en los mismos instantes
-0:Δt:T, las posiciones de las estaciones y la dirección del Sol.
+0:Δt:T, las posiciones de las estaciones y la dirección del Sol. Si
+`navigation_error_flag`, añade las trayectorias de los observadores con error de navegación.
 
 Por qué existe: reúne todo lo que depende solo del tiempo, antes de la actitud y
 la fotometría.
 
 # Argumentos
-- `env`: configuración leída con `load_config`.
+- `env`: configuración leída con `load_config`; con el error `"propagated"` se añaden a
+  `env.objects` los estados iniciales `nav_*`.
 
 # Devuelve
 - `(data, sun_dir)`: trayectorias por nombre (objetivos, observadores, `nav_*` y
@@ -105,7 +105,12 @@ function propagate_scenario(env)
     duration_s = env.Duration_hours * 3600                      # duración (s)
     t_samples = 0.0:env.Data_time_step_seconds:duration_s       # misma malla que propagate
 
+    # "propagated": error en el estado inicial, antes de propagar; "gnss": en cada instante, después
+    error_type = env.navigation_error_flag ? env.navigation_error_type : "none"
+    error_type == "propagated" && nav_err!(env.objects, env.obs_keys, env.obs_pos_sigma, env.obs_vel_sigma)
     data = propagate(env.objects, env.init_epoch, duration_s, env.Data_time_step_seconds)
+    error_type == "gnss" && gnss_nav_err!(data, env.obs_keys, env.obs_pos_sigma, env.obs_vel_sigma)
+
     merge!(data, gs_positions(env.stations_llh, env.init_epoch, t_samples))
     sun_dir = sun_dir_eci.(Ref(utc2et(env.init_epoch)), t_samples)
     return data, sun_dir

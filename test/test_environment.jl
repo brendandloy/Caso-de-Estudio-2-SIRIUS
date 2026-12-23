@@ -4,7 +4,8 @@
 # Pruebas de las tablas de salida de Environment con casos calculados a mano:
 # geometría relativa observador-objetivo (vector en ECI y en ejes cámara, distancia,
 # ángulo de fase, cuaterniones del objetivo y de la cámara) y relative_vectors.csv (instante de cada
-# medida, dirección medida en ejes cámara, columnas con y sin error de medida).
+# medida, dirección medida en ejes cámara, columnas con y sin error de medida). También los
+# dos tipos de error de navegación ("propagated" y "gnss").
 #
 # Uso (desde la raíz del repositorio):
 #   julia --project=. test/test_environment.jl
@@ -17,6 +18,8 @@
 
 using Test
 using LinearAlgebra
+using Random
+using Statistics
 using StaticArrays
 using DataFrames
 
@@ -83,5 +86,41 @@ const C_Y = @SMatrix [1.0 0 0; 0 0 -1; 0 1 0]          # cámara con el eje ópt
 
         # Un instante que no está en la malla da error
         @test_throws ErrorException E.time_index([0.0, 120.0], 60.0)
+    end
+
+    @testset "Error de navegación" begin
+        σr, σv = Dict(:obs => SVector(0.015, 0, 0.03)), Dict(:obs => SVector(2e-5, 0, 0))
+        r0, v0 = SVector(7000.0, 0, 0), SVector(0.0, 7.5, 0)
+
+        # "propagated": un solo error, en el estado inicial; el estado verdadero no cambia
+        objects = Dict(:obs => State(r0, v0))
+        E.nav_err!(objects, [:obs], σr, σv)
+        @test objects[:obs].r == r0 && objects[:obs].v == v0
+        @test objects[:nav_obs].r != r0 && objects[:nav_obs].r[2] == 0    # σ = 0 en y: sin error
+
+        # "gnss": un error nuevo en cada instante, con la σ de cada eje y sin crecer
+        n = 20_000
+        data = Dict(:obs => TrajectoryData(fill(r0, n), fill(v0, n), collect(0.0:n-1)))
+        Random.seed!(1)
+        E.gnss_nav_err!(data, [:obs], σr, σv)
+        nav = data[:nav_obs]
+        x_error = [r[1] - r0[1] for r in nav.r]
+        @test all(==(r0), data[:obs].r) && nav.t == data[:obs].t
+        @test all(r -> r[2] == 0, nav.r)
+        @test abs(mean(x_error)) < 5 * 0.015 / sqrt(n)
+        @test std(x_error[1:n÷2]) ≈ 0.015 rtol = 0.05
+        @test std(x_error[n÷2+1:end]) ≈ 0.015 rtol = 0.05                 # al final, igual que al principio
+        @test std([r[3] for r in nav.r]) ≈ 0.03 rtol = 0.05
+        @test std([v[1] for v in nav.v]) ≈ 2e-5 rtol = 0.05
+        @test abs(cor(x_error[1:end-1], x_error[2:end])) < 5 / sqrt(n)    # independiente del instante anterior
+
+        # Misma semilla, mismo error
+        Random.seed!(1)
+        E.gnss_nav_err!(data, [:obs], σr, σv)
+        @test data[:nav_obs].r == nav.r
+
+        # Solo se admiten los dos tipos
+        @test E.check_navigation_error_type("gnss") == "gnss"
+        @test_throws ErrorException E.check_navigation_error_type("gps")
     end
 end

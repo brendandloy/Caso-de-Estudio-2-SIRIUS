@@ -1,6 +1,6 @@
 module Environment
 
-export load_config, parse_arguments, nav_err!, load_kernels, gs_positions, sun_dir_eci, export_data_csvs!
+export load_config, parse_arguments, nav_err!, gnss_nav_err!, load_kernels, gs_positions, sun_dir_eci, export_data_csvs!
 
 using ..Types
 using ..Transformations
@@ -86,7 +86,7 @@ módulos trabaja con los tipos ya validados.
 
 # Devuelve
 - `NamedTuple` con los tiempos (`Duration_hours`, `Data_time_step_seconds`,
-  `init_epoch`), los flags, `camera_config`, `photometry_config`, `objects`
+  `init_epoch`), los flags, `navigation_error_type`, `camera_config`, `photometry_config`, `objects`
   (estado inicial de cada miembro), `obj_keys`, `obj_attitude`, `obj_shape`,
   `obs_keys`, `obs_attitude`, `obs_mount`, `obs_pos_sigma`, `obs_vel_sigma` y
   `stations_llh`.
@@ -94,6 +94,7 @@ módulos trabaja con los tipos ya validados.
 # Excepciones
 - Las de JSON3 (JSON mal formado) y las de validación de cada bloque
   (`parse_member_attitude`, `parse_member_shape`, `parse_camera_mount`).
+- `ErrorException`: si `navigation_error_type` no es uno de `NAVIGATION_ERROR_TYPES`.
 """
 function load_config(path::AbstractString)
 
@@ -112,6 +113,7 @@ function load_config(path::AbstractString)
         Data_time_step_seconds = cfg.Data_time_step_seconds,
         init_epoch             = DateTime(cfg.init_epoch),
         navigation_error_flag  = cfg.navigation_error_flag,
+        navigation_error_type  = check_navigation_error_type(cfg.navigation_error_type),
         graphic_display_flag   = cfg.graphic_display_flag,
         camera_config          = camera_settings(cfg),
         photometry_config      = cfg.photometry_config,
@@ -219,14 +221,43 @@ print_config_summary(env) = println("""
     - Duration (h): $(env.Duration_hours)h
     - Step (s): $(env.Data_time_step_seconds)s
     - Epoch: $(env.init_epoch)
-    - Navigation error: $(env.navigation_error_flag)
+    - Navigation error: $(env.navigation_error_flag ? env.navigation_error_type : "none")
     - Graphics: $(env.graphic_display_flag)
     - Camera: $(env.camera_config.intrinsics.resolution_x) × $(env.camera_config.intrinsics.resolution_y) px, FOV $(join(round.(sensor_fov_deg(env.camera_config.intrinsics), digits = 2), "° × "))°, Sun exclusion $(env.camera_config.sun_exclusion_deg)°
     - Objects: $(keys(env.objects))
     - Stations: $(keys(env.stations_llh))
     """)
 
+# Valores admitidos de "navigation_error_type" en el JSON
+const NAVIGATION_ERROR_TYPES = ("propagated", "gnss")
 
+# Devuelve el tipo de error de navegación como String; error si no es uno de los admitidos
+function check_navigation_error_type(type)
+    type in NAVIGATION_ERROR_TYPES || error(
+        "Unknown 'navigation_error_type': \"$type\". Allowed: $(join(NAVIGATION_ERROR_TYPES, ", ")).")
+    return String(type)
+end
+
+"""
+    nav_err!(objects, obs_keys, obs_pos_sigma, obs_vel_sigma) -> Nothing
+
+Error de navegación `"propagated"`: añade a `objects`, por cada observador, el objeto
+`nav_<observador>`, cuyo estado inicial es el verdadero más un error gaussiano.
+
+Al propagarlo como un objeto más, el error crece con el tiempo: representa un
+observador que solo conoce su órbita en el instante inicial.
+
+# Argumentos
+- `objects::Dict{Symbol,State}`: estados iniciales (ECI, km y km/s); se modifica.
+- `obs_keys::Vector{Symbol}`: observadores.
+- `obs_pos_sigma`, `obs_vel_sigma`: σ por eje ECI de cada observador (km y km/s).
+
+# Devuelve
+- `nothing`.
+
+# Excepciones
+- `KeyError`: si falta el estado o la σ de algún observador.
+"""
 function nav_err!(objects::Dict{Symbol,State}, obs_keys::Vector{Symbol},
                   obs_pos_sigma::Dict{Symbol,SVector{3,Float64}}, obs_vel_sigma::Dict{Symbol,SVector{3,Float64}})
 
@@ -247,6 +278,40 @@ function nav_err!(objects::Dict{Symbol,State}, obs_keys::Vector{Symbol},
         )
     end
 
+    return nothing
+end
+
+"""
+    gnss_nav_err!(data, obs_keys, obs_pos_sigma, obs_vel_sigma) -> Nothing
+
+Error de navegación `"gnss"`: añade a `data`, por cada observador, la trayectoria
+`nav_<observador>`, que es la verdadera más un error gaussiano nuevo en cada instante.
+
+El error no crece con el tiempo: representa un observador que mide su posición de forma
+continua con un receptor GNSS. Simplificación: los errores de instantes distintos son
+independientes (en un receptor real, los de instantes cercanos se parecen).
+
+# Argumentos
+- `data::Dict{Symbol,TrajectoryData}`: trayectorias ya propagadas (ECI, km y km/s); se modifica.
+- `obs_keys::Vector{Symbol}`: observadores.
+- `obs_pos_sigma`, `obs_vel_sigma`: σ por eje ECI de cada observador (km y km/s).
+
+# Devuelve
+- `nothing`.
+
+# Excepciones
+- `KeyError`: si falta la trayectoria o la σ de algún observador.
+"""
+function gnss_nav_err!(data::Dict{Symbol,TrajectoryData}, obs_keys::Vector{Symbol},
+                       obs_pos_sigma::Dict{Symbol,SVector{3,Float64}}, obs_vel_sigma::Dict{Symbol,SVector{3,Float64}})
+    for obs_key in obs_keys
+        traj = data[obs_key]
+        σr, σv = obs_pos_sigma[obs_key], obs_vel_sigma[obs_key]
+        data[Symbol("nav_", obs_key)] = TrajectoryData(
+            [r + σr .* randn(SVector{3,Float64}) for r in traj.r],
+            [v + σv .* randn(SVector{3,Float64}) for v in traj.v],
+            traj.t)
+    end
     return nothing
 end
 
@@ -326,7 +391,7 @@ end
     build_state_df(data, obs_name; has_nav_error) -> DataFrame
 
 Tabla con el estado verdadero del observador (`*_true`) y, si `has_nav_error`, el estado
-con error de navegación (`*_meas`, trayectoria `nav_<observador>`). ECI, km y km/s.
+con error de navegación (`*_meas`, trayectoria `nav_<observador>`; ver `nav_err!` y `gnss_nav_err!`). ECI, km y km/s.
 
 Por qué existe: es `state_measurements.csv` de cada observador.
 
@@ -350,7 +415,7 @@ function build_state_df(data, obs_name; has_nav_error::Bool)
     )
 
     if has_nav_error
-        nav = data[Symbol("nav_", String(obs_name))]           # misma órbita con error de navegación
+        nav = data[Symbol("nav_", String(obs_name))]           # trayectoria con error de navegación
         df.r_x_meas = component(nav.r, 1); df.r_y_meas = component(nav.r, 2); df.r_z_meas = component(nav.r, 3)
         df.v_x_meas = component(nav.v, 1); df.v_y_meas = component(nav.v, 2); df.v_z_meas = component(nav.v, 3)
     end

@@ -4,6 +4,13 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 
 ## [Sin publicar]
 
+### 2026-12-23 (error de navegación)
+#### Añadido
+- Clave `navigation_error_type` en el bloque `scenario` de las specs: tipo de error de navegación de los observadores, `"propagated"` (el valor por defecto y el comportamiento de siempre: un error inicial que se propaga y crece) o `"gnss"` (un error independiente en cada instante, que no crece, como con un receptor GNSS; `gnss_nav_err!`). Solo se aplica con `navigation_error_flag: true`.
+
+#### Cambiado
+- El error de navegación se añade en `propagate_scenario` (antes, en `run_simulation`). Con `"propagated"` los resultados no cambian. Los JSON completos de `config/generated/` anteriores no tienen la clave nueva: hay que volver a generarlos (al ejecutar la spec se hace solo).
+
 ### 2026-12-23 (elementos equinocciales en el filtro)
 #### Añadido
 - `SIRIUS_Estimation.OrbitStates`: variables con las que se describe el estado orbital, posición y velocidad (`Cartesian`) o elementos equinocciales modificados p, f, g, h, k, L (`ModifiedEquinoctial`), con su conversión desde y hacia cartesianas (`from_cartesian`, `to_cartesian`) y sus ecuaciones de movimiento (`state_derivative`). Las ecuaciones son las de Walker et al. (1985) con su errata de 1986, que corrige dg/dt.

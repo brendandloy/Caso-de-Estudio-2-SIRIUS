@@ -49,6 +49,7 @@ const DEFAULT_TEMPLATE = Dict{String,Any}(
     "Data_time_step_seconds"           => 2,
     "init_epoch"                       => "2000-01-01T11:59:28",
     "navigation_error_flag"            => true,
+    "navigation_error_type"            => "propagated",  # error inicial que se propaga; "gnss": en cada instante
     "graphic_display_flag"             => false,
     "image_generation_flag"            => false,
     "ignore_fov_for_measurements_flag" => false,
@@ -169,7 +170,7 @@ end
 # Orden de claves del JSON de salida (el simulador no lo exige, pero queda legible)
 const KEY_ORDER = [
     "Duration_hours", "Data_time_step_seconds", "init_epoch",
-    "navigation_error_flag", "graphic_display_flag", "image_generation_flag",
+    "navigation_error_flag", "navigation_error_type", "graphic_display_flag", "image_generation_flag",
     "ignore_fov_for_measurements_flag", "star_csv_flag",
     "camera_config", "photometry_config", "objectives", "observers", "stations_llh",
     "Vmag_lim", "resolution_x", "resolution_y", "fx_px", "fy_px", "u0_px", "v0_px", "skew_px",
