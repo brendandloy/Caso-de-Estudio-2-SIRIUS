@@ -38,7 +38,7 @@ umbrales, que llevan la unidad en el nombre del campo).
 - Incertidumbres (σ por eje, ECI): `initial_position_sigma_km`,
   `initial_velocity_sigma_km_s`, `observer_position_sigma_km`, `los_sigma_arcsec`.
 - Ruido de proceso: `process_noise_enabled`, `process_accel_sigma_km_s2`.
-- `covariance_jitter`: ε de `make_positive_definite` y de R.
+- `covariance_jitter`: ε de `make_positive_definite` (solo si falla Cholesky) y de R (siempre).
 - Convergencia: `accuracy_threshold_km` (clave `accuracy_threshold_km`) y
   `velocity_threshold_m_s` (clave `velocity_threshold_ms`); ≤ 0 la desactiva.
 - Salidas: `plot_results`, `save_detailed_csv`, `save_summary_csv`.

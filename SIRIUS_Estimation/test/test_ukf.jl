@@ -63,6 +63,7 @@ end
 
     @testset "make_positive_definite" begin
         @test make_positive_definite([2.0 1.0; 0.0 2.0], 0.0) == [2.0 0.5; 0.5 2.0]  # solo simetriza
+        @test make_positive_definite(P0, 1e-3) == P0                                   # P válida: sin jitter
         P_fixed = make_positive_definite([1.0 0.0; 0.0 -1e-14], 1e-12)                 # autovalor < 0 por redondeo
         @test isposdef(P_fixed)
         @test P_fixed[1, 1] - 1.0 <= 1e-12 * 10^7

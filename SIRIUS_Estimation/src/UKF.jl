@@ -10,7 +10,7 @@
 # Tipos: UKFParameters
 # Funciones:
 #   build_ukf_parameters               : λ y pesos de media y covarianza
-#   make_positive_definite             : simetriza y añade jitter hasta que Cholesky funcione
+#   make_positive_definite             : simetriza y, solo si falla Cholesky, añade jitter
 #   generate_sigma_points              : 2n+1 puntos sigma de (x, P)
 #   ukf_predict                        : propaga los puntos con f y reconstruye (x⁻, P⁻)
 #   build_measurement_update_matrices  : ŷ, P_yy y P_xy a partir de los puntos y h
@@ -36,7 +36,7 @@ export ukf_predict, build_measurement_update_matrices, ukf_update
 
 using LinearAlgebra
 
-# Intentos de make_positive_definite, multiplicando el jitter por 10 en cada uno
+# Intentos de make_positive_definite con jitter, multiplicándolo por 10 en cada uno
 const MAX_JITTER_ATTEMPTS = 8
 
 """
@@ -79,17 +79,19 @@ end
 """
     make_positive_definite(P, jitter) -> Matrix{Float64}
 
-Devuelve (P + Pᵀ)/2 + ε·I con el menor ε = jitter·10ᵏ (k = 0, 1, …, 7) que permite
-la factorización de Cholesky.
+Devuelve (P + Pᵀ)/2 si admite la factorización de Cholesky; si no, (P + Pᵀ)/2 + ε·I
+con el menor ε = jitter·10ᵏ (k = 0, 1, …, 7) que la permite.
 
 Por qué existe: el redondeo puede dejar P ligeramente asimétrica o con algún
-autovalor ≈ 0 o negativo, y entonces no se pueden sacar los puntos sigma.
+autovalor ≈ 0 o negativo, y entonces no se pueden sacar los puntos sigma. ε solo
+se suma cuando hace falta: sumarlo en cada paso actuaría como un ruido de proceso.
 
 # Excepciones
 - `ErrorException`: si ningún ε lo consigue.
 """
 function make_positive_definite(P::AbstractMatrix{Float64}, jitter::Real)
     P_sym = Symmetric(0.5 * (P + P'))
+    issuccess(cholesky(P_sym; check = false)) && return Matrix(P_sym)
 
     for _ in 1:MAX_JITTER_ATTEMPTS
         P_try = P_sym + jitter * I

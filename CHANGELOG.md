@@ -22,6 +22,7 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 
 #### Corregido
 - El filtro de Kalman saca puntos sigma nuevos de (x⁻, P⁻) antes de cada actualización. Antes reutilizaba los propagados, que no contienen el ruido de proceso Q, y la ganancia salía algo menor de la debida. `ukf_predict` ya no devuelve los puntos propagados. Con `ejemplo_kalman.json` el efecto es despreciable (menos de 2 mm en posición y 0,01 mm/s en velocidad), porque σₐ = 1e-8 km/s² es muy pequeña; crece con σₐ y con el tiempo entre medidas.
+- `make_positive_definite` suma `covariance_jitter` a la covarianza solo si falla la factorización de Cholesky. Antes lo sumaba en cada paso, y con 1e-12 y pasos de 2 s equivalía a un ruido de proceso de 5e-7 km/s² en velocidad, 50 veces el configurado en `process_accel_sigma_km_s2`. Con `ejemplo_kalman.json`, la estimación cambia menos de 0,2 m en posición y 0,3 mm/s en velocidad, y las σ del filtro bajan como máximo un 0,8 %.
 
 #### Eliminado
 - `scripts/Kalman_RSO.jl`, `scripts/MonteCarlo.jl` y `scripts/run_kalman_vscode.jl`: sustituidos por `SIRIUS_Estimation` (`kalman.jl`, `montecarlo.jl` y su `run_kalman_vscode.jl`), que dan los mismos CSV.
