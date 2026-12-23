@@ -5,6 +5,7 @@
 # primer instante con al menos dos LOS y, en cada instante de la malla del
 # observador, predicción con la dinámica orbital y actualización con las LOS de
 # ese instante. Junta los módulos UKF, Measurements, Initialization y Dynamics.
+# El estado del filtro es posición y velocidad (Cartesian).
 # Trasladado de run_kalman en scripts/Kalman_RSO.jl; a diferencia del script,
 # saca puntos sigma nuevos de (x⁻, P⁻) antes de cada actualización.
 #
@@ -14,8 +15,8 @@
 #   run_filter       : ejecuta el filtro y devuelve su historial
 #
 # Unidades: km, km/s, s; ECI.
-# Dependencias: Inputs, UKF, Measurements, Initialization, Dynamics, Diagnostics,
-# Config, StaticArrays.
+# Dependencias: Inputs, UKF, Measurements, Initialization, OrbitStates, Dynamics,
+# Diagnostics, Config, StaticArrays.
 # =============================================================================
 
 module Filter
@@ -27,6 +28,7 @@ using ..Inputs
 using ..UKF
 using ..Measurements
 using ..Initialization
+using ..OrbitStates
 using ..Dynamics
 using ..Diagnostics
 using ..Config
@@ -103,7 +105,7 @@ function run_filter(inputs::KalmanInputs, cfg::KalmanConfig)
         else
             dt = t - t_prev
             Q = build_process_noise_covariance(dt, accel_sigma)
-            f = sp -> propagate_state(sp, t_prev, dt, model)
+            f = sp -> propagate_state(Cartesian(), sp, t_prev, dt, model)
             x_pred, P_pred = ukf_predict(x, P, f, Q, ukf_params, cfg.covariance_jitter)
         end
         sigma_points = generate_sigma_points(x_pred, P_pred, ukf_params, cfg.covariance_jitter)   # con Q incluido

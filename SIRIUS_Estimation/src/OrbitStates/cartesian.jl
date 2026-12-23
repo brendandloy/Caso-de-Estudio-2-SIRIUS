@@ -17,6 +17,8 @@ to_cartesian(::Cartesian, s::AbstractVector{Float64}) = s
 
 # ṙ = v, v̇ = −μ r/r³ + a_pert
 function state_derivative(::Cartesian, s::AbstractVector{Float64}, a_pert::AbstractVector{Float64})
-    r, v = s[1:3], s[4:6]
-    return vcat(v, -MU_EARTH / norm(r)^3 * r + a_pert)
+    r = SVector{3,Float64}(s[1], s[2], s[3])
+    v = SVector{3,Float64}(s[4], s[5], s[6])
+    a = -MU_EARTH / norm(r)^3 * r + a_pert
+    return vcat(collect(v), collect(a))
 end

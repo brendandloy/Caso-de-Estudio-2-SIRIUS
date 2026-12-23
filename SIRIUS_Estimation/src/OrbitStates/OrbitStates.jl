@@ -20,7 +20,7 @@
 # final de este módulo.
 #
 # Unidades: km, km/s, s, rad; ECI.
-# Dependencias: SIRIUS (Constants), LinearAlgebra.
+# Dependencias: SIRIUS (Constants), LinearAlgebra, StaticArrays.
 # =============================================================================
 
 module OrbitStates
@@ -29,6 +29,7 @@ export OrbitStateType, Cartesian, ModifiedEquinoctial
 export from_cartesian, to_cartesian, state_derivative
 
 using LinearAlgebra
+using StaticArrays
 using SIRIUS.Constants: MU_EARTH
 
 """

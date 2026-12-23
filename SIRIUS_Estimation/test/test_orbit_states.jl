@@ -3,19 +3,14 @@
 #
 # Pruebas de las variables del estado orbital. Conversiones: órbitas con
 # elementos equinocciales calculados a mano e ida y vuelta. Ecuaciones de
-# movimiento: valores conocidos sin perturbación, regla de la cadena con una
-# aceleración cualquiera (detecta la errata de Walker et al., 1985, en dg/dt) y
-# la misma órbita integrada en los dos tipos de variables con los armónicos.
+# movimiento: valores conocidos sin perturbación y regla de la cadena con una
+# aceleración cualquiera (detecta la errata de Walker et al., 1985, en dg/dt).
+# La propagación en los dos juegos de variables se prueba en test_dynamics.jl.
 # =============================================================================
 
 using Test
-using Dates
-using DifferentialEquations
 using LinearAlgebra
-using StaticArrays
 using SIRIUS.Constants: MU_EARTH
-using SIRIUS.Propagator: accel_earth_perturbations
-using SIRIUS_Estimation.Dynamics: build_propagation_model
 using SIRIUS_Estimation.OrbitStates
 
 const CART = Cartesian()
@@ -36,18 +31,6 @@ mee_difference(s, s_ref) = maximum(abs.(s - s_ref) ./ [s_ref[1], 1.0, 1.0, 1.0, 
 # Derivada numérica de s(x(t)) = from_cartesian(x + ẋ t) en t = 0
 function numerical_derivative(x, dx; dt = 0.01)
     return (from_cartesian(MEE, x + dx * dt) - from_cartesian(MEE, x - dx * dt)) / (2.0 * dt)
-end
-
-# Órbita integrada con dos cuerpos y armónicos en las variables de state_type; devuelve [r; v]
-function integrate_orbit(state_type, x0, duration, model)
-    function dynamics(s, _, t)
-        x = to_cartesian(state_type, s)
-        a_pert = accel_earth_perturbations(SVector{3}(x[1:3]), t, model.C, model.S, model.theta0)
-        return state_derivative(state_type, s, Vector(a_pert))
-    end
-    prob = ODEProblem(dynamics, from_cartesian(state_type, x0), (0.0, duration))
-    sol = solve(prob, Vern9(); reltol = 1e-12, abstol = 1e-12, save_everystep = false)
-    return to_cartesian(state_type, sol.u[end])
 end
 
 @testset "OrbitStates" begin
@@ -101,18 +84,5 @@ end
         ds = state_derivative(MEE, s, A_PERT)
         ds_ref = numerical_derivative(x, state_derivative(CART, x, A_PERT))
         @test mee_difference([ds[1] + s[1]; ds[2:6]], [ds_ref[1] + s[1]; ds_ref[2:6]]) < 1e-10
-    end
-
-    @testset "Misma órbita integrada en los dos tipos de variables" begin
-        # deb_cross de ejemplo_kalman.json (a = 17100 km, e = 0,6, i = 55°), un periodo desde el perigeo
-        a, e, i = 17100.0, 0.6, deg2rad(55.0)
-        v_p = sqrt(MU_EARTH / a * (1 + e) / (1 - e))
-        x0 = [a * (1 - e), 0.0, 0.0, 0.0, v_p * cos(i), v_p * sin(i)]
-        period = 2π * sqrt(a^3 / MU_EARTH)
-        model = build_propagation_model(DateTime(2000, 1, 1, 12))
-        x_cart = integrate_orbit(CART, x0, period, model)
-        x_mee = integrate_orbit(MEE, x0, period, model)
-        @test norm(x_mee[1:3] - x_cart[1:3]) < 1e-4    # km (0,1 m)
-        @test norm(x_mee[4:6] - x_cart[4:6]) < 1e-7    # km/s
     end
 end

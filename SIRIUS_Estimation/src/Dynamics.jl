@@ -5,12 +5,15 @@
 # del UKF) y ruido de proceso Q. Usa las constantes, el ángulo de rotación
 # terrestre, los coeficientes EGM2008 y la aceleración de los armónicos de
 # SIRIUS (Constants, Transformations, Propagator), en lugar de copias propias.
-# Trasladado de scripts/Kalman_RSO.jl; la dinámica incluye los armónicos.
+# Trasladado de scripts/Kalman_RSO.jl; la dinámica incluye los armónicos. El
+# modelo de fuerzas y el integrador son los mismos para cualquier juego de
+# variables del estado (módulo OrbitStates).
 #
 # Tipos: PropagationModel
 # Funciones:
 #   build_propagation_model        : coeficientes y θ₀ a partir de la fecha inicial
-#   propagate_state                : x(t) -> x(t + Δt) con Vern9
+#   orbit_dynamics                 : ds/dt con el modelo de fuerzas del filtro
+#   propagate_state                : s(t) -> s(t + Δt) con Vern9
 #   build_process_noise_covariance : Q de aceleración de ruido blanco discreto
 #
 # Convenio: la dinámica es la misma que la de la simulación de SIRIUS (dos
@@ -18,7 +21,7 @@
 # error de modelo frente a la verdad.
 # Unidades: km, km/s, s; ECI. El tiempo t se cuenta desde la fecha inicial de la
 # simulación de SIRIUS (init_date de kalman_config.json).
-# Dependencias: SIRIUS, DifferentialEquations, Dates, LinearAlgebra, StaticArrays.
+# Dependencias: SIRIUS, OrbitStates, DifferentialEquations, Dates, LinearAlgebra, StaticArrays.
 # =============================================================================
 
 module Dynamics
@@ -29,10 +32,10 @@ using Dates
 using DifferentialEquations
 using LinearAlgebra
 using StaticArrays
-using SIRIUS.Constants: MU_EARTH
 using SIRIUS.Parameters: PROPAGATOR_RELTOL, PROPAGATOR_ABSTOL
 using SIRIUS.Transformations: theta0_from_utc
 using SIRIUS.Propagator: load_coefs_n4, accel_earth_perturbations
+using ..OrbitStates
 
 """
     PropagationModel(C, S, theta0)
@@ -60,31 +63,44 @@ function build_propagation_model(init_date::DateTime)
 end
 
 """
-    propagate_state(x, t_current, dt, model) -> Vector{Float64}
+    orbit_dynamics(state_type, s, t, model) -> Vector{Float64}
 
-Propaga el estado `x = [r; v]` (km, km/s, ECI) desde `t_current` hasta
-`t_current + dt` (s desde la fecha inicial) integrando r̈ = −μ r/r³ más la
-aceleración de los armónicos (M&G (2000) ec. 3.27–3.33), como `propagate` de SIRIUS.
+Derivada temporal del estado `s`, en las variables de `state_type`, en el instante
+`t` (s desde la fecha inicial): dos cuerpos más los armónicos (M&G (2000) ec. 3.27–3.33).
 
-Por qué existe: es la dinámica f(x) que aplica el UKF a cada punto sigma.
+Por qué existe: junta el modelo de fuerzas, común a todas las variables, con las
+ecuaciones de movimiento de cada una (`?state_derivative`).
+"""
+function orbit_dynamics(state_type::OrbitStateType, s::AbstractVector{Float64}, t::Float64, model::PropagationModel)
+    x = to_cartesian(state_type, s)    # los armónicos dependen de la posición
+    r = SVector{3,Float64}(x[1], x[2], x[3])
+    a_pert = accel_earth_perturbations(r, t, model.C, model.S, model.theta0)
+    return state_derivative(state_type, s, a_pert)
+end
+
+"""
+    propagate_state(state_type, s, t_current, dt, model) -> Vector{Float64}
+
+Propaga el estado `s`, en las variables de `state_type` (`?OrbitStateType`), desde
+`t_current` hasta `t_current + dt` (s desde la fecha inicial) con `orbit_dynamics`:
+la misma dinámica que `propagate` de SIRIUS. Devuelve el estado en las mismas variables.
+
+Por qué existe: es la dinámica f(s) que aplica el UKF a cada punto sigma.
 
 Integrador Vern9 con las tolerancias del propagador de SIRIUS
 (`PROPAGATOR_RELTOL`, `PROPAGATOR_ABSTOL`) y paso máximo `min(2700, dt)` s.
+
+# Ejemplo
+```julia
+model = build_propagation_model(init_date)
+x1 = propagate_state(Cartesian(), [r; v], 0.0, 60.0, model)    # km y km/s, ECI
+```
 """
-function propagate_state(x::Vector{Float64}, t_current::Float64, dt::Float64, model::PropagationModel)
-    u0 = x[1:6]
+function propagate_state(state_type::OrbitStateType, s::Vector{Float64}, t_current::Float64, dt::Float64,
+                         model::PropagationModel)
+    dynamics(u, p, τ) = orbit_dynamics(state_type, u, t_current + τ, model)
 
-    function dynamics(u, p, τ)
-        r = SVector{3,Float64}(u[1], u[2], u[3])
-        v = SVector{3,Float64}(u[4], u[5], u[6])
-
-        a = -MU_EARTH / norm(r)^3 * r +
-            accel_earth_perturbations(r, t_current + τ, model.C, model.S, model.theta0)
-
-        return vcat(collect(v), collect(a))
-    end
-
-    prob = ODEProblem(dynamics, u0, (0.0, dt))
+    prob = ODEProblem(dynamics, s, (0.0, dt))
     sol = solve(prob, Vern9();
         reltol = PROPAGATOR_RELTOL,
         abstol = PROPAGATOR_ABSTOL,

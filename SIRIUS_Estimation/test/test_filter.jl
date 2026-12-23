@@ -14,6 +14,7 @@ using LinearAlgebra
 using StaticArrays
 using SIRIUS_Estimation.Inputs
 using SIRIUS_Estimation.Config
+using SIRIUS_Estimation.OrbitStates
 using SIRIUS_Estimation.Dynamics
 using SIRIUS_Estimation.Filter
 
@@ -36,7 +37,7 @@ function truth_states()
     model = build_propagation_model(INIT_DATE)
     states = [[7000.0, 0.0, 0.0, 0.0, sqrt(398600.4415 / 7000.0), 0.0]]
     for k in 2:length(EPOCHS)
-        push!(states, propagate_state(states[end], EPOCHS[k-1], EPOCHS[k] - EPOCHS[k-1], model))
+        push!(states, propagate_state(Cartesian(), states[end], EPOCHS[k-1], EPOCHS[k] - EPOCHS[k-1], model))
     end
     return states
 end

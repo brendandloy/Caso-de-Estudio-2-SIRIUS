@@ -6,7 +6,10 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 
 ### 2026-12-23 (elementos equinocciales en el filtro)
 #### Añadido
-- `SIRIUS_Estimation.OrbitStates`: variables con las que se describe el estado orbital, posición y velocidad (`Cartesian`) o elementos equinocciales modificados p, f, g, h, k, L (`ModifiedEquinoctial`), con su conversión desde y hacia cartesianas (`from_cartesian`, `to_cartesian`) y sus ecuaciones de movimiento (`state_derivative`). Las ecuaciones son las de Walker et al. (1985) con su errata de 1986, que corrige dg/dt. El filtro todavía no las usa, así que los resultados no cambian.
+- `SIRIUS_Estimation.OrbitStates`: variables con las que se describe el estado orbital, posición y velocidad (`Cartesian`) o elementos equinocciales modificados p, f, g, h, k, L (`ModifiedEquinoctial`), con su conversión desde y hacia cartesianas (`from_cartesian`, `to_cartesian`) y sus ecuaciones de movimiento (`state_derivative`). Las ecuaciones son las de Walker et al. (1985) con su errata de 1986, que corrige dg/dt. El filtro todavía trabaja en posición y velocidad, así que los resultados no cambian.
+
+#### Cambiado
+- `propagate_state` recibe el juego de variables como primer argumento, `propagate_state(state_type, s, t_current, dt, model)`, y propaga el estado en cartesianas o en equinocciales con el mismo modelo de fuerzas y el mismo integrador. `run_filter` la llama con `Cartesian()`.
 
 ### 2026-12-19 (paquete de estimación)
 #### Añadido
