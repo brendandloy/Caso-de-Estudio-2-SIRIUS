@@ -27,7 +27,7 @@
     "filter_target": {
       "orbit": {"type": "keplerian", "SMA": 17100.0, "ECC": 0.6, "INC": 55.0, "RAAN": 1.0, "AOP": 0.0, "TA": 359.5},
       "attitude": {"type": "spin", "w_deg_s": 0},
-      "shape": {"type": "prism", "x_m": 4.09031, "y_m": 1.79053, "z_m": 4.25771}
+      "shape": {"type": "prism", "x_m": 4.09031, "y_m": 1.79053, "z_m": 4.25771, "seed": 4003874306}
     },
     "deb_perp": {
       "orbit": {"type": "keplerian", "SMA": 8500.0, "ECC": 0.2, "INC": 2.5, "RAAN": 270.0, "AOP": 90.0, "TA": 0.0},

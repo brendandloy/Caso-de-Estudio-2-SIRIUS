@@ -1,0 +1,248 @@
+{
+    "Duration_hours": 0.2,
+    "Data_time_step_seconds": 2,
+    "init_epoch": "2000-01-01T11:59:28",
+    "navigation_error_flag": true,
+    "navigation_error_type": "propagated",
+    "graphic_display_flag": false,
+    "image_generation_flag": false,
+    "ignore_fov_for_measurements_flag": false,
+    "star_csv_flag": false,
+    "camera_config": {
+        "Vmag_lim": 10.0,
+        "resolution_x": 1024,
+        "resolution_y": 1024,
+        "fx_px": 2132.6334822862937,
+        "fy_px": 2132.6334822862937,
+        "u0_px": null,
+        "v0_px": null,
+        "skew_px": 0.0,
+        "distortion": {
+            "k1": 0.0,
+            "k2": 0.0,
+            "k3": 0.0,
+            "p1": 0.0,
+            "p2": 0.0
+        },
+        "mag0": 8.0,
+        "flux0": 20000.0,
+        "fwhm_deg": 0.0659,
+        "background_level": 500,
+        "sigma_read_noise": 100.0,
+        "upper_percentile": 99.9,
+        "lower_percentage": 0.0,
+        "los_sigma_arcsec": 42.43,
+        "sun_exclusion_deg": 30.0
+    },
+    "photometry_config": {
+        "phi_sun": 455.0,
+        "Vref_phong": -10.0,
+        "Fref_phong": 1.0e-6
+    },
+    "objectives": {
+        "deb_perp": {
+            "SMA": 8500.0,
+            "ECC": 0.2,
+            "INC": 2.5,
+            "RAAN": 270.0,
+            "AOP": 90.0,
+            "TA": 0.0,
+            "attitude": {
+                "type": "spin",
+                "w_deg_s": 0
+            },
+            "shape": {
+                "type": "prism",
+                "x_m": 4.09031,
+                "y_m": 1.79053,
+                "z_m": 4.25771,
+                "seed": 4003874306
+            }
+        },
+        "deb_polar_fwd": {
+            "SMA": 8450.0,
+            "ECC": 0.2,
+            "INC": 90.0,
+            "RAAN": 3.5,
+            "AOP": 0.0,
+            "TA": 357.5,
+            "attitude": {
+                "type": "spin",
+                "w_deg_s": 0
+            },
+            "shape": {
+                "type": "prism",
+                "x_m": 5.01032,
+                "y_m": 2.4815,
+                "z_m": 7.27214,
+                "seed": 1227498173
+            }
+        },
+        "deb_polar_rev": {
+            "SMA": 8500.0,
+            "ECC": 0.2,
+            "INC": -90.0,
+            "RAAN": 3.5,
+            "AOP": 0.0,
+            "TA": 335.0,
+            "attitude": {
+                "type": "spin",
+                "w_deg_s": 0
+            },
+            "shape": {
+                "type": "prism",
+                "x_m": 2.99815,
+                "y_m": 2.71866,
+                "z_m": 4.60222,
+                "seed": 3100556598
+            }
+        },
+        "filter_target": {
+            "SMA": 17100.0,
+            "ECC": 0.6,
+            "INC": 55.0,
+            "RAAN": 1.0,
+            "AOP": 0.0,
+            "TA": 359.5,
+            "attitude": {
+                "type": "spin",
+                "w_deg_s": 0
+            },
+            "shape": {
+                "type": "prism",
+                "x_m": 4.09031,
+                "y_m": 1.79053,
+                "z_m": 4.25771,
+                "seed": 4003874306
+            }
+        }
+    },
+    "observers": {
+        "cam1": {
+            "SMA": 6800.0,
+            "ECC": 0.0,
+            "INC": 90.0,
+            "RAAN": 0.0,
+            "AOP": 0.0,
+            "TA": 0.0,
+            "attitude": {
+                "type": "pointing",
+                "primary": {
+                    "body_axis": [0, 0, 1],
+                    "direction": [0, 1, 0]
+                },
+                "secondary": {
+                    "body_axis": [0, -1, 0],
+                    "direction": [0, 0, 1]
+                }
+            },
+            "camera_mount": {
+                "boresight": [0, 0, 1],
+                "up": [0, -1, 0]
+            },
+            "position_sigma_km": [0.015, 0.015, 0.015],
+            "velocity_sigma_km_s": [2.0e-5, 2.0e-5, 2.0e-5]
+        },
+        "cam2": {
+            "SMA": 6800.0,
+            "ECC": 0.0,
+            "INC": 90.0,
+            "RAAN": 0.0,
+            "AOP": 0.0,
+            "TA": -0.3,
+            "attitude": {
+                "type": "pointing",
+                "primary": {
+                    "body_axis": [0, 0, 1],
+                    "direction": [0, 1, 0]
+                },
+                "secondary": {
+                    "body_axis": [0, -1, 0],
+                    "direction": [0, 0, 1]
+                }
+            },
+            "camera_mount": {
+                "boresight": [0, 0, 1],
+                "up": [0, -1, 0]
+            },
+            "position_sigma_km": [0.015, 0.015, 0.015],
+            "velocity_sigma_km_s": [2.0e-5, 2.0e-5, 2.0e-5]
+        },
+        "cam3": {
+            "SMA": 6800.0,
+            "ECC": 0.0,
+            "INC": 90.0,
+            "RAAN": 0.0,
+            "AOP": 0.0,
+            "TA": 0.3,
+            "attitude": {
+                "type": "pointing",
+                "primary": {
+                    "body_axis": [0, 0, 1],
+                    "direction": [0, 1, 0]
+                },
+                "secondary": {
+                    "body_axis": [0, -1, 0],
+                    "direction": [0, 0, 1]
+                }
+            },
+            "camera_mount": {
+                "boresight": [0, 0, 1],
+                "up": [0, -1, 0]
+            },
+            "position_sigma_km": [0.015, 0.015, 0.015],
+            "velocity_sigma_km_s": [2.0e-5, 2.0e-5, 2.0e-5]
+        },
+        "cam4": {
+            "SMA": 6800.0,
+            "ECC": 0.005,
+            "INC": 90.0,
+            "RAAN": 0.0,
+            "AOP": 0.0,
+            "TA": 0.0,
+            "attitude": {
+                "type": "pointing",
+                "primary": {
+                    "body_axis": [0, 0, 1],
+                    "direction": [0, 1, 0]
+                },
+                "secondary": {
+                    "body_axis": [0, -1, 0],
+                    "direction": [0, 0, 1]
+                }
+            },
+            "camera_mount": {
+                "boresight": [0, 0, 1],
+                "up": [0, -1, 0]
+            },
+            "position_sigma_km": [0.015, 0.015, 0.015],
+            "velocity_sigma_km_s": [2.0e-5, 2.0e-5, 2.0e-5]
+        },
+        "cam5": {
+            "SMA": 6800.0,
+            "ECC": 0.005,
+            "INC": 90.0,
+            "RAAN": 0.0,
+            "AOP": 180.0,
+            "TA": 180.0,
+            "attitude": {
+                "type": "pointing",
+                "primary": {
+                    "body_axis": [0, 0, 1],
+                    "direction": [0, 1, 0]
+                },
+                "secondary": {
+                    "body_axis": [0, -1, 0],
+                    "direction": [0, 0, 1]
+                }
+            },
+            "camera_mount": {
+                "boresight": [0, 0, 1],
+                "up": [0, -1, 0]
+            },
+            "position_sigma_km": [0.015, 0.015, 0.015],
+            "velocity_sigma_km_s": [2.0e-5, 2.0e-5, 2.0e-5]
+        }
+    },
+    "stations_llh": {}
+}

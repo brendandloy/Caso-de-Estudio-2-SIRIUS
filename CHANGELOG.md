@@ -19,7 +19,7 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 
 #### Cambiado
 - `propagate_state` recibe el juego de variables como primer argumento, `propagate_state(state_type, s, t_current, dt, model)`, y propaga el estado en cartesianas o en equinocciales con el mismo modelo de fuerzas y el mismo integrador. `run_filter` la llama con las variables que diga `orbit_state_type`.
-- `ejemplo_kalman.json`: el objetivo `deb_cross` pasa a llamarse `filter_target` (es el objeto cuya órbita estima el filtro), también en `kalman_config.json` y `mc_config.json`. Sus medidas quedan escritas en la spec (4,09 × 1,79 × 4,26 m, las que se sorteaban antes), porque el sorteo depende del orden alfabético de los nombres. Las simulaciones anteriores conservan el nombre antiguo en sus CSV: para usarlas con el filtro hay que poner ese nombre en `target_rso`.
+- `ejemplo_kalman.json`: el objetivo `deb_cross` pasa a llamarse `filter_target` (es el objeto cuya órbita estima el filtro), también en `kalman_config.json` y `mc_config.json`. Sus medidas (4,09 × 1,79 × 4,26 m) y la semilla de sus propiedades ópticas quedan escritas en la spec, con los valores que se sorteaban antes, porque el sorteo depende del orden alfabético de los nombres. Las simulaciones anteriores conservan el nombre antiguo en sus CSV: para usarlas con el filtro hay que poner ese nombre en `target_rso`.
 
 #### Corregido
 - `build_measurement_time_index`: el orden de las cámaras dentro de cada instante dependía del nombre del objeto, y con él los redondeos del filtro (diferencias de centímetros). Ahora siempre es el alfabético.
