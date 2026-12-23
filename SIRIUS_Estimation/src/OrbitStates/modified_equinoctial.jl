@@ -113,3 +113,5 @@ function state_derivative(::ModifiedEquinoctial, s::AbstractVector{Float64}, a_p
         sqrt(MU_EARTH * p) * (w / p)^2 + sqrt_p_mu * plane_term,
     ]
 end
+
+register_orbit_state_type!("modified_equinoctial", ModifiedEquinoctial())

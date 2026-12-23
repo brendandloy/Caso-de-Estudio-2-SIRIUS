@@ -15,6 +15,7 @@ const CONFIG_JSON = """
     "los_file": "los_measurements.csv", "rso_truth_file": "rso_states.csv",
     "load_truth": true, "target_rso": "deb", "max_vmag": 10,
     "filter_observers": ["cam1", "cam2"], "init_date": "2000-01-01T11:59:28",
+    "orbit_state_type": "modified_equinoctial",
     "ukf_alpha": 0.01, "ukf_beta": 2.0, "ukf_kappa": 0,
     "initial_position_sigma_km": [100, 100, 100], "initial_velocity_sigma_km_s": [0.1, 0.1, 0.1],
     "observer_position_sigma_km": [0.015, 0.015, 0.015],
@@ -39,6 +40,7 @@ const CONFIG_JSON = """
         @test cfg.ukf_kappa === 0.0
         @test cfg.filter_observers == ["cam1", "cam2"]
         @test cfg.init_date == DateTime(2000, 1, 1, 11, 59, 28)
+        @test cfg.orbit_state_type == "modified_equinoctial"
         @test cfg.initial_position_sigma_km == [100.0, 100.0, 100.0]
         @test cfg.accuracy_threshold_km == 5.0
         @test cfg.velocity_threshold_m_s == 10.0        # clave velocity_threshold_ms

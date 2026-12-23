@@ -34,6 +34,8 @@ umbrales, que llevan la unidad en el nombre del campo).
   de carpetas y CSV de SIRIUS), `load_truth`, `target_rso` (nombre del objetivo sin
   `obj_`), `max_vmag`, `filter_observers` (nombres de las cámaras), `init_date`
   (fecha inicial de la simulación, UTC).
+- `orbit_state_type`: variables con las que el filtro describe la órbita, `"cartesian"` o
+  `"modified_equinoctial"` (ver `?find_orbit_state_type`).
 - UKF: `ukf_alpha`, `ukf_beta`, `ukf_kappa` (ver `?build_ukf_parameters`).
 - Incertidumbres (σ por eje, ECI): `initial_position_sigma_km`,
   `initial_velocity_sigma_km_s`, `observer_position_sigma_km`, `los_sigma_arcsec`.
@@ -53,6 +55,7 @@ struct KalmanConfig
     max_vmag::Float64
     filter_observers::Vector{String}
     init_date::DateTime
+    orbit_state_type::String
     ukf_alpha::Float64
     ukf_beta::Float64
     ukf_kappa::Float64
@@ -93,6 +96,7 @@ function load_kalman_config(path::AbstractString)
         cfg.max_vmag,
         String.(cfg.filter_observers),
         DateTime(cfg.init_date),
+        cfg.orbit_state_type,
         cfg.ukf_alpha,
         cfg.ukf_beta,
         cfg.ukf_kappa,

@@ -5,6 +5,7 @@
 # elementos equinocciales calculados a mano e ida y vuelta. Ecuaciones de
 # movimiento: valores conocidos sin perturbación y regla de la cadena con una
 # aceleración cualquiera (detecta la errata de Walker et al., 1985, en dg/dt).
+# Covarianzas: jacobiano calculado a mano en una órbita circular e ida y vuelta.
 # La propagación en los dos juegos de variables se prueba en test_dynamics.jl.
 # =============================================================================
 
@@ -76,6 +77,41 @@ end
         ds = state_derivative(MEE, [a, 0.0, 0.0, 0.3, 0.4, 1.0], zeros(3))
         @test ds[1:5] == zeros(5)
         @test ds[6] ≈ sqrt(MU_EARTH / a^3) rtol = 1e-14
+    end
+
+    @testset "Jacobiano calculado a mano" begin
+        # Circular ecuatorial en el eje x: r = p/w·f̂ y v = √(μ/p)·ĝ alrededor de s = [a, 0, 0, 0, 0, 0]
+        a = 7000.0
+        v_c = sqrt(MU_EARTH / a)
+        J_ref = [1.0              -a    0.0   0.0       0.0    0.0;
+                 0.0              0.0   0.0   0.0       0.0    a;
+                 0.0              0.0   0.0   0.0       -2a    0.0;
+                 0.0              0.0   -v_c  0.0       0.0    -v_c;
+                 -v_c / (2a)      v_c   0.0   0.0       0.0    0.0;
+                 0.0              0.0   0.0   2v_c      0.0    0.0]
+        @test cartesian_jacobian(MEE, [a, 0.0, 0.0, 0.0, 0.0, 0.0]) ≈ J_ref rtol = 1e-9
+        @test cartesian_jacobian(CART, SAMPLE_ORBITS.polar) ≈ I(6) atol = 1e-8
+    end
+
+    @testset "Covarianzas" begin
+        sigmas = [0.03, 0.5, 0.02, 1e-4, 1e-3, 1e-4]    # km y km/s, como en el filtro
+        P = Diagonal(sigmas .^ 2) + 0.3 * (sigmas * sigmas')
+        x_l180 = [-7000.0, 0.0, 0.0, 0.0, -7.5, 0.5]    # L = 180°, donde from_cartesian salta
+        for x in (SAMPLE_ORBITS..., x_l180)
+            s = from_cartesian(MEE, x)
+            P_s = covariance_from_cartesian(MEE, s, P)
+            P_back = covariance_to_cartesian(MEE, s, P_s)
+            @test P_s == P_s' && isposdef(P_s)
+            @test maximum(abs.(P_back - P) ./ (sigmas * sigmas')) < 1e-6
+        end
+        x = SAMPLE_ORBITS.polar
+        @test covariance_from_cartesian(CART, x, P) === covariance_to_cartesian(CART, x, P) === P
+    end
+
+    @testset "Nombre en el JSON" begin
+        @test find_orbit_state_type("cartesian") === CART
+        @test find_orbit_state_type("modified_equinoctial") === MEE
+        @test_throws ErrorException find_orbit_state_type("keplerian")
     end
 
     @testset "Regla de la cadena: $name" for (name, x) in pairs(SAMPLE_ORBITS)

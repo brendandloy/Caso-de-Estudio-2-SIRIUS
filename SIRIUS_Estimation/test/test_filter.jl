@@ -5,7 +5,8 @@
 # que arranca en órbita circular, propagado con la dinámica del filtro, visto por
 # tres observadores quietos con LOS exactas. El filtro debe arrancar en el
 # primer instante con dos LOS, reducir el error inicial de la velocidad (que
-# viene de la interpolación cuadrática) y, sin medidas, solo predecir.
+# viene de la interpolación cuadrática) y, sin medidas, solo predecir. Se repite con
+# cada juego de variables del estado.
 # =============================================================================
 
 using Test
@@ -23,9 +24,9 @@ const OBSERVERS = Dict(:obs_a => SVector(0.0, 0.0, 0.0), :obs_b => SVector(0.0, 
                        :obs_c => SVector(-5000.0, 0.0, 0.0))
 const INIT_DATE = DateTime(2000, 1, 1, 11, 59, 28)
 
-toy_config() = KalmanConfig(
+toy_config(orbit_state_type) = KalmanConfig(
     "obs_", "state_measurements.csv", "los_measurements.csv", "rso_states.csv",
-    true, "deb", 10.0, ["a", "b", "c"], INIT_DATE,
+    true, "deb", 10.0, ["a", "b", "c"], INIT_DATE, orbit_state_type,
     0.01, 2.0, 0.0,                                  # α, β, κ
     fill(1.0, 3), fill(0.01, 3), fill(1e-6, 3),      # σ iniciales y del observador
     0.1,                                             # σ LOS (arcsec)
@@ -62,20 +63,24 @@ end
     @test find_start_index(EPOCHS, inputs.measurements_by_time) == 2
     @test_throws ErrorException find_start_index(EPOCHS, Dict(0.0 => LosDatum[]))
 
-    history = run_filter(inputs, toy_config())
-    @test history.epochs == EPOCHS[2:end]
-    @test length(history.x_est.t) == length(history.P_est) == length(history.dop) == 14
-    @test all(isfinite, history.dop[1:12]) && all(isnan, history.dop[13:14])
+    @testset "$name" for name in ("cartesian", "modified_equinoctial")
+        history = run_filter(inputs, toy_config(name))
+        @test history.epochs == EPOCHS[2:end]
+        @test length(history.x_est.t) == length(history.P_est) == length(history.dop) == 14
+        @test all(isfinite, history.dop[1:12]) && all(isnan, history.dop[13:14])
 
-    truth(k) = states[k + 1]                          # history[k] ↔ EPOCHS[k + 1]
-    pos_err(k) = norm(history.x_est.r[k] - SVector{3}(truth(k)[1:3]))
-    vel_err(k) = norm(history.x_est.v[k] - SVector{3}(truth(k)[4:6]))
+        truth(k) = states[k + 1]                          # history[k] ↔ EPOCHS[k + 1]
+        pos_err(k) = norm(history.x_est.r[k] - SVector{3}(truth(k)[1:3]))
+        vel_err(k) = norm(history.x_est.v[k] - SVector{3}(truth(k)[4:6]))
 
-    @test pos_err(1) < 1e-3                           # km; triangulación exacta (sesgo de 2.º orden del UKF)
-    @test vel_err(12) < vel_err(1)                    # las LOS corrigen la velocidad inicial
-    @test pos_err(12) < 0.02                          # km, en la última medida
+        @test pos_err(1) < 1e-3                           # km; triangulación exacta (sesgo de 2.º orden del UKF)
+        @test vel_err(12) < vel_err(1)                    # las LOS corrigen la velocidad inicial
+        @test pos_err(12) < 0.02                          # km, en la última medida
 
-    # Sin medidas el filtro solo predice
-    @test history.x_est.r[13] == history.x_pred.r[13]
-    @test history.P_est[14] == history.P_pred[14]
+        # Sin medidas el filtro solo predice
+        @test history.x_est.r[13] == history.x_pred.r[13]
+        @test history.P_est[14] == history.P_pred[14]
+    end
+
+    @test_throws ErrorException run_filter(inputs, toy_config("keplerian"))
 end

@@ -11,6 +11,8 @@
 
     "init_date": "2000-01-01T11:59:28",
 
+    "orbit_state_type": "cartesian",
+
     "ukf_alpha": 0.01,
     "ukf_beta": 2.0,
     "ukf_kappa": 0.0,
