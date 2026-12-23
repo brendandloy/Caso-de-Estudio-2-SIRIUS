@@ -16,6 +16,7 @@
 #   find_observer_dirs,
 #   build_measurement_time_index               : carpetas de observadores e índice por instante
 #   load_kalman_inputs                         : todo lo anterior a partir de la configuración
+#   observer_time_index                        : posición de un instante en la malla de un observador
 #   get_observer_position_at_time              : posición medida de un observador en un instante
 #   print_inputs_summary                       : resumen en la terminal
 #
@@ -32,7 +33,7 @@ export StateTrack, LosTrack, LosDatum, KalmanInputs, ValidationData
 export parse_float_value, read_semicolon_csv, require_columns, vector3_from_row, normalize_los
 export push_state!, parse_observer_state_file, parse_los_file, parse_rso_truth_file
 export find_observer_dirs, build_measurement_time_index, load_kalman_inputs
-export get_observer_position_at_time, print_inputs_summary
+export observer_time_index, get_observer_position_at_time, print_inputs_summary
 
 using CSV
 using DataFrames
@@ -482,22 +483,27 @@ function load_kalman_inputs(cfg, input_dir::AbstractString)
 end
 
 """
+    observer_time_index(inputs, obs_name, t) -> Int
+
+Posición del instante `t` (s) en la malla de tiempos del observador `obs_name`.
+
+# Excepciones
+- `ErrorException`: si `t` no está exactamente en la malla.
+"""
+function observer_time_index(inputs::KalmanInputs, obs_name::Symbol, t::Float64)
+    idx = findfirst(ti -> ti == t, inputs.observer_tracks[obs_name].t)
+    idx === nothing && error("Epoch $t not found for observer $obs_name.")
+    return idx
+end
+
+"""
     get_observer_position_at_time(inputs, obs_name, t) -> SVector{3,Float64}
 
 Posición medida (km, ECI) del observador `obs_name` en el instante `t` (s), que
-debe estar exactamente en su malla de tiempos.
-
-# Excepciones
-- `ErrorException`: si `t` no está en la malla del observador.
+debe estar exactamente en su malla de tiempos (`?observer_time_index`).
 """
 function get_observer_position_at_time(inputs::KalmanInputs, obs_name::Symbol, t::Float64)
-    track = inputs.observer_tracks[obs_name]
-
-    idx = findfirst(ti -> ti == t, track.t)
-
-    idx === nothing && error("Epoch $t not found for observer $obs_name.")
-
-    return track.r[idx]
+    return inputs.observer_tracks[obs_name].r[observer_time_index(inputs, obs_name, t)]
 end
 
 """

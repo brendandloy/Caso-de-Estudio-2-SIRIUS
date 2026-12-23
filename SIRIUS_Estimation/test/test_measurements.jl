@@ -43,7 +43,7 @@ los(obs, rho) = LosDatum(0.0, obs, :obj_deb, SVector{3,Float64}(rho), 8.0)
     @testset "Covarianza de una LOS" begin
         d, σ, σ_obs, ε = 1000.0, 1e-5, 0.01, 1e-12
         R = build_single_los_covariance(SVector(0.0, 0.0, d), ZERO3;
-                                        los_sigma_rad = σ, observer_position_sigma_km = [σ_obs, σ_obs, σ_obs],
+                                        los_sigma_rad = σ, P_obs = Matrix(Diagonal(fill(σ_obs^2, 3))),
                                         jitter = ε)
         ρ = [0.0, 0.0, 1.0]
         @test R == R'
@@ -57,13 +57,16 @@ los(obs, rho) = LosDatum(0.0, obs, :obj_deb, SVector{3,Float64}(rho), 8.0)
         inputs = toy_inputs()
         x = [3.0, 4.0, 0.0, 0.0, 0.0, 0.0]
         meas = [los(:obs_a, (1.0, 0.0, 0.0)), los(:obs_b, (0.0, 1.0, 0.0))]
-        kw = (los_sigma_rad = 1e-4, observer_position_sigma_km = [0.01, 0.02, 0.03], jitter = 1e-12)
+        kw = (los_sigma_rad = 1e-4, jitter = 1e-12)
+        P_a, P_b = Matrix(Diagonal([1e-4, 4e-4, 9e-4])), Matrix(Diagonal([1e-2, 1e-2, 1e-2]))   # km²
+        observer_covariances = Dict(:obs_a => [P_a], :obs_b => [P_b])
 
-        R = build_measurement_noise_covariance(x, inputs, meas, 0.0; kw...)
+        R = build_measurement_noise_covariance(x, inputs, meas, 0.0; observer_covariances, kw...)
         @test size(R) == (6, 6)
-        @test R[1:3, 1:3] == build_single_los_covariance(SVector(3.0, 4.0, 0.0), ZERO3; kw...)
-        @test R[4:6, 4:6] == build_single_los_covariance(SVector(3.0, 4.0, 0.0), SVector(10.0, 0.0, 0.0); kw...)
+        @test R[1:3, 1:3] == build_single_los_covariance(SVector(3.0, 4.0, 0.0), ZERO3; P_obs = P_a, kw...)
+        @test R[4:6, 4:6] == build_single_los_covariance(SVector(3.0, 4.0, 0.0), SVector(10.0, 0.0, 0.0);
+                                                                P_obs = P_b, kw...)   # cada LOS, la de su observador
         @test all(R[1:3, 4:6] .== 0.0)
-        @test size(build_measurement_noise_covariance(x, inputs, LosDatum[], 0.0; kw...)) == (0, 0)
+        @test size(build_measurement_noise_covariance(x, inputs, LosDatum[], 0.0; observer_covariances, kw...)) == (0, 0)
     end
 end

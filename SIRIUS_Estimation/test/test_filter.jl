@@ -28,7 +28,8 @@ toy_config(orbit_state_type) = KalmanConfig(
     "obs_", "state_measurements.csv", "los_measurements.csv", "rso_states.csv",
     true, "deb", 10.0, ["a", "b", "c"], INIT_DATE, orbit_state_type,
     0.01, 2.0, 0.0,                                  # α, β, κ
-    fill(1.0, 3), fill(0.01, 3), fill(1e-6, 3),      # σ iniciales y del observador
+    fill(1.0, 3), fill(0.01, 3),                     # σ iniciales
+    "gnss", fill(1e-6, 3), zeros(3),                 # error de navegación: σ constante (observadores quietos)
     0.1,                                             # σ LOS (arcsec)
     false, zeros(3), 1e-12,                          # sin ruido de proceso; jitter
     5.0, 10.0, false, false, false)

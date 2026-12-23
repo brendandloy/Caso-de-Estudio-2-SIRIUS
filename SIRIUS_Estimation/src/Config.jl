@@ -11,7 +11,7 @@
 #   arcsec_to_rad      : segundos de arco a radianes
 #
 # Unidades: las del nombre de cada campo (km, km/s, m/s, arcsec); fechas en UTC.
-# Dependencias: JSON3, Dates.
+# Dependencias: JSON3, Dates, SIRIUS (tipos de error de navegación admitidos).
 # =============================================================================
 
 module Config
@@ -20,6 +20,7 @@ export KalmanConfig, load_kalman_config, arcsec_to_rad
 
 using Dates
 using JSON3
+using SIRIUS.Environment: check_navigation_error_type
 
 # Misma expresión que el script antiguo, para que las σ coincidan bit a bit
 arcsec_to_rad(x) = x * pi / (180.0 * 3600.0)
@@ -38,7 +39,10 @@ umbrales, que llevan la unidad en el nombre del campo).
   `"modified_equinoctial"` (ver `?find_orbit_state_type`).
 - UKF: `ukf_alpha`, `ukf_beta`, `ukf_kappa` (ver `?build_ukf_parameters`).
 - Incertidumbres (σ por eje, ECI): `initial_position_sigma_km`,
-  `initial_velocity_sigma_km_s`, `observer_position_sigma_km`, `los_sigma_arcsec`.
+  `initial_velocity_sigma_km_s`, `los_sigma_arcsec`.
+- Error de navegación de los observadores: `navigation_error_type` (`"propagated"` o `"gnss"`,
+  el mismo de la simulación), `observer_position_sigma_km` y `observer_velocity_sigma_km_s`
+  (σ por eje, ECI; la de velocidad solo se usa con `"propagated"`). Ver `?observer_position_covariances`.
 - Ruido de proceso: `process_noise_enabled`, `process_accel_sigma_km_s2`.
 - `covariance_jitter`: ε de `make_positive_definite` (solo si falla Cholesky) y de R (siempre).
 - Convergencia: `accuracy_threshold_km` (clave `accuracy_threshold_km`) y
@@ -61,7 +65,9 @@ struct KalmanConfig
     ukf_kappa::Float64
     initial_position_sigma_km::Vector{Float64}
     initial_velocity_sigma_km_s::Vector{Float64}
+    navigation_error_type::String
     observer_position_sigma_km::Vector{Float64}
+    observer_velocity_sigma_km_s::Vector{Float64}
     los_sigma_arcsec::Float64
     process_noise_enabled::Bool
     process_accel_sigma_km_s2::Vector{Float64}
@@ -79,7 +85,7 @@ end
 Lee `kalman_config.json`.
 
 # Excepciones
-- `ErrorException`: si el archivo no existe.
+- `ErrorException`: si el archivo no existe o `navigation_error_type` no es un tipo admitido.
 - `KeyError`: si falta una clave.
 """
 function load_kalman_config(path::AbstractString)
@@ -102,7 +108,9 @@ function load_kalman_config(path::AbstractString)
         cfg.ukf_kappa,
         Float64.(cfg.initial_position_sigma_km),
         Float64.(cfg.initial_velocity_sigma_km_s),
+        check_navigation_error_type(cfg.navigation_error_type),
         Float64.(cfg.observer_position_sigma_km),
+        Float64.(cfg.observer_velocity_sigma_km_s),
         cfg.los_sigma_arcsec,
         cfg.process_noise_enabled,
         Float64.(cfg.process_accel_sigma_km_s2),

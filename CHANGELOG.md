@@ -7,9 +7,12 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 ### 2026-12-23 (error de navegación)
 #### Añadido
 - Clave `navigation_error_type` en el bloque `scenario` de las specs: tipo de error de navegación de los observadores, `"propagated"` (el valor por defecto y el comportamiento de siempre: un error inicial que se propaga y crece) o `"gnss"` (un error independiente en cada instante, que no crece, como con un receptor GNSS; `gnss_nav_err!`). Solo se aplica con `navigation_error_flag: true`.
+- Claves obligatorias `navigation_error_type` y `observer_velocity_sigma_km_s` en `kalman_config.json`: el filtro supone el mismo tipo de error de navegación que la simulación. Con `"propagated"` (el valor por defecto), la incertidumbre de cada observador se propaga con su órbita y crece (`SIRIUS_Estimation.ObserverErrors`); con `"gnss"` es constante, como hasta ahora.
 
 #### Cambiado
 - El error de navegación se añade en `propagate_scenario` (antes, en `run_simulation`). Con `"propagated"` los resultados no cambian. Los JSON completos de `config/generated/` anteriores no tienen la clave nueva: hay que volver a generarlos (al ejecutar la spec se hace solo).
+- Filtro de Kalman con el error `"propagated"`: antes suponía 15 m constantes aunque el error creciera. Con `ejemplo_kalman.json` los resultados cambian menos de 1 m; con `ejemplo_kalman_largo.json` el error tras 6 h sin medidas baja un poco y la covarianza se acerca más al error real, aunque sigue siendo pequeña (ver README). Los `kalman_config.json` propios necesitan las dos claves nuevas.
+- `build_single_los_covariance` recibe la covarianza 3×3 del observador (`P_obs`) y `build_measurement_noise_covariance`, las de todos los observadores (`observer_covariances`), en lugar de `observer_position_sigma_km`.
 
 ### 2026-12-23 (elementos equinocciales en el filtro)
 #### Añadido

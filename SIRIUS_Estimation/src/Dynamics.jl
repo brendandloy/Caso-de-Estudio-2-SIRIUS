@@ -13,7 +13,9 @@
 # Funciones:
 #   build_propagation_model        : coeficientes y θ₀ a partir de la fecha inicial
 #   orbit_dynamics                 : ds/dt con el modelo de fuerzas del filtro
-#   propagate_state                : s(t) -> s(t + Δt) con Vern9
+#   solve_orbit                    : integra la órbita con Vern9 y la guarda en los instantes pedidos
+#   propagate_state                : s(t) -> s(t + Δt)
+#   propagate_positions            : posiciones de una órbita en una lista de instantes
 #   build_process_noise_covariance : Q de aceleración de ruido blanco discreto
 #
 # Convenio: la dinámica es la misma que la de la simulación de SIRIUS (dos
@@ -26,7 +28,7 @@
 
 module Dynamics
 
-export PropagationModel, build_propagation_model, propagate_state, build_process_noise_covariance
+export PropagationModel, build_propagation_model, propagate_state, propagate_positions, build_process_noise_covariance
 
 using Dates
 using DifferentialEquations
@@ -79,16 +81,45 @@ function orbit_dynamics(state_type::OrbitStateType, s::AbstractVector{Float64}, 
 end
 
 """
+    solve_orbit(state_type, s, t_start, t_out, model) -> Vector{Vector{Float64}}
+
+Integra `orbit_dynamics` desde el estado `s` en `t_start` (s desde la fecha inicial) y
+devuelve el estado en los instantes `t_out` (s desde `t_start`, crecientes).
+
+Por qué existe: un solo integrador para `propagate_state` y `propagate_positions`.
+
+Integrador Vern9 con las tolerancias del propagador de SIRIUS
+(`PROPAGATOR_RELTOL`, `PROPAGATOR_ABSTOL`) y paso máximo de 2700 s.
+"""
+function solve_orbit(state_type::OrbitStateType, s::Vector{Float64}, t_start::Float64, t_out::Vector{Float64},
+                     model::PropagationModel)
+    duration = t_out[end]
+    dynamics(u, p, τ) = orbit_dynamics(state_type, u, t_start + τ, model)
+
+    prob = ODEProblem(dynamics, s, (0.0, duration))
+    sol = solve(prob, Vern9();
+        reltol = PROPAGATOR_RELTOL,
+        abstol = PROPAGATOR_ABSTOL,
+        dt = min(60.0, duration),    # paso inicial (s)
+        dtmin = 1e-3,
+        dtmax = min(2700.0, duration),
+        maxiters = 1e7,
+        adaptive = true,
+        dense = false,
+        saveat = t_out,
+        save_everystep = false
+    )
+    return sol.u
+end
+
+"""
     propagate_state(state_type, s, t_current, dt, model) -> Vector{Float64}
 
 Propaga el estado `s`, en las variables de `state_type` (`?OrbitStateType`), desde
 `t_current` hasta `t_current + dt` (s desde la fecha inicial) con `orbit_dynamics`:
 la misma dinámica que `propagate` de SIRIUS. Devuelve el estado en las mismas variables.
 
-Por qué existe: es la dinámica f(s) que aplica el UKF a cada punto sigma.
-
-Integrador Vern9 con las tolerancias del propagador de SIRIUS
-(`PROPAGATOR_RELTOL`, `PROPAGATOR_ABSTOL`) y paso máximo `min(2700, dt)` s.
+Por qué existe: es la dinámica f(s) que aplica el UKF a cada punto sigma (integrador: `?solve_orbit`).
 
 # Ejemplo
 ```julia
@@ -98,23 +129,22 @@ x1 = propagate_state(Cartesian(), [r; v], 0.0, 60.0, model)    # km y km/s, ECI
 """
 function propagate_state(state_type::OrbitStateType, s::Vector{Float64}, t_current::Float64, dt::Float64,
                          model::PropagationModel)
-    dynamics(u, p, τ) = orbit_dynamics(state_type, u, t_current + τ, model)
+    return Vector{Float64}(solve_orbit(state_type, s, t_current, [dt], model)[end])
+end
 
-    prob = ODEProblem(dynamics, s, (0.0, dt))
-    sol = solve(prob, Vern9();
-        reltol = PROPAGATOR_RELTOL,
-        abstol = PROPAGATOR_ABSTOL,
-        dt = min(60.0, dt),          # paso inicial (s)
-        dtmin = 1e-3,
-        dtmax = min(2700.0, dt),
-        maxiters = 1e7,
-        adaptive = true,
-        dense = false,
-        saveat = [dt],               # solo el instante final
-        save_everystep = false
-    )
+"""
+    propagate_positions(x0, t_samples, model) -> Vector{SVector{3,Float64}}
 
-    return Vector{Float64}(sol.u[end])
+Posiciones (km, ECI) en los instantes `t_samples` (s desde la fecha inicial, crecientes)
+de la órbita que en `t_samples[1]` tiene el estado `x0 = [r; v]` (km y km/s).
+
+Por qué existe: propaga una órbita entera de una vez, mucho más rápido que llamar a
+`propagate_state` en cada paso.
+"""
+function propagate_positions(x0::Vector{Float64}, t_samples::Vector{Float64}, model::PropagationModel)
+    t_start = t_samples[1]
+    states = solve_orbit(Cartesian(), x0, t_start, t_samples .- t_start, model)
+    return [SVector{3,Float64}(x[1], x[2], x[3]) for x in states]
 end
 
 """

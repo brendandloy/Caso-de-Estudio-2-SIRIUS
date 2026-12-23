@@ -4,7 +4,7 @@
 # Bucle del filtro de Kalman unscented sobre las medidas LOS: arranque en el
 # primer instante con al menos dos LOS y, en cada instante de la malla del
 # observador, predicción con la dinámica orbital y actualización con las LOS de
-# ese instante. Junta los módulos UKF, Measurements, Initialization y Dynamics.
+# ese instante. Junta los módulos UKF, Measurements, ObserverErrors, Initialization y Dynamics.
 # El filtro estima el estado en las variables que diga orbit_state_type (módulo
 # OrbitStates). P₀ y Q se definen en posición y velocidad y se convierten; las
 # medidas se comparan en posición, y el historial se guarda en posición y velocidad.
@@ -17,7 +17,7 @@
 #   run_filter       : ejecuta el filtro y devuelve su historial
 #
 # Unidades: km, km/s, s; ECI.
-# Dependencias: Inputs, UKF, Measurements, Initialization, OrbitStates, Dynamics,
+# Dependencias: Inputs, UKF, Measurements, ObserverErrors, Initialization, OrbitStates, Dynamics,
 # Diagnostics, Config, StaticArrays.
 # =============================================================================
 
@@ -32,6 +32,7 @@ using ..Measurements
 using ..Initialization
 using ..OrbitStates
 using ..Dynamics
+using ..ObserverErrors
 using ..Diagnostics
 using ..Config
 
@@ -91,7 +92,11 @@ function run_filter(inputs::KalmanInputs, cfg::KalmanConfig)
     ukf_params = build_ukf_parameters(6; alpha = cfg.ukf_alpha, beta = cfg.ukf_beta, kappa = cfg.ukf_kappa)
     los_sigma_rad = arcsec_to_rad(cfg.los_sigma_arcsec)
     accel_sigma = cfg.process_noise_enabled ? cfg.process_accel_sigma_km_s2 : zeros(3)
-    noise_kw = (los_sigma_rad = los_sigma_rad, observer_position_sigma_km = cfg.observer_position_sigma_km,
+    observer_covariances = Dict(
+        name => observer_position_covariances(track, cfg.navigation_error_type, cfg.observer_position_sigma_km,
+                                              cfg.observer_velocity_sigma_km_s, model)
+        for (name, track) in inputs.observer_tracks)
+    noise_kw = (los_sigma_rad = los_sigma_rad, observer_covariances = observer_covariances,
                 jitter = cfg.covariance_jitter)
 
     history = FilterHistory(Float64[], empty_track(), empty_track(), Matrix{Float64}[], Matrix{Float64}[], Float64[])

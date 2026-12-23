@@ -19,6 +19,7 @@
 #   OrbitStates    : variables del estado orbital (cartesianas o equinocciales modificadas)
 #   Dynamics       : propagación del estado (f del UKF) y ruido de proceso Q, con herramientas de SIRIUS
 #   Config         : configuración del filtro (kalman_config.json -> KalmanConfig)
+#   ObserverErrors : incertidumbre de la posición de cada observador según el tipo de error de navegación
 #   Diagnostics    : errores frente a la verdad, σ, DOP y convergencia
 #   Filter         : bucle del UKF (run_filter)
 #   Outputs        : CSV de resultados del filtro
@@ -44,6 +45,7 @@ include("Initialization.jl")   # usa Inputs
 include("OrbitStates/OrbitStates.jl")
 include("Dynamics.jl")          # usa OrbitStates
 include("Config.jl")
+include("ObserverErrors.jl")    # usa Inputs y Dynamics
 include("Diagnostics.jl")       # usa Inputs
 include("Filter.jl")            # usa todos los anteriores
 include("Outputs.jl")           # usa Diagnostics
@@ -60,6 +62,7 @@ using .Initialization
 using .OrbitStates
 using .Dynamics
 using .Config
+using .ObserverErrors
 using .Diagnostics
 using .Filter
 using .Outputs
