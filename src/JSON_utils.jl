@@ -38,7 +38,7 @@ function read_json(path::AbstractString)
     try
         return JSON3.read(read(path, String), Dict{String,Any})
     catch err
-        error("Could not parse '$path' (revisa llaves sobrantes al final): " * sprint(showerror, err))
+        error("Could not parse '$path' (check for extra braces at the end): " * sprint(showerror, err))
     end
 end
 
