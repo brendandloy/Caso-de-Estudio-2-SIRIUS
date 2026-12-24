@@ -13,7 +13,6 @@
 # actualizar también config/specs/plantilla.json, que los lista todos.
 #
 # Funciones:
-#   read_json, deep_merge!          : lectura de JSON y fusión recursiva de diccionarios
 #   sortkey, write_scalar,
 #   write_value, write_config       : escritura del JSON con orden de claves estable
 #   validate_elements               : comprobaciones físicas de cada miembro
@@ -97,75 +96,8 @@ const SPEC_KEYS = ("template", "seed", "scenario", "member_fields", "objectives"
 const FREE_KEY_BLOCKS = ("stations_llh",)
 
 # -----------------------------------------------------------------------------
-# JSON: lectura, fusión y escritura (con orden de claves estable)
+# JSON: escritura (con orden de claves estable)
 # -----------------------------------------------------------------------------
-
-"""
-    read_json(path) -> Dict{String,Any}
-
-Lee un archivo JSON y lo devuelve como diccionario.
-
-# Argumentos
-- `path::AbstractString`: ruta del archivo JSON.
-
-# Devuelve
-- `Dict{String,Any}` con el contenido del archivo.
-
-# Excepciones
-- `ErrorException`: si el archivo no existe.
-- `ErrorException`: si el JSON no se puede interpretar (p. ej. llaves sobrantes al final).
-
-# Ejemplo
-```julia
-spec = read_json("config/specs/ejemplo_leo.json")
-keys(spec)        # "scenario", "objectives", "observers"
-```
-"""
-function read_json(path::AbstractString)
-    isfile(path) || error("File not found: $path")
-    try
-        return JSON3.read(read(path, String), Dict{String,Any})
-    catch err
-        error("Could not parse '$path' (revisa llaves sobrantes al final): " * sprint(showerror, err))
-    end
-end
-
-"""
-    deep_merge!(base, over) -> base
-
-Fusiona `over` dentro de `base` de forma recursiva: los diccionarios se
-mezclan clave a clave y cualquier otro valor de `over` sustituye al de `base`.
-
-Por qué existe: permite cambiar un solo valor anidado (p. ej. `fwhm_deg`) sin
-repetir todo el bloque `camera_config` en la spec.
-
-# Argumentos
-- `base::AbstractDict`: diccionario que se modifica.
-- `over::AbstractDict`: diccionario cuyos valores tienen prioridad.
-
-# Devuelve
-- `base`, ya modificado.
-
-# Excepciones
-- Ninguna.
-
-# Ejemplo
-```julia
-base = Dict("camera_config" => Dict("fwhm_deg" => 0.0659, "mag0" => 8.0))
-over = Dict("camera_config" => Dict("fwhm_deg" => 0.1))
-deep_merge!(base, over)     # camera_config = Dict("fwhm_deg" => 0.1, "mag0" => 8.0)
-```
-"""
-function deep_merge!(base::AbstractDict, over::AbstractDict)
-    for (k, v) in over
-        if v isa AbstractDict && haskey(base, k) && base[k] isa AbstractDict
-            deep_merge!(base[k], v)         # ambos son diccionarios: se mezclan
-        else
-            base[k] = deepcopy(v)           # se copia para no compartir memoria con `over`
-        end
-    end
-    return base
-end
 
 # Orden de claves del JSON de salida (el simulador no lo exige, pero queda legible)
 const KEY_ORDER = [
@@ -681,7 +613,7 @@ y construye `objectives` y `observers`.
 - `spec_dir::AbstractString`: carpeta de la spec; resuelve rutas relativas de `template`.
 
 # Devuelve
-- `Dict{String,Any}` con el escenario completo, en el esquema de Environment.load_config.
+- `Dict{String,Any}` con el escenario completo, en el esquema de Config.load_config.
 
 # Excepciones
 - `ErrorException`: si la spec, `scenario`, el `template` o `member_fields` tienen una clave desconocida.

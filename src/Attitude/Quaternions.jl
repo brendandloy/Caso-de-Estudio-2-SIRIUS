@@ -17,7 +17,7 @@
 #     q̇ = ½ Ω(ω) q,   Ω(ω) = [0 -ωᵀ; ω -[ω×]]
 #
 # Funciones:
-#   skew, quat_to_dcm, elementary_dcm, euler_to_dcm  : parametrizaciones -> DCM
+#   skew, quat_to_dcm, euler_to_dcm                  : parametrizaciones -> DCM
 #   dcm_to_quat                                     : DCM -> cuaternión, cualquier actitud (Markley, ec. 2.135)
 #   omega_matrix, quaternion_rate                   : cinemática del cuaternión (T6, diap. 49)
 #   attitude_substeps, quat_step                    : propagación paso a paso con RK4 y subpasos
@@ -225,35 +225,6 @@ function quat_step(q::AbstractVector, ω::AbstractVector, Δt::Real)
         q4 = q4 / norm(q4)                                # renormalización
     end
     return q4
-end
-
-"""
-    elementary_dcm(axis, α) -> SMatrix{3,3,Float64,9}
-
-Matriz elemental de cambio de base del T6 (diap. 19): rotación de ángulo `α`
-del sistema alrededor del eje 1 (x), 2 (y) o 3 (z).
-
-# Argumentos
-- `axis::Int`: 1, 2 o 3.
-- `α::Real`: ángulo en radianes.
-
-# Devuelve
-- `SMatrix{3,3,Float64,9}`: C_x(α), C_y(α) o C_z(α).
-
-# Excepciones
-- `ErrorException`: si `axis` no es 1, 2 o 3.
-
-# Ejemplo
-```julia
-elementary_dcm(3, π/2) * [0, 1, 0]       # ≈ [1, 0, 0]: el eje y de partida, visto desde el sistema girado
-```
-"""
-function elementary_dcm(axis::Int, α::Real)
-    c, s = cos(α), sin(α)
-    axis == 1 && return @SMatrix [1.0 0.0 0.0; 0.0 c s; 0.0 -s c]
-    axis == 2 && return @SMatrix [c 0.0 -s; 0.0 1.0 0.0; s 0.0 c]
-    axis == 3 && return @SMatrix [c s 0.0; -s c 0.0; 0.0 0.0 1.0]
-    error("Elementary rotation axis must be 1, 2 or 3 (got $axis).")
 end
 
 """

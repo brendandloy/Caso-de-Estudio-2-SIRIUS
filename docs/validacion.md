@@ -15,18 +15,20 @@ Falta validar el valor absoluto de la magnitud y, con una simulación larga, las
 
 ## Pruebas automáticas
 
-Cada módulo tiene un archivo de pruebas que compara sus funciones con casos de solución conocida, por ejemplo una órbita circular o una placa de cara al Sol. Si un cambio en el código estropea algo, la prueba correspondiente falla. En total son 903 comprobaciones, todas superadas con Julia 1.13.
+Cada módulo tiene un archivo de pruebas que compara sus funciones con casos de solución conocida, por ejemplo una órbita circular o una placa de cara al Sol. Si un cambio en el código estropea algo, la prueba correspondiente falla. En total son 910 comprobaciones, todas superadas con Julia 1.13.
 
 | Archivo | Qué comprueba |
 |---|---|
 | `test_attitude.jl` | Que los giros, los modos de actitud y el montaje de la cámara dan la orientación esperada |
 | `test_camera.jl` | Que cada dirección cae en su píxel, que una fuente conserva su brillo, que se detecta al Sol y a la Tierra y que el ruido se repite con la semilla |
-| `test_environment.jl` | Los vectores relativos y los dos tipos de error de navegación |
+| `test_navigation_error.jl` | Los dos tipos de error de navegación y que el ruido se repite con la semilla |
+| `test_outputs.jl` | Los vectores relativos entre observador y objetivo |
 | `test_geometry.jl` | Áreas y tamaños de cada forma, y que los sorteos siguen la población real |
 | `test_integrators.jl` | Que el error del integrador baja al ritmo esperado cuando se reduce el paso |
 | `test_photometry.jl` | El brillo de una placa y cómo cambia con la distancia y la penumbra |
 | `test_propagator.jl` | Que la órbita se calcula en los instantes pedidos |
 | `test_scenario.jl` | Que la misma semilla da el mismo escenario, y la inclinación de una órbita heliosíncrona |
+| `test_json_utils.jl` | La lectura de los archivos JSON y la mezcla de dos configuraciones |
 | `test_transformations.jl` | Los cambios entre elementos orbitales, posición y velocidad, y sistemas de referencia |
 | `test_visibility.jl` | Cuándo hay sombra y cuándo la Tierra tapa la vista |
 

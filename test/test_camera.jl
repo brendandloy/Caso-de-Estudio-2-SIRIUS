@@ -15,8 +15,7 @@
 # Uso (desde la raíz del repositorio):
 #   julia --project=. test/test_camera.jl
 #
-# Carga Types, Constants, Parameters, JSON_utils, Visibility y Camera_sim (FITSIO, Images... tardan
-# en cargar la primera vez). No lee el catálogo Hipparcos ni escribe imágenes.
+# No lee el catálogo Hipparcos ni escribe imágenes.
 #
 # Funciones: ninguna (solo pruebas)
 # =============================================================================
@@ -28,17 +27,9 @@ using Statistics: mean, var
 using StaticArrays
 using DataFrames
 
-# Raíz del repositorio (este script vive en test/)
-const ROOT = normpath(joinpath(@__DIR__, ".."))
-
-isdefined(Main, :Types)     || include(joinpath(ROOT, "src", "Types.jl"))
-isdefined(Main, :Constants) || include(joinpath(ROOT, "src", "Constants.jl"))
-isdefined(Main, :Parameters) || include(joinpath(ROOT, "src", "Parameters.jl"))
-isdefined(Main, :JSONUtils) || include(joinpath(ROOT, "src", "JSON_utils.jl"))
-isdefined(Main, :Visibility) || include(joinpath(ROOT, "src", "Visibility.jl"))
-isdefined(Main, :CameraSim) || include(joinpath(ROOT, "src", "Camera_sim.jl"))
-
-using .Types, .Constants, .Parameters
+using SIRIUS
+using SIRIUS.Types, SIRIUS.Constants, SIRIUS.Parameters
+using SIRIUS: CameraSim
 const C = CameraSim                    # acceso corto a las funciones internas
 
 @testset "Camera" begin

@@ -28,6 +28,7 @@ module Parameters
 #   CW_MAX_ECC, CW_MAX_RATIO    : límites de validez de Clohessy-Wiltshire (avisos)
 #   TLE_MAX_DAYS                : antigüedad máxima de un TLE respecto a init_epoch (aviso)
 #   PROPAGATOR_RELTOL, PROPAGATOR_ABSTOL : tolerancias del integrador orbital (Vern9)
+#   PROPAGATOR_INITIAL_STEP_S, PROPAGATOR_MIN_STEP_S, PROPAGATOR_MAX_STEP_S : pasos del integrador orbital
 #   FOV_PREFILTER_MARGIN        : margen del cono de prefiltro de la cámara sobre la esquina del sensor
 #   EARTH_ATMOSPHERE_ALTITUDE_KM : altura de la atmósfera que tapa la línea de visión (km)
 #   EARTH_COVERAGE_GRID_SIZE    : rayos por lado de la malla que mide la Tierra en la imagen
@@ -54,6 +55,7 @@ export OPTICS_BODY, OPTICS_TOP, OPTICS_PANEL
 export SPHERE_MESH_DIVISIONS, CYLINDER_MESH_DIVISIONS, CONE_MESH_DIVISIONS, FRAGMENT_NUM_POINTS_RANGE
 export RANDOM_LEO_ALTITUDE_RANGE_KM, CW_MAX_ECC, CW_MAX_RATIO, TLE_MAX_DAYS
 export PROPAGATOR_RELTOL, PROPAGATOR_ABSTOL
+export PROPAGATOR_INITIAL_STEP_S, PROPAGATOR_MIN_STEP_S, PROPAGATOR_MAX_STEP_S
 export FOV_PREFILTER_MARGIN, EARTH_ATMOSPHERE_ALTITUDE_KM, EARTH_COVERAGE_GRID_SIZE, EARTH_ALBEDO
 
 # -----------------------------------------------------------------------------
@@ -181,6 +183,11 @@ const TLE_MAX_DAYS = 3.0
 # Tolerancias relativa y absoluta del integrador adaptativo Vern9 (Propagator.jl)
 const PROPAGATOR_RELTOL = 1e-11
 const PROPAGATOR_ABSTOL = 1e-11
+
+# Paso inicial, mínimo y máximo (s) de ese integrador
+const PROPAGATOR_INITIAL_STEP_S = 60.0
+const PROPAGATOR_MIN_STEP_S = 1e-3
+const PROPAGATOR_MAX_STEP_S = 2700.0
 
 # -----------------------------------------------------------------------------
 # Cámara

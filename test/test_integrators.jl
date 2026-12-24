@@ -8,20 +8,14 @@
 # Uso (desde la raíz del repositorio):
 #   julia --project=. test/test_integrators.jl
 #
-# Es ligero: solo carga Integrators.
-#
 # Funciones: integrate_fixed
 # =============================================================================
 
 using Test
 using StaticArrays
 
-# Raíz del repositorio (este script vive en test/)
-const ROOT = normpath(joinpath(@__DIR__, ".."))
-
-isdefined(Main, :Integrators) || include(joinpath(ROOT, "src", "Integrators.jl"))
-
-using .Integrators
+using SIRIUS
+using SIRIUS.Integrators
 
 """
     integrate_fixed(f, x0, T, N) -> typeof(x0)

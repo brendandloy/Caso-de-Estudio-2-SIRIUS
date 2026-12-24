@@ -4,6 +4,19 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 
 ## [Sin publicar]
 
+### 2026-12-24 (limpieza del código, bloque 2)
+#### Cambiado
+- Las pruebas y `scripts/generate_config.jl` cargan el paquete entero con `using SIRIUS`, en lugar de incluir a mano los archivos de `src/` que necesitaban. Se ejecutan igual que antes.
+- Funciones repetidas en varios módulos, ahora escritas una sola vez: `read_json` y `deep_merge!` en `JSONUtils` (las usan el generador y el Monte Carlo), `elementary_dcm`, `angle_between_deg` y `boresight_eci` en `Transformations`, y `kepler_to_cartesian`, que admite también los elementos en un diccionario. En las formaciones de Clohessy-Wiltshire, los elementos del JSON generado pueden cambiar en la última cifra decimal por el redondeo.
+- `src/Camera_sim.jl` (unas 1.500 líneas) dividido en la carpeta `src/Camera/`: `Camera_sim.jl` (el bucle de la simulación), `Intrinsics.jl`, `Projection.jl`, `Stars.jl`, `Earth.jl`, `Image.jl` y `Measurements.jl`. El módulo sigue siendo `CameraSim` y sus funciones son las mismas.
+- `src/Environment.jl` dividido en cuatro módulos según lo que hace cada función: `Config` (leer el JSON completo), `Ephemeris` (Sol y estaciones de tierra), `NavigationError` (semillas del ruido y error de navegación) y `Outputs` (tablas y CSV). El módulo `Environment` ya no existe. Sus pruebas se reparten en `test_navigation_error.jl` y `test_outputs.jl`.
+- Funciones largas divididas en pasos con nombre: `propagate` y `accel_earth_perturbations` en el propagador, `camera_sim!` en la cámara, y `run_filter`, `compute_dop`, `parse_los_file` y `run_montecarlo` en `SIRIUS_Estimation`. Las órbitas solo cambian en el redondeo: menos de 10⁻⁸ km (centésimas de milímetro) en posición.
+- Los pasos del integrador orbital (inicial, mínimo y máximo) son ahora parámetros en `Parameters.jl` (`PROPAGATOR_*_STEP_S`), comunes a la simulación y al filtro.
+
+#### Eliminado
+- Código sin uso de la cámara: los límites en ascensión recta del primer filtro de estrellas, el gradiente del fondo del cielo, la opción de recortar a cero el ruido de lectura y `star_frame`, que repetía `sources_in_view`. Los resultados no cambian.
+- `elements_to_rv`, `Rz` y `load_json_dict`, que repetían `kepler_to_cartesian`, `elementary_dcm` y `read_json`.
+
 ### 2026-12-24 (limpieza del código, bloque 1)
 #### Añadido
 - `docs/pendientes.md`: todo lo que falta por hacer y las posibles ampliaciones, con el motivo y por dónde empezar.

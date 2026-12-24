@@ -5,6 +5,7 @@ export load_coefs_n4, accel_earth_perturbations   # también los usa SIRIUS_Esti
 
 using ..Constants
 using ..Parameters: PROPAGATOR_RELTOL, PROPAGATOR_ABSTOL   # tolerancias del integrador (parámetros maestros)
+using ..Parameters: PROPAGATOR_INITIAL_STEP_S, PROPAGATOR_MIN_STEP_S, PROPAGATOR_MAX_STEP_S   # pasos del integrador
 using ..Transformations
 using ..Types
 
@@ -81,18 +82,23 @@ Por qué existe: es la parte no kepleriana de la dinámica que integra `propagat
 # Excepciones
 - `BoundsError`: si se pasa un `Nmax` mayor que el grado de los coeficientes.
 """
-function accel_earth_perturbations(r_eci::SVector{3,Float64},
-                                   t::Float64,
-                                   C, S, θ₀; Nmax::Int = size(C, 1) - 1)
-
-    # --- Rotar ECI → ECEF ---
-
-    U = Rz(θ_g(θ₀, t))
+function accel_earth_perturbations(r_eci::SVector{3,Float64}, t::Float64, C, S, θ₀; Nmax::Int = size(C, 1) - 1)
+    U = elementary_dcm(3, θ_g(θ₀, t))                    # ECI -> ECEF
     r_ecef = U * r_eci
+    V, W = harmonic_functions(r_ecef, Nmax + 1)          # la aceleración de grado n usa V, W de grado n+1
+    return U' * harmonic_acceleration(V, W, C, S, Nmax)  # ECEF -> ECI
+end
 
+"""
+    harmonic_functions(r_ecef, n_max) -> (V, W)
+
+Funciones V_nm y W_nm del potencial terrestre en `r_ecef` (km, ECEF) hasta grado y orden
+`n_max`, con las recursiones de Montenbruck y Gill (2000), ec. 3.29–3.31. V_nm está en
+`V[n+1, m+1]`; los términos con m > n valen 0.
+"""
+function harmonic_functions(r_ecef::SVector{3,Float64}, n_max::Int)
     x, y, z = r_ecef
     r2 = x^2 + y^2 + z^2
-    r  = sqrt(r2)
 
     # Factores que se repiten en las recursiones
     xR_r2 = x * R_EARTH / r2
@@ -100,152 +106,109 @@ function accel_earth_perturbations(r_eci::SVector{3,Float64},
     zR_r2 = z * R_EARTH / r2
     R2_r2 = (R_EARTH^2) / r2
 
-    # --- Vnm y Wnm hasta n = Nmax+1 ---
-    # Dimensión: índice (n,m) -> [n+1, m+1]
-    V = zeros(Float64, Nmax+2, Nmax+2)
-    W = zeros(Float64, Nmax+2, Nmax+2)
+    V = zeros(n_max + 1, n_max + 1)
+    W = zeros(n_max + 1, n_max + 1)
+    V[1, 1] = R_EARTH / sqrt(r2)                         # V00 (ec. 3.31); W00 = 0
 
-    # Condiciones iniciales (3.31): V00 = R/r, W00 = 0
-    V[1,1] = R_EARTH / r
-    W[1,1] = 0.0
-
-    # 1) ZONALES Vn0 con la 3.30 (m = 0), Wn0 = 0
-    #    Ojo con n=1 porque aparece V_{-1,0}; se pone a 0
-    for n in 1:(Nmax+1)
-        if n == 1
-            # De 3.30 con V_{-1,0}=0 → simplifica mucho
-            V[2,1] = (2*1 - 1)/(1 - 0) * zR_r2 * V[1,1]
-        else
-            num1 = (2n - 1) / (n - 0)
-            num2 = (n + 0 - 1) / (n - 0)
-            V[n+1,1] = num1 * zR_r2 * V[n,1] - num2 * R2_r2 * V[n-1,1]
+    for m in 0:n_max
+        # Diagonal V_mm, W_mm a partir de la anterior (ec. 3.29)
+        if m > 0
+            V[m+1, m+1] = (2m - 1) * (xR_r2 * V[m, m] - yR_r2 * W[m, m])
+            W[m+1, m+1] = (2m - 1) * (xR_r2 * W[m, m] + yR_r2 * V[m, m])
         end
-        W[n+1,1] = 0.0
-    end
 
-    # 2) Para cada m ≥ 1:
-    #    - primero diagonal Vmm, Wmm (3.29)
-    #    - luego columna n > m con 3.30
-    for m in 1:(Nmax+1)
-        # Diagonal Vmm, Wmm (3.29)
-        V[m+1, m+1] = (2m - 1) * ( xR_r2 * V[m,m] - yR_r2 * W[m,m] )
-        W[m+1, m+1] = (2m - 1) * ( xR_r2 * W[m,m] + yR_r2 * V[m,m] )
-
-        # Columna n = m+1 ... Nmax+1   (3.30)
-        for n in (m+1):(Nmax+1)
+        # Resto de la columna, n > m (ec. 3.30); para n = m+1 el segundo término es nulo
+        for n in (m + 1):n_max
             num1 = (2n - 1) / (n - m)
             num2 = (n + m - 1) / (n - m)
-
-            V[n+1, m+1] = num1 * zR_r2 * V[n,   m+1] - num2 * R2_r2 * V[n-1, m+1]
-            W[n+1, m+1] = num1 * zR_r2 * W[n,   m+1] - num2 * R2_r2 * W[n-1, m+1]
+            V_prev, W_prev = n > m + 1 ? (V[n-1, m+1], W[n-1, m+1]) : (0.0, 0.0)
+            V[n+1, m+1] = num1 * zR_r2 * V[n, m+1] - num2 * R2_r2 * V_prev
+            W[n+1, m+1] = num1 * zR_r2 * W[n, m+1] - num2 * R2_r2 * W_prev
         end
     end
+    return V, W
+end
 
-    # --- Aceleraciones en ECEF (3.15–3.17 / 3.18–3.19) ---
+"""
+    harmonic_acceleration(V, W, C, S, Nmax) -> SVector{3,Float64}
+
+Aceleración (km/s², ECEF) de los armónicos de grado 2 a `Nmax`, a partir de V_nm y W_nm
+hasta grado `Nmax + 1` (Montenbruck y Gill, 2000, ec. 3.33).
+"""
+function harmonic_acceleration(V, W, C, S, Nmax::Int)
     gm_R2 = MU_EARTH / (R_EARTH^2)
+    ax = ay = az = 0.0
 
-    ax = 0.0
-    ay = 0.0
-    az = 0.0
+    for n in 2:Nmax, m in 0:n
+        Cnm, Snm = C[n+1, m+1], S[n+1, m+1]
 
-    for n in 2:Nmax
-        for m in 0:n
-            Cnm = C[n+1, m+1]
-            Snm = S[n+1, m+1]
-
-            if m == 0
-                # Caso m = 0
-                ax += gm_R2 * (-Cnm * V[n+2, 2])  # V_{n+1,1}
-                ay += gm_R2 * (-Cnm * W[n+2, 2])  # W_{n+1,1}
-            else
-                fac = (n - m + 2) * (n - m + 1)   # (n-m+2)! / (n-m)!
-
-                ax += gm_R2 * 0.5 * (
-                    -Cnm * V[n+2, m+2] - Snm * W[n+2, m+2] +         # V_{n+1,m+1}
-                    fac * ( Cnm * V[n+2, m]   + Snm * W[n+2, m] )    # V_{n+1,m-1}
-                )
-
-                ay += gm_R2 * 0.5 * (
-                    -Cnm * W[n+2, m+2] + Snm * V[n+2, m+2] +
-                    fac * (-Cnm * W[n+2, m]   + Snm * V[n+2, m] )
-                )
-            end
-
-            # z siempre igual, m = 0 incluido
-            az += gm_R2 * (n - m + 1) * (
-                -Cnm * V[n+2, m+1] - Snm * W[n+2, m+1]   # V_{n+1,m}
+        if m == 0
+            ax += gm_R2 * (-Cnm * V[n+2, 2])             # V_{n+1,1}
+            ay += gm_R2 * (-Cnm * W[n+2, 2])             # W_{n+1,1}
+        else
+            fac = (n - m + 2) * (n - m + 1)              # (n-m+2)! / (n-m)!
+            ax += gm_R2 * 0.5 * (
+                -Cnm * V[n+2, m+2] - Snm * W[n+2, m+2] +       # términos de orden m+1
+                fac * (Cnm * V[n+2, m] + Snm * W[n+2, m])      # términos de orden m-1
+            )
+            ay += gm_R2 * 0.5 * (
+                -Cnm * W[n+2, m+2] + Snm * V[n+2, m+2] +
+                fac * (-Cnm * W[n+2, m] + Snm * V[n+2, m])
             )
         end
+
+        az += gm_R2 * (n - m + 1) * (-Cnm * V[n+2, m+1] - Snm * W[n+2, m+1])   # igual para todo m
     end
-
-    a_ecef = SVector(ax, ay, az)
-
-    # --- Volver a ECI ---
-    a_eci = transpose(U) * a_ecef
-    return a_eci
+    return SVector(ax, ay, az)
 end
 
 
+"""
+    propagate(obj_dict, start_time, sim_time, Δt_out) -> Dict{Symbol,TrajectoryData}
+
+Propaga cada objeto de `obj_dict` (estado inicial en ECI, km y km/s) desde `start_time`
+(`DateTime`, UTC) durante `sim_time` (s), y guarda su estado cada `Δt_out` (s).
+
+Modelo: gravedad central más los armónicos hasta grado 4 (`?accel_earth_perturbations`).
+"""
 function propagate(obj_dict::Dict{Symbol, State}, start_time, sim_time, Δt_out)
+    θ₀ = theta0_from_utc(datetime2julian(start_time))
+    C, S = load_coefs_n4()
 
-    results = Dict{Symbol, TrajectoryData}()
-
-    jd = datetime2julian(start_time)
-    θ₀ = theta0_from_utc(jd)
-
-    # Coeficientes (no normalizados)
-    C, S =  load_coefs_n4() #load_EGM2008_coeffs(Nmax)
-
-    # Misma malla de salida que scripts/main.jl (sun_dir, estaciones). Con saveat escalar el
-    # integrador añadía el instante final aunque no fuera múltiplo de Δt_out (una muestra de más)
+    # Misma malla de salida que la dirección del Sol y las estaciones (propagate_scenario)
     t_samples = collect(0.0:Δt_out:sim_time)
 
+    results = Dict{Symbol, TrajectoryData}()
     for (name, state) in obj_dict
-            println("Propagating $name...")
-
-            # Estado inicial
-            u0 = vcat(state.r, state.v)
-
-            # Ecuaciones del movimiento
-            function dynamics(u, p, t) # El integrador necesita 3 argumentos aunque no se usen
-                r = SVector{3}(u[1:3])
-                v = SVector{3}(u[4:6])
-
-                a_central = -MU_EARTH / norm(r)^3 * r
-                a_j = accel_earth_perturbations(r, t, C, S, θ₀)
-
-                return vcat(v, a_central + a_j)
-            end
-
-            # Definición del problema
-            prob = ODEProblem(dynamics, u0, (0.0, t_samples[end]))   # termina en el último instante de la malla
-            sol = solve(prob, Vern9();# Integradores: Tsit5 Vern9 Vern7
-                reltol = PROPAGATOR_RELTOL,          # Relative error tolerance
-                abstol = PROPAGATOR_ABSTOL,          # Absolute error tolerance
-                dt = 60.0,                           # Initial step size guess
-                dtmin = 1e-3,                        # Minimum allowable step size
-                dtmax = 2700.0,                      # Maximum allowable step size
-                maxiters = 1e7,                      # Maximum number of internal solver iterations
-                adaptive = true,                     # Enables adaptive step-size control
-                dense = false,                       # Enables continuous solution interpolation
-                saveat = t_samples,                  # Output instants: exactly the 0:Δt_out:sim_time grid
-                save_everystep = false               # Prevent storing all internal solver steps
-            ) 
-
-            r_data = Vector{SVector{3, Float64}}()
-            v_data = Vector{SVector{3, Float64}}()
-
-            for u in sol.u
-                push!(r_data, SVector{3}(u[1:3]))
-                push!(v_data, SVector{3}(u[4:6]))
-            end
-
-            results[name] = TrajectoryData(r_data, v_data, sol.t)
-
-        end
-
+        println("Propagating $name...")
+        results[name] = propagate_object(state, t_samples, C, S, θ₀)
+    end
     return results
+end
 
+# Trayectoria de un objeto en los instantes `t_samples` (s desde la época inicial, desde 0)
+function propagate_object(state::State, t_samples::Vector{Float64}, C, S, θ₀)
+    # Ecuaciones del movimiento: gravedad central y armónicos. El integrador exige el argumento p
+    function dynamics(u, p, t)
+        r, v = SVector{3}(u[1:3]), SVector{3}(u[4:6])
+        a_central = -MU_EARTH / norm(r)^3 * r
+        return vcat(v, a_central + accel_earth_perturbations(r, t, C, S, θ₀))
+    end
+
+    prob = ODEProblem(dynamics, vcat(state.r, state.v), (0.0, t_samples[end]))
+    sol = solve(prob, Vern9();
+        reltol = PROPAGATOR_RELTOL,
+        abstol = PROPAGATOR_ABSTOL,
+        dt = PROPAGATOR_INITIAL_STEP_S,
+        dtmin = PROPAGATOR_MIN_STEP_S,
+        dtmax = PROPAGATOR_MAX_STEP_S,
+        maxiters = 1e7,
+        adaptive = true,
+        dense = false,
+        saveat = t_samples,         # solo estos instantes: con un paso escalar añadiría el final
+        save_everystep = false
+    )
+    return TrajectoryData([SVector{3}(u[1:3]) for u in sol.u], [SVector{3}(u[4:6]) for u in sol.u], sol.t)
 end
 
 end

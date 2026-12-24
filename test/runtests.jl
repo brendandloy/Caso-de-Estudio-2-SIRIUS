@@ -2,8 +2,7 @@
 # runtests.jl
 #
 # Ejecuta todas las pruebas de SIRIUS. Cada archivo se carga en su propio módulo
-# para que sus constantes (ROOT, trayectorias de prueba...) y los módulos de src/
-# que incluye no choquen con los de los demás.
+# para que sus constantes (trayectorias de prueba...) no choquen con los de los demás.
 #
 # Uso (desde la raíz del repositorio):
 #   julia --project=. test/runtests.jl
@@ -18,6 +17,7 @@ using Test
 
 # Archivos de prueba, de los módulos más básicos a los que dependen de más módulos
 const TEST_FILES = [
+    "test_json_utils.jl",
     "test_transformations.jl",
     "test_integrators.jl",
     "test_propagator.jl",
@@ -26,7 +26,8 @@ const TEST_FILES = [
     "test_geometry.jl",
     "test_photometry.jl",
     "test_camera.jl",
-    "test_environment.jl",
+    "test_navigation_error.jl",
+    "test_outputs.jl",
     "test_scenario.jl",
 ]
 

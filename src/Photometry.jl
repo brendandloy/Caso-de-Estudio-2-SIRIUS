@@ -20,13 +20,10 @@ module Photometry
 export compute_apparent_magnitude
 
 using ..Types
-using ..Constants
-using ..Transformations
 using ..Visibility      # función de sombra y línea de visión
 using ..Geometry: DebrisModel
 
 using LinearAlgebra
-using Statistics
 using StaticArrays
 
 # =============================================================================

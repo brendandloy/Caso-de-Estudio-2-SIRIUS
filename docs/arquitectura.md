@@ -37,7 +37,8 @@ Dentro de los tres pasos centrales, estas son las funciones de otros módulos qu
 | Paso | Llama a | Módulo |
 |---|---|---|
 | `propagate_scenario` | `propagate` | `Propagator` |
-| | `sun_dir_eci`, `gs_positions`, `nav_err!`, `gnss_nav_err!` | `Environment` |
+| | `sun_dir_eci`, `gs_positions` | `Ephemeris` |
+| | `nav_err!`, `gnss_nav_err!` | `NavigationError` |
 | `compute_targets_photometry` | `generate_debris` | `Geometry` |
 | | `compute_attitude` | `Attitude` |
 | | `compute_apparent_magnitude` | `Photometry` |
@@ -53,9 +54,11 @@ Una flecha de A a B significa que A usa funciones o tipos de B.
 flowchart TD
     Scenario --> Attitude
     Scenario --> Geometry
-    Environment --> Attitude
-    Environment --> Geometry
-    Environment --> CameraSim
+    Config --> Attitude
+    Config --> Geometry
+    Config --> CameraSim
+    Config --> NavigationError
+    Outputs --> Attitude
     Photometry --> Geometry
     Photometry --> Visibility
     CameraSim --> Visibility
@@ -63,17 +66,17 @@ flowchart TD
     classDef config fill:#fff3cd,stroke:#b8860b,color:#1f1f1f
     classDef physics fill:#d6e8fb,stroke:#2b6cb0,color:#1f1f1f
     classDef image fill:#f8dcd3,stroke:#c05621,color:#1f1f1f
-    class Scenario,Environment config
-    class Attitude,Geometry,Photometry,Visibility physics
+    class Scenario,Config,Outputs config
+    class Attitude,Geometry,Photometry,Visibility,NavigationError physics
     class CameraSim image
 ```
 
-*Amarillo: escenario y configuración. Azul: modelos físicos. Naranja: cámara e imagen.*
+*Amarillo: configuración y resultados. Azul: modelos físicos. Naranja: cámara e imagen.*
 
 Para que se lea bien, el esquema deja fuera:
 
-- **`Simulation`**, que usa todos los módulos del esquema menos `Visibility`, además de `Propagator` y `Visualization`.
-- **`Propagator` y `Visualization`**, que solo dependen de los módulos de base.
+- **`Simulation`**, que usa todos los módulos del esquema menos `Visibility`, además de los del punto siguiente.
+- **`Propagator`, `Ephemeris` y `Visualization`**, que solo dependen de los módulos de base.
 - **Los módulos de base**, que usan casi todos: `Types`, `Constants`, `Parameters`, `Integrators`, `JSONUtils` y `Transformations`.
 
 No hay dependencias circulares: `src/SIRIUS.jl` incluye los módulos en orden y cada uno solo usa los anteriores.
@@ -84,17 +87,20 @@ No hay dependencias circulares: `src/SIRIUS.jl` incluye los módulos en orden y 
 |---|---|---|---|
 | `Simulation` | [`Simulation.jl`](../src/Simulation.jl) | Encadena todos los pasos | `run_spec`, `run_simulation` |
 | `Scenario` | [`Scenario/`](../src/Scenario) | Convierte la spec en el JSON completo | `generate_config_file` |
-| `Environment` | [`Environment.jl`](../src/Environment.jl) | Lee el JSON, sitúa el Sol, añade el error de navegación y escribe los CSV | `load_config`, `export_data_csvs!` |
+| `Config` | [`Config.jl`](../src/Config.jl) | Lee y comprueba el JSON completo | `load_config` |
+| `Ephemeris` | [`Ephemeris.jl`](../src/Ephemeris.jl) | Dirección del Sol y posición de las estaciones de tierra | `sun_dir_eci`, `gs_positions` |
+| `NavigationError` | [`Navigation_error.jl`](../src/Navigation_error.jl) | Semillas del ruido y error con el que cada observador conoce su órbita | `nav_err!`, `gnss_nav_err!` |
+| `Outputs` | [`Outputs.jl`](../src/Outputs.jl) | Tablas de resultados y CSV | `export_data_csvs!` |
 | `Propagator` | [`Propagator.jl`](../src/Propagator.jl) | Propaga las órbitas | `propagate` |
 | `Attitude` | [`Attitude/`](../src/Attitude) | Orientación de objetivos, observadores y cámaras | `compute_attitude`, `camera_dcm_history` |
 | `Geometry` | [`Geometry/`](../src/Geometry) | Forma, malla y propiedades ópticas de los objetivos | `generate_debris` |
 | `Visibility` | [`Visibility.jl`](../src/Visibility.jl) | Sombra, línea de visión y posición aparente del Sol y la Tierra | `shadow_function`, `losECI` |
 | `Photometry` | [`Photometry.jl`](../src/Photometry.jl) | Magnitud de cada objetivo | `compute_apparent_magnitude` |
-| `CameraSim` | [`Camera_sim.jl`](../src/Camera_sim.jl) | Proyección, estrellas, ruido, imagen y medidas LOS | `camera_sim!` |
+| `CameraSim` | [`Camera/`](../src/Camera) | Proyección, estrellas, ruido, imagen y medidas LOS | `camera_sim!` |
 | `Visualization` | [`Visualization.jl`](../src/Visualization.jl) | Órbitas en 3D | `setup_scene`, `add_orbit!` |
 | `Transformations` | [`Transformations.jl`](../src/Transformations.jl) | Cambios de sistema de referencia y elementos orbitales | `kepler_to_cartesian` |
 | `Integrators` | [`Integrators.jl`](../src/Integrators.jl) | Integrador de paso fijo | `runge_kutta_4` |
-| `JSONUtils` | [`JSON_utils.jl`](../src/JSON_utils.jl) | Lectura y comprobación de bloques del JSON | `check_keys`, `get_or_draw_seed` |
+| `JSONUtils` | [`JSON_utils.jl`](../src/JSON_utils.jl) | Lectura de archivos JSON y comprobación de sus bloques | `read_json`, `check_keys`, `get_or_draw_seed` |
 | `Types`, `Constants`, `Parameters` | [`src/`](../src) | Tipos de datos, constantes físicas y parámetros del programa | – |
 
 `Scenario`, `Attitude` y `Geometry` se amplían añadiendo un archivo, sin tocar el resto: ver [Añadir un tipo nuevo](configuracion.md#añadir-un-tipo-nuevo).

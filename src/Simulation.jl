@@ -6,13 +6,13 @@
 # benchmark.jl y el Monte Carlo de SIRIUS_Estimation.
 #
 # Flujo de run_simulation (JSON completo -> resultados):
-#   1. Configuración (Environment.load_config)
+#   1. Configuración (Config.load_config)
 #   2. Propagación de órbitas, posiciones de las estaciones, dirección del Sol y error de
 #      navegación de los observadores (antes de propagar o en cada instante, según su tipo)
 #   3. Objetivos: forma (Geometry), actitud (Attitude) y magnitud vista desde cada
 #      observador (Photometry)
 #   4. Observadores: actitud, orientación de la cámara y simulación de la cámara (CameraSim)
-#   5. Exportación de CSV (Environment), incluidos los vectores relativos observador-objetivo
+#   5. Exportación de CSV (Outputs), incluidos los vectores relativos observador-objetivo
 #
 # Funciones:
 #   run_spec                   : spec -> JSON completo en config/generated/ -> simulación
@@ -29,16 +29,20 @@ module Simulation
 
 export run_simulation, run_spec
 
-using ..Types: AttitudeData, LOSMeasurement, TrajectoryData
+using ..Types: LOSMeasurement
 using ..Constants: DATA_DIR
-using ..Environment
+using ..Config: load_config
+using ..Ephemeris: load_kernels, sun_dir_eci, gs_positions
+using ..NavigationError: nav_err!, gnss_nav_err!
+using ..Outputs: export_data_csvs!
 using ..Propagator: propagate
 using ..Attitude: bind_attitude, compute_attitude, camera_dcm_history
-using ..Geometry: DebrisModel, generate_debris
+using ..Geometry: generate_debris
 using ..Photometry: compute_apparent_magnitude
 using ..CameraSim: camera_sim!
 using ..Visualization: setup_scene, add_orbit!
-using ..Scenario: generate_config_file, read_json
+using ..JSONUtils: read_json
+using ..Scenario: generate_config_file
 
 using SPICE: utc2et
 using StaticArrays

@@ -35,6 +35,7 @@ using DifferentialEquations
 using LinearAlgebra
 using StaticArrays
 using SIRIUS.Parameters: PROPAGATOR_RELTOL, PROPAGATOR_ABSTOL
+using SIRIUS.Parameters: PROPAGATOR_INITIAL_STEP_S, PROPAGATOR_MIN_STEP_S, PROPAGATOR_MAX_STEP_S
 using SIRIUS.Transformations: theta0_from_utc
 using SIRIUS.Propagator: load_coefs_n4, accel_earth_perturbations
 using ..OrbitStates
@@ -88,8 +89,8 @@ devuelve el estado en los instantes `t_out` (s desde `t_start`, crecientes).
 
 Por qué existe: un solo integrador para `propagate_state` y `propagate_positions`.
 
-Integrador Vern9 con las tolerancias del propagador de SIRIUS
-(`PROPAGATOR_RELTOL`, `PROPAGATOR_ABSTOL`) y paso máximo de 2700 s.
+Integrador Vern9 con las tolerancias y los pasos del propagador de SIRIUS (`PROPAGATOR_*`,
+en `src/Parameters.jl`), sin que el paso supere la duración.
 """
 function solve_orbit(state_type::OrbitStateType, s::Vector{Float64}, t_start::Float64, t_out::Vector{Float64},
                      model::PropagationModel)
@@ -100,9 +101,9 @@ function solve_orbit(state_type::OrbitStateType, s::Vector{Float64}, t_start::Fl
     sol = solve(prob, Vern9();
         reltol = PROPAGATOR_RELTOL,
         abstol = PROPAGATOR_ABSTOL,
-        dt = min(60.0, duration),    # paso inicial (s)
-        dtmin = 1e-3,
-        dtmax = min(2700.0, duration),
+        dt = min(PROPAGATOR_INITIAL_STEP_S, duration),
+        dtmin = PROPAGATOR_MIN_STEP_S,
+        dtmax = min(PROPAGATOR_MAX_STEP_S, duration),
         maxiters = 1e7,
         adaptive = true,
         dense = false,

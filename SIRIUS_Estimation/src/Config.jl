@@ -20,7 +20,7 @@ export KalmanConfig, load_kalman_config, arcsec_to_rad
 
 using Dates
 using JSON3
-using SIRIUS.Environment: check_navigation_error_type
+using SIRIUS.NavigationError: check_navigation_error_type
 
 # Misma expresión que el script antiguo, para que las σ coincidan bit a bit
 arcsec_to_rad(x) = x * pi / (180.0 * 3600.0)

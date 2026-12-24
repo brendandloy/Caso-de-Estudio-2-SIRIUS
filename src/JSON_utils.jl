@@ -6,6 +6,8 @@
 # todos apliquen las mismas reglas y den los mismos mensajes de error.
 #
 # Funciones:
+#   read_json        : archivo JSON -> Dict{String,Any}
+#   deep_merge!      : fusión recursiva de diccionarios
 #   todict           : objeto JSON3 -> Dict{String,Any} / Vector{Any}, recursivo
 #   check_keys       : rechaza claves no admitidas (y las calculadas por el tipo)
 #   getnum           : número obligatorio y finito
@@ -18,11 +20,79 @@
 
 module JSONUtils
 
-export todict, check_keys, getnum, getvec, getunit, get_or_draw_seed
+export read_json, deep_merge!, todict, check_keys, getnum, getvec, getunit, get_or_draw_seed
 
+using JSON3
 using LinearAlgebra
 using Random
 using StaticArrays
+
+"""
+    read_json(path) -> Dict{String,Any}
+
+Lee un archivo JSON y lo devuelve como diccionario.
+
+# Argumentos
+- `path::AbstractString`: ruta del archivo JSON.
+
+# Devuelve
+- `Dict{String,Any}` con el contenido del archivo.
+
+# Excepciones
+- `ErrorException`: si el archivo no existe.
+- `ErrorException`: si el JSON no se puede interpretar (p. ej. llaves sobrantes al final).
+
+# Ejemplo
+```julia
+spec = read_json("config/specs/ejemplo_leo.json")
+keys(spec)        # "scenario", "objectives", "observers"
+```
+"""
+function read_json(path::AbstractString)
+    isfile(path) || error("File not found: $path")
+    try
+        return JSON3.read(read(path, String), Dict{String,Any})
+    catch err
+        error("Could not parse '$path' (revisa llaves sobrantes al final): " * sprint(showerror, err))
+    end
+end
+
+"""
+    deep_merge!(base, over) -> base
+
+Fusiona `over` dentro de `base` de forma recursiva: los diccionarios se
+mezclan clave a clave y cualquier otro valor de `over` sustituye al de `base`.
+
+Por qué existe: permite cambiar un solo valor anidado (p. ej. `fwhm_deg`) sin
+repetir todo el bloque `camera_config` en la spec.
+
+# Argumentos
+- `base::AbstractDict`: diccionario que se modifica.
+- `over::AbstractDict`: diccionario cuyos valores tienen prioridad.
+
+# Devuelve
+- `base`, ya modificado.
+
+# Excepciones
+- Ninguna.
+
+# Ejemplo
+```julia
+base = Dict("camera_config" => Dict("fwhm_deg" => 0.0659, "mag0" => 8.0))
+over = Dict("camera_config" => Dict("fwhm_deg" => 0.1))
+deep_merge!(base, over)     # camera_config = Dict("fwhm_deg" => 0.1, "mag0" => 8.0)
+```
+"""
+function deep_merge!(base::AbstractDict, over::AbstractDict)
+    for (k, v) in over
+        if v isa AbstractDict && haskey(base, k) && base[k] isa AbstractDict
+            deep_merge!(base[k], v)         # ambos son diccionarios: se mezclan
+        else
+            base[k] = deepcopy(v)           # se copia para no compartir memoria con `over`
+        end
+    end
+    return base
+end
 
 """
     todict(x)

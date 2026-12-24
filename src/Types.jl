@@ -30,7 +30,7 @@ struct LOSMeasurement
 end
 
 # Generadores aleatorios de un observador, uno por tipo de ruido: así, activar o quitar uno (p. ej. las
-# imágenes) no cambia los demás. Los crea `Environment.observer_noise_rngs`
+# imágenes) no cambia los demás. Los crea `NavigationError.observer_noise_rngs`
 struct NoiseRNGs
     navigation::Xoshiro         # error de navegación
     los::Xoshiro                # error de las medidas LOS

@@ -19,7 +19,8 @@
 # (la atmósfera), salvo que un extremo esté por debajo de esa altura (earth_occulting_radius). La dirección del Sol es la geocéntrica (la diferencia con la
 # vista desde el satélite es < 0,003° en LEO-GEO).
 #
-# Dependencias: Constants (R_EARTH, R_SUN, D_SUN) y Parameters (EARTH_ATMOSPHERE_ALTITUDE_KM).
+# Dependencias: Constants (R_EARTH, R_SUN, D_SUN), Parameters (EARTH_ATMOSPHERE_ALTITUDE_KM)
+# y Transformations (eje óptico en ECI, ángulo entre vectores).
 # =============================================================================
 
 module Visibility
@@ -29,6 +30,7 @@ export earth_occulting_radius, earth_angular_radius_deg, earth_ray_hit, is_earth
 
 using ..Constants: R_EARTH, R_SUN, D_SUN
 using ..Parameters: EARTH_ATMOSPHERE_ALTITUDE_KM
+using ..Transformations: boresight_eci, angle_between_deg
 
 using LinearAlgebra
 using StaticArrays
@@ -279,9 +281,6 @@ imagen, así que la cámara no observa en ese instante.
 sun_boresight_angle_deg(I(3), SVector(0.0, 0.0, 1.0))   # 0.0: el Sol en el centro de la imagen
 ```
 """
-function sun_boresight_angle_deg(C_ci::AbstractMatrix, u_sun::SVector{3,Float64})
-    boresight = SVector(C_ci[3, 1], C_ci[3, 2], C_ci[3, 3])     # z_c en ECI: tercera fila de C_ci
-    return acosd(clamp(dot(boresight, u_sun), -1.0, 1.0))
-end
+sun_boresight_angle_deg(C_ci::AbstractMatrix, u_sun::SVector{3,Float64}) = angle_between_deg(boresight_eci(C_ci), u_sun)
 
 end # module Visibility
