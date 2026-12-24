@@ -29,7 +29,7 @@
 Parámetros validados del modo `pointing`.
 
 # Campos
-- `b1::SVector{3,Float64}`, `b2::SVector{3,Float64}`: ejes primario y secundario (ejes cuerpo, unitarios).
+- `b1`, `b2`: ejes primario y secundario (ejes cuerpo, unitarios).
 - `d1`, `d2`: direcciones primaria y secundaria (`NamedTuple` de `parse_direction`).
 """
 struct PointingSpec{T1,T2} <: AttitudeSpec

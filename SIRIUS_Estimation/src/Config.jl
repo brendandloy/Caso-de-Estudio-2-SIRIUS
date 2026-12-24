@@ -29,8 +29,8 @@ arcsec_to_rad(x) = x * pi / (180.0 * 3600.0)
 
 Configuración del filtro (una clave de `kalman_config.json` por campo).
 
-- Entradas: `load_truth`, `target` (nombre del objetivo), `vmag_limit`, `observers` (nombres de las cámaras), `init_epoch`
-  (fecha inicial de la simulación, UTC).
+- Entradas: `load_truth`, `target` (nombre del objetivo), `vmag_limit`, `observers` (nombres de
+  las cámaras), `init_epoch` (fecha inicial de la simulación, UTC).
 - `orbit_state_type`: variables con las que el filtro describe la órbita, `"cartesian"` o
   `"modified_equinoctial"` (ver `?find_orbit_state_type`).
 - UKF: `ukf_alpha`, `ukf_beta`, `ukf_kappa` (ver `?build_ukf_parameters`).
@@ -38,7 +38,8 @@ Configuración del filtro (una clave de `kalman_config.json` por campo).
   `initial_velocity_sigma_km_s`, `los_sigma_arcsec`.
 - Error de navegación de los observadores: `navigation_error_type` (`"propagated"` o `"gnss"`,
   el mismo de la simulación), `observer_position_sigma_km` y `observer_velocity_sigma_km_s`
-  (σ por eje, ECI; la de velocidad solo se usa con `"propagated"`). Ver `?observer_position_covariances`.
+  (σ por eje, ECI; la de velocidad solo se usa con `"propagated"`). Ver
+  `?observer_position_covariances`.
 - Ruido de proceso: `process_noise_enabled`, `process_accel_sigma_km_s2`.
 - `covariance_jitter`: ε de `make_positive_definite` (solo si falla Cholesky) y de R (siempre).
 - Convergencia: `position_threshold_km` y `velocity_threshold_m_s`; ≤ 0 la desactiva.
@@ -73,11 +74,8 @@ end
 """
     load_kalman_config(path) -> KalmanConfig
 
-Lee `kalman_config.json`.
-
-# Excepciones
-- `ErrorException`: si el archivo no existe o `navigation_error_type` no es un tipo admitido.
-- `KeyError`: si falta una clave.
+Lee `kalman_config.json`. Da error si el archivo no existe, falta una clave o
+`navigation_error_type` no es un tipo admitido.
 """
 function load_kalman_config(path::AbstractString)
     isfile(path) || error("Config file not found: $path")

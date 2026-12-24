@@ -2,8 +2,7 @@
 # Measurements.jl
 #
 # Modelo de medida del filtro para las LOS: medida prevista h(x), vector de
-# medidas y covarianza del ruido de medida R. Trasladado de scripts/Kalman_RSO.jl
-# de SIRIUS sin cambiar las fórmulas.
+# medidas y covarianza del ruido de medida R.
 #
 # Funciones:
 #   measurement_model                  : h(x), direcciones unitarias previstas observador -> RSO
@@ -83,19 +82,17 @@ end
     build_single_los_covariance(r_target, r_obs; los_sigma_rad, P_obs, jitter) -> Matrix{Float64}
 
 Bloque 3×3 de R para una LOS: R = σ²(I − ρ̂ρ̂ᵀ) + H P_obs Hᵀ + ε·I, con
-H = ∂ρ̂/∂r_obs = −(I − ρ̂ρ̂ᵀ)/d.
+H = ∂ρ̂/∂r_obs = −(I − ρ̂ρ̂ᵀ)/d (propagación lineal de covarianzas: Bar-Shalom et al., 2001,
+sec. 1.4).
 
-Por qué existe: el ruido de un vector unitario solo es perpendicular a él (dos
-grados de libertad), y el error de navegación del observador también desvía la
-LOS; ε·I evita que R sea singular en la dirección de ρ̂.
+El ruido de un vector unitario solo es perpendicular a él (dos grados de libertad), y el error de
+navegación del observador también desvía la LOS; ε·I evita que R sea singular en la dirección de ρ̂.
 
 # Argumentos
 - `r_target`, `r_obs`: posiciones (km, ECI) del RSO (prevista) y del observador.
 - `los_sigma_rad`: σ de la LOS (rad).
 - `P_obs`: covarianza 3×3 de la posición del observador (km², ECI).
 - `jitter`: ε (adimensional, como la LOS).
-
-Propagación lineal de covarianzas: Bar-Shalom et al. (2001), sec. 1.4.
 """
 function build_single_los_covariance(r_target::SVector{3,Float64}, r_obs::SVector{3,Float64};
                                      los_sigma_rad::Real, P_obs::AbstractMatrix, jitter::Real)

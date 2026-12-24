@@ -9,7 +9,7 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 - Docstring o comentario en las funciones y tipos que no tenían (consultables con `?nombre`), y cabecera en todos los módulos.
 
 #### Cambiado
-- Docstrings de SIRIUS más cortos (casi la mitad de líneas), con el estilo del manual de Julia: qué hace la función en una frase, los detalles del modelo y sus unidades, y sin apartados vacíos.
+- Docstrings de SIRIUS y SIRIUS_Estimation más cortos (casi la mitad de líneas), con el estilo del manual de Julia: qué hace la función en una frase, los detalles del modelo y sus unidades, y sin apartados vacíos.
 - En el código, los apuntes de la asignatura y los informes se citan por autor y título, no por su número de tema.
 - `scripts/compare_dcm_to_quat.jl`: la columna `err_t6_max_rad` pasa a `err_classic_max_rad`.
 

@@ -6,7 +6,6 @@
 # navegación y de las LOS) y el filtro con cada caso de observadores. Escribe
 # en output/montecarlo/<spec>/ las tablas y gráficas del conjunto y, en
 # runs/run-XXX/, la simulación y el filtro de cada caso, con sus logs.
-# Trasladado de scripts/MonteCarlo.jl de SIRIUS sin cambiar el proceso.
 #
 # Funciones:
 #   save_json, resolve_path : utilidades de JSON y rutas
@@ -85,11 +84,8 @@ end
 """
     validate_observer_cases(sim_cfg, observer_cases) -> nothing
 
-Comprueba que todos los observadores de `observer_cases` están en el JSON
-completo de la simulación `sim_cfg`.
-
-# Excepciones
-- `ErrorException`: con los observadores que faltan.
+Da error, con los que faltan, si algún observador de `observer_cases` no está en el JSON completo de
+la simulación, `sim_cfg`.
 """
 function validate_observer_cases(sim_cfg::Dict{String,Any}, observer_cases)
     haskey(sim_cfg, "observers") || error("Simulator base config does not contain 'observers'.")

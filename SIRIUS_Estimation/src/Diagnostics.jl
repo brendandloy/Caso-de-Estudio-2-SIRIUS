@@ -3,7 +3,7 @@
 #
 # Evaluación del filtro frente a la verdad de SIRIUS: errores por componente y
 # su módulo, σ del filtro, DOP de la geometría de observación y tiempo de
-# convergencia. Trasladado de scripts/Kalman_RSO.jl sin cambiar las fórmulas.
+# convergencia.
 #
 # Funciones:
 #   compute_state_component_errors : error estimado − verdad en los instantes comunes
@@ -34,15 +34,12 @@ const CONVERGENCE_WINDOW_S = 300.0
 """
     compute_state_component_errors(est, truth) -> (t, err_r, err_v, valid_est_idx)
 
-Error del estado estimado respecto a la verdad, componente a componente (ECI),
-en los instantes de `est` que también están en `truth` (tolerancia 10⁻⁹ s).
+Error del estado estimado respecto a la verdad, componente a componente (ECI), en los instantes de
+`est` que también están en `truth` (tolerancia 10⁻⁹ s). Da error si no hay ninguno.
 
 # Devuelve
 - `t`: instantes comunes (s); `err_r` (km) y `err_v` (km/s): matrices n×3;
   `valid_est_idx`: índices de esos instantes en `est`.
-
-# Excepciones
-- `ErrorException`: si no hay ningún instante común.
 """
 function compute_state_component_errors(est::StateTrack, truth::StateTrack)
     valid_est_idx = Int[]
@@ -103,11 +100,8 @@ end
 """
     error_magnitudes(err_r, err_v) -> (position_error_km, velocity_error_m_s)
 
-Módulo euclídeo de cada fila de los errores de posición (km) y velocidad (km/s),
-este último pasado a m/s.
-
-# Excepciones
-- `ErrorException`: si las matrices no tienen tres columnas.
+Módulo euclídeo de cada fila de los errores de posición (km) y velocidad (km/s), este último pasado
+a m/s. Las matrices son n×3.
 """
 function error_magnitudes(err_r::AbstractMatrix, err_v::AbstractMatrix)
     size(err_r, 2) == 3 || error("Position error matrix must have three columns.")
@@ -122,10 +116,8 @@ end
 """
     rotate_dop_geometry(dr_list; angle_deg = 0.1) -> Vector{SVector{3,Float64}}
 
-Gira los vectores observador → RSO un ángulo pequeño alrededor de x.
-
-Por qué existe: el acimut no está definido si algún vector es paralelo al eje z;
-girar toda la geometría a la vez no cambia el DOP.
+Gira los vectores observador → RSO un ángulo pequeño alrededor de x. El acimut no está definido si
+algún vector es paralelo al eje z, y girar toda la geometría a la vez no cambia el DOP.
 """
 function rotate_dop_geometry(dr_list; angle_deg::Float64 = 0.1)
     Rx = elementary_dcm(1, deg2rad(angle_deg))'

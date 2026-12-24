@@ -28,21 +28,18 @@ using ..Figures
 """
     evaluate_filter(history, truth_track, measurements_by_time, thresholds) -> NamedTuple
 
-Compara el estado estimado con la verdad: errores por componente y su módulo,
-índice de la última medida y convergencia en posición y velocidad
-(`find_convergence_time`, buscada solo hasta la última medida).
+Compara el estado estimado con la verdad: errores por componente y su módulo, índice de la última
+medida y convergencia en posición y velocidad (`find_convergence_time`, buscada solo hasta la última
+medida). Da error si ningún instante evaluado es anterior a ella.
 
 # Argumentos
-- `history::FilterHistory`, `truth_track::StateTrack` (verdad del RSO).
+- `truth_track`: estados verdaderos del RSO.
 - `measurements_by_time`: LOS por instante (para saber cuándo es la última).
 - `thresholds`: `(position_km, velocity_m_s)`.
 
 # Devuelve
 - `(t, err_r, err_v, valid_idx, position_error_km, velocity_error_m_s,
   last_measurement_idx, position_convergence, velocity_convergence)`.
-
-# Excepciones
-- `ErrorException`: si ningún instante evaluado es anterior a la última medida.
 """
 function evaluate_filter(history::FilterHistory, truth_track::StateTrack, measurements_by_time, thresholds)
     t, err_r, err_v, valid_idx = compute_state_component_errors(history.x_est, truth_track)
@@ -83,19 +80,13 @@ end
 """
     run_kalman(input_dir, config_path, output_dir) -> NamedTuple
 
-Ejecuta el filtro sobre los resultados de una simulación de SIRIUS y escribe en
-`output_dir` los CSV y, en su carpeta `figures/`, las gráficas que pida la configuración
-(`?save_detailed_csvs`, `?save_summary_csv`, `?plot_filter_results`).
-
-# Argumentos
-- `input_dir`: carpeta de resultados de SIRIUS (`output/<spec>/`).
-- `config_path`: `kalman_config.json`; `output_dir`: carpeta de salida (se crea).
+Ejecuta el filtro sobre los resultados de una simulación de SIRIUS (`input_dir`, `output/<spec>/`)
+con la configuración `config_path` y escribe en `output_dir` los CSV y, en su carpeta `figures/`,
+las gráficas que pida la configuración (`?save_detailed_csvs`, `?save_summary_csv`,
+`?plot_filter_results`).
 
 # Devuelve
 - `(t, position_error_m, velocity_error_m_s, position_convergence, velocity_convergence)`.
-
-# Excepciones
-- `ErrorException`: si no existe `input_dir`, y las de la lectura y el filtro.
 """
 function run_kalman(input_dir::AbstractString, config_path::AbstractString, output_dir::AbstractString)
     input_dir, config_path, output_dir = abspath(input_dir), abspath(config_path), abspath(output_dir)

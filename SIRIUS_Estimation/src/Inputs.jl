@@ -3,8 +3,7 @@
 #
 # Lectura de las salidas de SIRIUS que usa el filtro de Kalman: estados medidos
 # (con error de navegación) y verdaderos de cada observador, medidas LOS de un
-# RSO y estados verdaderos del RSO para validar. Trasladado de
-# scripts/Kalman_RSO.jl de SIRIUS sin cambiar su comportamiento.
+# RSO y estados verdaderos del RSO para validar.
 #
 # Tipos: StateTrack, LosTrack, LosDatum, KalmanInputs, ValidationData
 # Funciones:
@@ -108,11 +107,8 @@ end
 """
     parse_float_value(x) -> Float64
 
-Convierte un valor leído de un CSV en `Float64`: `missing` da `NaN`, un número se
-convierte y un texto se lee admitiendo coma decimal (`"1,5"` -> 1.5).
-
-# Excepciones
-- `ArgumentError`: si el texto no es un número.
+Convierte un valor leído de un CSV en `Float64`: `missing` da `NaN`, un número se convierte y un
+texto se lee admitiendo coma decimal (`"1,5"` -> 1.5); si no es un número, da error.
 """
 function parse_float_value(x)
     if x isa Missing
@@ -143,10 +139,7 @@ end
 """
     read_semicolon_csv(path) -> DataFrame
 
-Lee un CSV de SIRIUS (separador `;`).
-
-# Excepciones
-- `ErrorException`: si el archivo no existe.
+Lee un CSV de SIRIUS (separador `;`). Da error si no existe.
 """
 function read_semicolon_csv(path::AbstractString)
     isfile(path) || error("File not found: $path")
@@ -156,10 +149,7 @@ end
 """
     require_columns(df, cols, path) -> nothing
 
-Comprueba que `df` tiene todas las columnas `cols`.
-
-# Excepciones
-- `ErrorException`: con las columnas que faltan y el archivo `path`.
+Da error, con las columnas que faltan y el archivo `path`, si `df` no tiene todas las de `cols`.
 """
 function require_columns(df::DataFrame, cols::Vector{Symbol}, path::AbstractString)
     missing_cols = setdiff(cols, Symbol.(names(df)))
@@ -179,10 +169,7 @@ end
 """
     normalize_los(v) -> SVector{3,Float64}
 
-Dirección LOS unitaria.
-
-# Excepciones
-- `ErrorException`: si `v` tiene norma nula.
+Dirección LOS unitaria. Da error si `v` tiene norma nula.
 """
 function normalize_los(v::SVector{3,Float64})
     n = norm(v)
@@ -193,12 +180,9 @@ end
 """
     parse_observer_state_file(path) -> (measured, truth)
 
-Lee `observer_states.csv` de un observador y devuelve dos `StateTrack` ordenados
-por tiempo: el estado medido (columnas `*_meas`, con error de navegación), que es lo
-que conoce el filtro, y el verdadero (`*_true`), para validar.
-
-# Excepciones
-- `ErrorException`: si el archivo no existe o le faltan columnas.
+Lee `observer_states.csv` de un observador y devuelve dos `StateTrack` ordenados por tiempo: el
+estado medido (columnas `*_meas`, con error de navegación), que es lo que conoce el filtro, y el
+verdadero (`*_true`), para validar.
 """
 function parse_observer_state_file(path::AbstractString)
     df = read_semicolon_csv(path)
@@ -245,15 +229,10 @@ end
 """
     parse_los_file(path, target_name, vmag_limit) -> Dict{Symbol,LosTrack}
 
-Lee `los_measurements.csv` de un observador y se queda con las medidas del RSO
-`target_name` con `vmag ≤ vmag_limit`, ordenadas por tiempo y con
-la dirección medida normalizada.
+Lee `los_measurements.csv` de un observador y se queda con las medidas del RSO `target_name` con
+`vmag ≤ vmag_limit`, ordenadas por tiempo y con la dirección medida normalizada.
 
-# Devuelve
-- `Dict(:<target_name> => LosTrack)`, o un `Dict` vacío (con aviso) si no queda ninguna medida.
-
-# Excepciones
-- `ErrorException`: si el archivo no existe o le faltan columnas.
+Devuelve `Dict(:<target_name> => LosTrack)`, o un `Dict` vacío (con aviso) si no queda ninguna.
 """
 function parse_los_file(path::AbstractString, target_name::AbstractString, vmag_limit::Real)
     df = read_semicolon_csv(path)
@@ -279,14 +258,11 @@ end
 """
     parse_target_truth_file(path, target_name) -> Dict{Symbol,StateTrack}
 
-Lee de `target_states.csv` los estados verdaderos del RSO `target_name`, ordenados por
-tiempo, para validar el filtro.
+Lee de `target_states.csv` los estados verdaderos del RSO `target_name`, ordenados por tiempo, para
+validar el filtro.
 
-# Devuelve
-- `Dict(:<target_name> => StateTrack)`, o un `Dict` vacío (con aviso) si el archivo no existe.
-
-# Excepciones
-- `ErrorException`: si le faltan columnas o no tiene filas de ese RSO.
+Devuelve `Dict(:<target_name> => StateTrack)`, o un `Dict` vacío (con aviso) si el archivo no
+existe. Da error si el archivo no tiene filas de ese RSO.
 """
 function parse_target_truth_file(path::AbstractString, target_name::AbstractString)
     if !isfile(path)
@@ -331,10 +307,7 @@ end
 """
     find_observer_dirs(results_dir, observer_names) -> Vector{String}
 
-Carpetas de los observadores pedidos (`?observer_results_dir` en SIRIUS).
-
-# Excepciones
-- `ErrorException`: si falta la carpeta de alguno.
+Carpetas de los observadores pedidos (`?observer_results_dir` en SIRIUS). Da error si falta alguna.
 """
 function find_observer_dirs(results_dir::AbstractString, observer_names)
     observer_dirs = String[]
@@ -382,21 +355,11 @@ end
 """
     load_kalman_inputs(cfg, input_dir) -> (KalmanInputs, ValidationData)
 
-Lee de la carpeta de resultados `input_dir` todo lo que necesita el filtro para
-el RSO `cfg.target` y los observadores `cfg.observers`.
+Lee de la carpeta de resultados `input_dir` (`output/<spec>/`) todo lo que necesita el filtro para
+el RSO `cfg.target` y los observadores `cfg.observers`. Los nombres son los del JSON (`:cam1`).
 
-Por qué existe: separa lo que conoce el filtro (estados medidos y LOS) de la
-verdad, que solo se carga con `cfg.load_truth` y sirve para validar.
-
-# Argumentos
-- `cfg`: configuración del filtro; usa `observers`, `load_truth`, `target` y `vmag_limit`.
-- `input_dir::AbstractString`: carpeta de resultados de SIRIUS (`output/<spec>/`).
-
-# Devuelve
-- `(KalmanInputs, ValidationData)`; objetivos y observadores se llaman como en el JSON (`:cam1`).
-
-# Excepciones
-- Las de `find_observer_dirs` y de los lectores de cada CSV.
+Va en dos partes: lo que conoce el filtro (estados medidos y LOS) y la verdad, que solo se carga
+con `cfg.load_truth` y sirve para validar.
 """
 function load_kalman_inputs(cfg, input_dir::AbstractString)
 
@@ -448,10 +411,8 @@ end
 """
     observer_time_index(inputs, observer_name, t) -> Int
 
-Posición del instante `t` (s) en la malla de tiempos del observador `observer_name`.
-
-# Excepciones
-- `ErrorException`: si `t` no está exactamente en la malla.
+Posición del instante `t` (s) en la malla de tiempos del observador `observer_name`. Da error si no
+está exactamente en ella.
 """
 function observer_time_index(inputs::KalmanInputs, observer_name::Symbol, t::Float64)
     idx = findfirst(ti -> ti == t, inputs.observer_tracks[observer_name].t)

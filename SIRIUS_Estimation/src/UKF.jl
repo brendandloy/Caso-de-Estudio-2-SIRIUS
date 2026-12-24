@@ -4,8 +4,7 @@
 # Núcleo del filtro de Kalman unscented (UKF): pesos, puntos sigma, predicción y
 # actualización con medidas. Es genérico: recibe la dinámica f(x) y el modelo de
 # medida h(x) como funciones, así que no sabe nada de órbitas ni de LOS (esos
-# modelos van en otros módulos). Trasladado de scripts/Kalman_RSO.jl de SIRIUS;
-# a diferencia del script, la actualización usa puntos sigma nuevos.
+# modelos van en otros módulos).
 #
 # Tipos: UKFParameters
 # Funciones:
@@ -22,8 +21,8 @@
 # (van der Merwe, 2004, alg. 8, p. 108-109, variante de puntos nuevos).
 #
 # Referencias: van der Merwe (2004), Sigma-Point Kalman Filters for Probabilistic
-# Inference in Dynamic State-Space Models (tesis); T8 (parte 2) de Dinámica Orbital
-# y Control de Actitud, diap. 49-58, que resume el UKF sin escribir Q ni R y con
+# Inference in Dynamic State-Space Models (tesis); Porras, Attitude Determination,
+# diap. 49-58, que resume el UKF sin escribir Q ni R y con
 # los pesos Wᵢ = λ/(2(n+λ)) (aquí 1/(2(n+λ)), los que hacen que Σ Wᵢᵐ = 1);
 # Bar-Shalom, Li y Kirubarajan (2001), cap. 5 (Kalman lineal).
 # Dependencias: LinearAlgebra.
@@ -55,14 +54,13 @@ end
     build_ukf_parameters(n; alpha, beta, kappa) -> UKFParameters
 
 λ y pesos de la transformada unscented para un estado de dimensión `n`:
-λ = α²(n+κ) − n, W₀ᵐ = λ/(n+λ), W₀ᶜ = W₀ᵐ + 1 − α² + β y Wᵢ = 1/(2(n+λ)) para i ≥ 1.
+λ = α²(n+κ) − n, W₀ᵐ = λ/(n+λ), W₀ᶜ = W₀ᵐ + 1 − α² + β y Wᵢ = 1/(2(n+λ)) para i ≥ 1
+(Van der Merwe, 2004, ec. 3.12; Porras, Attitude Determination, diap. 51-52).
 
 # Argumentos
 - `alpha`: dispersión de los puntos alrededor de la media (típico 10⁻⁴ a 1).
 - `beta`: información previa de la distribución (2 es óptimo para una gaussiana).
 - `kappa`: escala secundaria (normalmente 0).
-
-Van der Merwe (2004), ec. 3.12; T8 (parte 2), diap. 51-52.
 """
 function build_ukf_parameters(n::Int; alpha::Real, beta::Real, kappa::Real)
     lambda = alpha^2 * (n + kappa) - n
@@ -79,15 +77,12 @@ end
 """
     make_positive_definite(P, jitter) -> Matrix{Float64}
 
-Devuelve (P + Pᵀ)/2 si admite la factorización de Cholesky; si no, (P + Pᵀ)/2 + ε·I
-con el menor ε = jitter·10ᵏ (k = 0, 1, …, 7) que la permite.
+Devuelve (P + Pᵀ)/2 si admite la factorización de Cholesky; si no, (P + Pᵀ)/2 + ε·I con el menor
+ε = jitter·10ᵏ (k = 0, 1, …, 7) que la permite. Da error si ninguno lo consigue.
 
-Por qué existe: el redondeo puede dejar P ligeramente asimétrica o con algún
-autovalor ≈ 0 o negativo, y entonces no se pueden sacar los puntos sigma. ε solo
-se suma cuando hace falta: sumarlo en cada paso actuaría como un ruido de proceso.
-
-# Excepciones
-- `ErrorException`: si ningún ε lo consigue.
+El redondeo puede dejar P ligeramente asimétrica o con algún autovalor ≈ 0 o negativo, y entonces no
+se pueden sacar los puntos sigma. ε solo se suma cuando hace falta: sumarlo en cada paso actuaría
+como un ruido de proceso.
 """
 function make_positive_definite(P::AbstractMatrix{Float64}, jitter::Real)
     P_sym = Symmetric(0.5 * (P + P'))
@@ -105,9 +100,9 @@ end
 """
     generate_sigma_points(x, P, ukf_params, jitter) -> Vector{Vector{Float64}}
 
-Los 2n+1 puntos sigma: χ₀ = x y χᵢ = x ± Lᵢ, con Lᵢ la columna i de L, siendo
-L·Lᵀ = (n+λ)·P (Cholesky, tras `make_positive_definite(P, jitter)`).
-Van der Merwe (2004), ec. 3.12; T8 (parte 2), diap. 51-52.
+Los 2n+1 puntos sigma: χ₀ = x y χᵢ = x ± Lᵢ, con Lᵢ la columna i de L, siendo L·Lᵀ = (n+λ)·P
+(Cholesky, tras `make_positive_definite(P, jitter)`). Van der Merwe (2004), ec. 3.12; Porras,
+Attitude Determination, diap. 51-52.
 """
 function generate_sigma_points(x::Vector{Float64}, P::AbstractMatrix{Float64},
                                ukf_params::UKFParameters, jitter::Real)
@@ -221,9 +216,9 @@ end
 """
     ukf_update(x_pred, P_pred, y_meas, y_pred, Pyy, Pxy) -> (x_est, P_est, innovation, Pyy)
 
-Paso de actualización: K = P_xy P_yy⁻¹, x⁺ = x⁻ + K(y − ŷ) y P⁺ = P⁻ − K P_yy Kᵀ
-(simetrizada). Sin medidas (`y_meas` vacío) devuelve la predicción sin cambios.
-Van der Merwe (2004), ec. 3.179-3.181; T8 (parte 2), diap. 54.
+Paso de actualización: K = P_xy P_yy⁻¹, x⁺ = x⁻ + K(y − ŷ) y P⁺ = P⁻ − K P_yy Kᵀ (simetrizada). Sin
+medidas (`y_meas` vacío) devuelve la predicción sin cambios. Van der Merwe (2004), ec. 3.179-3.181;
+Porras, Attitude Determination, diap. 54.
 """
 function ukf_update(x_pred::Vector{Float64}, P_pred::Matrix{Float64}, y_meas::Vector{Float64},
                     y_pred::Vector{Float64}, Pyy::Matrix{Float64}, Pxy::Matrix{Float64})

@@ -25,18 +25,15 @@ using ..Dynamics: PropagationModel, propagate_positions
 """
     observer_position_covariances(track, navigation_error_type, sigma_r, sigma_v, model) -> Vector{Matrix{Float64}}
 
-Covarianza 3×3 de la posición de un observador (km², ECI) en cada instante de su
-trayectoria medida `track`, según el tipo de error de navegación.
-
-Por qué existe: es la incertidumbre del observador que entra en R
-(`?build_measurement_noise_covariance`); debe crecer igual que el error de la simulación.
+Covarianza 3×3 de la posición de un observador (km², ECI) en cada instante de su trayectoria medida
+`track`, según el tipo de error de navegación. Es la incertidumbre del observador que entra en R
+(`?build_measurement_noise_covariance`) y debe crecer igual que el error de la simulación.
 
 # Argumentos
-- `track::StateTrack`: trayectoria medida del observador (con error de navegación).
 - `navigation_error_type`: `"gnss"` (σ constante) o `"propagated"` (la inicial, propagada).
 - `sigma_r`, `sigma_v`: σ por eje de la posición (km) y la velocidad (km/s), ECI; con
   `"propagated"`, las del instante inicial, y con `"gnss"` solo se usa la primera.
-- `model::PropagationModel`: dinámica del filtro (solo se usa con `"propagated"`).
+- `model`: dinámica del filtro (solo se usa con `"propagated"`).
 """
 function observer_position_covariances(track::StateTrack, navigation_error_type::AbstractString,
                                        sigma_r, sigma_v, model::PropagationModel)
