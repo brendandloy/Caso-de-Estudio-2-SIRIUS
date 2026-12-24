@@ -5,7 +5,7 @@ module Scenario
 #
 # Generador de JSON de escenario para SIRIUS. Convierte una spec corta
 # (config/specs/*.json) en un JSON completo, con el mismo esquema que ya lee
-# Environment.load_config.
+# Config.load_config.
 #
 # Scripts que contiene:
 #   Scenario.jl        : este archivo; registros, helpers comunes y autocarga de plugins

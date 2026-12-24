@@ -40,7 +40,7 @@ Es el objetivo de la iteración que no se ha iniciado. El modelo actual está en
 | Comprobar que una órbita heliosíncrona mantiene su hora local | Solo se ha comprobado la inclinación | Propagar varios días y seguir la hora del nodo |
 | Rozamiento atmosférico, atracción del Sol y la Luna y presión de radiación solar | El propagador solo incluye la gravedad de la Tierra | Sumar cada fuerza a la aceleración en `Propagator` |
 | Elementos equinocciales en el propagador de SIRIUS | Solo se usan en el filtro, donde sí mejoran el resultado | Medir antes si ahorran tiempo en simulaciones largas |
-| Velocidad de las estaciones de tierra en ECI | Vale cero; no influye mientras no haya estaciones que observen | Sumar ω⊕ × r al calcular su posición, en `src/Environment.jl` |
+| Velocidad de las estaciones de tierra en ECI | Vale cero; no influye mientras no haya estaciones que observen | Sumar ω⊕ × r al calcular su posición, en `src/Ephemeris.jl` |
 
 ## Forma de los objetivos
 

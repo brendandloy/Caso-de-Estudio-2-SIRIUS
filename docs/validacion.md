@@ -21,7 +21,8 @@ Cada módulo tiene un archivo de pruebas que compara sus funciones con casos de 
 |---|---|
 | `test_attitude.jl` | Que los giros, los modos de actitud y el montaje de la cámara dan la orientación esperada |
 | `test_camera.jl` | Que cada dirección cae en su píxel, que una fuente conserva su brillo, que se detecta al Sol y a la Tierra y que el ruido se repite con la semilla |
-| `test_environment.jl` | Los vectores relativos y los dos tipos de error de navegación |
+| `test_navigation_error.jl` | Los dos tipos de error de navegación y que el ruido se repite con la semilla |
+| `test_outputs.jl` | Los vectores relativos entre observador y objetivo |
 | `test_geometry.jl` | Áreas y tamaños de cada forma, y que los sorteos siguen la población real |
 | `test_integrators.jl` | Que el error del integrador baja al ritmo esperado cuando se reduce el paso |
 | `test_photometry.jl` | El brillo de una placa y cómo cambia con la distancia y la penumbra |

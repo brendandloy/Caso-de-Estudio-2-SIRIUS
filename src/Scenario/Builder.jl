@@ -613,7 +613,7 @@ y construye `objectives` y `observers`.
 - `spec_dir::AbstractString`: carpeta de la spec; resuelve rutas relativas de `template`.
 
 # Devuelve
-- `Dict{String,Any}` con el escenario completo, en el esquema de Environment.load_config.
+- `Dict{String,Any}` con el escenario completo, en el esquema de Config.load_config.
 
 # Excepciones
 - `ErrorException`: si la spec, `scenario`, el `template` o `member_fields` tienen una clave desconocida.

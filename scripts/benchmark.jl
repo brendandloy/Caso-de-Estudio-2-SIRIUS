@@ -21,7 +21,7 @@
 include(joinpath(@__DIR__, "main.jl"))      # carga SIRIUS; run_simulation
 
 using SIRIUS.Scenario: generate_config_file
-using SIRIUS.Environment: load_config
+using SIRIUS.Config: load_config
 using SIRIUS.Propagator: propagate
 
 # Spec a medir: la del argumento o la de ejemplo con actitud variable (tracking)
