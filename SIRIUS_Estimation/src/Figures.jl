@@ -8,14 +8,14 @@
 # desde la convergencia hasta el final (propagación sin medidas).
 #
 # Funciones:
-#   format_decimal_2       : número con dos decimales y coma
-#   zoom_start_index       : inicio de las ventanas de zoom y propagación
-#   save_component_plot    : figura de error por componente (x, y, z) con ±3σ
-#   save_module_plot       : figura de módulo del error con umbral
-#   plot_component_errors  : las seis figuras de error por componente
-#   plot_module_errors     : las seis figuras de módulo
+#   format_decimal_2              : número con dos decimales y coma
+#   zoom_start_index              : inicio de las ventanas de zoom y propagación
+#   save_component_plot           : figura de error por componente (x, y, z) con ±3σ
+#   save_error_magnitude_plot     : figura de módulo del error con umbral
+#   plot_component_errors         : las seis figuras de error por componente
+#   plot_error_magnitudes         : las seis figuras de módulo
 #   plot_dop, plot_observer_count : DOP y observadores por instante
-#   plot_filter_results    : todas las anteriores (la llama run_kalman)
+#   plot_filter_results           : todas las anteriores (la llama run_kalman)
 #
 # Tiempos en minutos desde el primer instante evaluado; posiciones en km o m y
 # velocidades en km/s o m/s, según la figura (indicado en el eje).
@@ -24,8 +24,8 @@
 
 module Figures
 
-export format_decimal_2, zoom_start_index, save_component_plot, save_module_plot
-export plot_component_errors, plot_module_errors, plot_dop, plot_observer_count, plot_filter_results
+export format_decimal_2, zoom_start_index, save_component_plot, save_error_magnitude_plot
+export plot_component_errors, plot_error_magnitudes, plot_dop, plot_observer_count, plot_filter_results
 
 using CairoMakie
 using Printf
@@ -96,13 +96,13 @@ function save_component_plot(path, t_min, err, sigma, idx, convergence; symbol, 
 end
 
 """
-    save_module_plot(path, t_min, values, idx, convergence, threshold; ylabel, title, threshold_units, scale = 1.0, last_measurement_min = nothing)
+    save_error_magnitude_plot(path, t_min, values, idx, convergence, threshold; ylabel, title, threshold_units, scale = 1.0, last_measurement_min = nothing)
 
 Guarda en `path` el módulo del error `values` en los índices `idx`, multiplicado
 por `scale`, con el umbral de convergencia (`threshold`, en las unidades de
 `values`; ≤ 0 si está desactivado) y el instante de convergencia.
 """
-function save_module_plot(path, t_min, values, idx, convergence, threshold; ylabel, title, threshold_units,
+function save_error_magnitude_plot(path, t_min, values, idx, convergence, threshold; ylabel, title, threshold_units,
                           scale = 1.0, last_measurement_min = nothing)
     fig = Figure(size = (900, 500))
     ax = Axis(fig[1, 1]; xlabel = "Tiempo [min]", ylabel = ylabel, title = title,
@@ -165,13 +165,13 @@ function plot_component_errors(output_dir, evaluation, P_est)
 end
 
 """
-    plot_module_errors(output_dir, evaluation, thresholds) -> nothing
+    plot_error_magnitudes(output_dir, evaluation, thresholds) -> nothing
 
 Guarda `position_module*.png` (km en la ventana completa, m en las demás) y
 `velocity_module*.png` (m/s) en las tres ventanas, con los umbrales
 `(position_km, velocity_m_s)`.
 """
-function plot_module_errors(output_dir, evaluation, thresholds)
+function plot_error_magnitudes(output_dir, evaluation, thresholds)
     t_min = (evaluation.t .- first(evaluation.t)) ./ 60.0
     last_min = t_min[evaluation.last_measurement_idx]
 
@@ -186,7 +186,7 @@ function plot_module_errors(output_dir, evaluation, thresholds)
 
     for q in quantities, w in plot_windows(evaluation, q.convergence)
         units = w.in_meters ? q.units[2] : q.units[1]
-        save_module_plot(joinpath(output_dir, "$(q.name)_module$(w.file).png"),
+        save_error_magnitude_plot(joinpath(output_dir, "$(q.name)_module$(w.file).png"),
                          t_min, q.values, w.idx, q.convergence, q.threshold;
                          ylabel = "Error [$(units)]", title = "Módulo del error de $(q.quantity)$(w.title)",
                          threshold_units = units, scale = w.in_meters ? q.scales[2] : q.scales[1],
@@ -248,13 +248,13 @@ end
     plot_filter_results(output_dir, evaluation, history, inputs, thresholds) -> nothing
 
 Guarda en `output_dir` las 14 figuras del filtro (`plot_component_errors`,
-`plot_module_errors`, `plot_dop`, `plot_observer_count`) con el tema claro de Makie.
+`plot_error_magnitudes`, `plot_dop`, `plot_observer_count`) con el tema claro de Makie.
 """
 function plot_filter_results(output_dir, evaluation, history::FilterHistory, inputs::KalmanInputs, thresholds)
     mkpath(output_dir)
     with_theme(theme_light()) do
         plot_component_errors(output_dir, evaluation, history.P_est)
-        plot_module_errors(output_dir, evaluation, thresholds)
+        plot_error_magnitudes(output_dir, evaluation, thresholds)
         plot_dop(output_dir, history.epochs, history.dop)
         plot_observer_count(output_dir, inputs, history.epochs)
     end

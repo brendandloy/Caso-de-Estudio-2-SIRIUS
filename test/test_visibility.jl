@@ -57,25 +57,25 @@ const SUN_X = SVector(1.0, 0.0, 0.0)                 # dirección del Sol: +x EC
 
     @testset "Línea de visión" begin
         # Tierra en medio: bloqueada; mismo lado: visible
-        @test !losECI(SVector(7000.0, 0, 0), SVector(-7000.0, 0, 0))
-        @test losECI(SVector(7000.0, 0, 0), SVector(7000.0, 1000, 0))
+        @test !has_line_of_sight(SVector(7000.0, 0, 0), SVector(-7000.0, 0, 0))
+        @test has_line_of_sight(SVector(7000.0, 0, 0), SVector(7000.0, 1000, 0))
 
         # Segmento que pasa 10 km por encima de la atmósfera (visible), 10 km por debajo de su
         # límite (tapado por la atmósfera) y 10 km bajo la superficie (tapado)
         R_atm = R_EARTH + EARTH_ATMOSPHERE_ALTITUDE_KM
         for (h, has_los) in ((R_atm + 10.0, true), (R_atm - 10.0, false), (R_EARTH - 10.0, false))
-            @test losECI(SVector(-8000.0, h, 0), SVector(8000.0, h, 0)) == has_los
+            @test has_line_of_sight(SVector(-8000.0, h, 0), SVector(8000.0, h, 0)) == has_los
         end
 
         # Los dos puntos al otro lado del mismo hemisferio (la recta corta la esfera fuera del segmento)
-        @test losECI(SVector(7000.0, 0, 0), SVector(9000.0, 0, 0))
+        @test has_line_of_sight(SVector(7000.0, 0, 0), SVector(9000.0, 0, 0))
 
         # Extremo 50 m bajo la superficie (se proyecta) y 200 km bajo ella (sin LOS)
-        @test losECI(SVector(R_EARTH - 0.05, 0, 0), SVector(R_EARTH + 500, 0, 0))
-        @test !losECI(SVector(R_EARTH - 200, 0, 0), SVector(R_EARTH + 500, 0, 0))
+        @test has_line_of_sight(SVector(R_EARTH - 0.05, 0, 0), SVector(R_EARTH + 500, 0, 0))
+        @test !has_line_of_sight(SVector(R_EARTH - 200, 0, 0), SVector(R_EARTH + 500, 0, 0))
 
         # Puntos coincidentes: sin LOS
-        @test !losECI(SVector(7000.0, 0, 0), SVector(7000.0, 0, 0))
+        @test !has_line_of_sight(SVector(7000.0, 0, 0), SVector(7000.0, 0, 0))
     end
 
     @testset "Tierra vista desde el observador" begin

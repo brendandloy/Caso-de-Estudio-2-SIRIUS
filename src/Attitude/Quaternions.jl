@@ -17,12 +17,12 @@
 #     q̇ = ½ Ω(ω) q,   Ω(ω) = [0 -ωᵀ; ω -[ω×]]
 #
 # Funciones:
-#   skew, quat_to_dcm, euler_to_dcm                  : parametrizaciones -> DCM
-#   dcm_to_quat                                     : DCM -> cuaternión, cualquier actitud (Markley, ec. 2.135)
-#   omega_matrix, quaternion_rate                   : cinemática del cuaternión (T6, diap. 49)
-#   attitude_substeps, quat_step                    : propagación paso a paso con RK4 y subpasos
-#   parse_orientation                               : lee "q" o "euler_deg" + "sequence" de un bloque
-#   random_quaternion, random_unit_vector           : sorteo uniforme de actitudes y ejes
+#   skew, quat_to_dcm, euler_to_dcm       : parametrizaciones -> DCM
+#   dcm_to_quat                           : DCM -> cuaternión, cualquier actitud (Markley, ec. 2.135)
+#   omega_matrix, quaternion_rate         : cinemática del cuaternión (T6, diap. 49)
+#   attitude_substeps, quat_step          : propagación paso a paso con RK4 y subpasos
+#   parse_orientation                     : lee "q" o "euler_deg" + "sequence" de un bloque
+#   random_quaternion, random_unit_vector : sorteo uniforme de actitudes y ejes
 # =============================================================================
 
 # Matriz antisimétrica [v×] tal que [v×] w = v × w
@@ -301,13 +301,13 @@ function parse_orientation(block::AbstractDict, who::AbstractString; required::B
     end
 
     if has_q
-        q = getvec(block, "q", 4, who)
+        q = get_vector(block, "q", 4, who)
         return with_who(() -> quat_to_dcm(q))
     elseif has_euler
         haskey(block, "sequence") || error("$who: 'euler_deg' needs a 'sequence' (e.g. \"321\").")
         seq = block["sequence"]
         seq isa AbstractString || error("$who: 'sequence' must be a text such as \"321\" (got $(repr(seq))).")
-        angles = deg2rad.(getvec(block, "euler_deg", 3, who))
+        angles = deg2rad.(get_vector(block, "euler_deg", 3, who))
         return with_who(() -> euler_to_dcm(angles, seq))
     end
 

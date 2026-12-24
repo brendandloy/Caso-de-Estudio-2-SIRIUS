@@ -45,17 +45,17 @@ function pco_layout(chief::AbstractDict, layout::AbstractDict, ctx)
     check_keys(layout, ("type", "n", "radius_km", "y_center_km", "phase_deg", "include_chief");
                who = "pco")
 
-    radius = getreq(layout, "radius_km")
+    radius = get_required(layout, "radius_km")
     radius > 0 || error("'pco': 'radius_km' must be > 0 (got $radius).")
 
     # Se traduce a la elipse equivalente y se reutiliza cw_ellipse
     ellipse = Dict{String,Any}(
         "type"           => "cw_ellipse",
-        "n"              => getreq(layout, "n"),
+        "n"              => get_required(layout, "n"),
         "x_amplitude_km" => radius / 2,
-        "y_center_km"    => getreq(layout, "y_center_km"),
+        "y_center_km"    => get_required(layout, "y_center_km"),
         "z_amplitude_km" => radius,
-        "phase_deg"      => getopt(layout, "phase_deg", 0.0),
+        "phase_deg"      => get_optional(layout, "phase_deg", 0.0),
         "include_chief"  => get(layout, "include_chief", false)
     )
     return cw_ellipse_layout(chief, ellipse, ctx)

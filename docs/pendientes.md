@@ -20,7 +20,7 @@ Es el objetivo de la iteración que no se ha iniciado. El modelo actual está en
 | Decidir si el término difuso se divide por π | La ecuación 4.3 de Ortiz lo hace y el código no | Junto con la constante, porque las dos cambian el valor absoluto |
 | Usar o quitar `Vref_phong` y `Fref_phong` | Están en la spec, pero ningún cálculo las usa | Decidirlo al fijar la constante |
 | Comparar la magnitud absoluta con la de satélites reales | Solo se han validado los cambios de brillo, no el valor absoluto | Buscar un satélite de forma y tamaño conocidos con medidas publicadas |
-| Dar propiedades ópticas distintas a cada cara | Todo el objeto comparte los mismos coeficientes | Guardar los coeficientes por faceta en `DebrisModel` |
+| Dar propiedades ópticas distintas a cada cara | Todo el objeto comparte los mismos coeficientes | Guardar los coeficientes por faceta en `TargetModel` |
 | Calcular la dirección y la distancia al Sol desde el objeto | Se usan las de la Tierra; en órbitas cercanas la diferencia es mínima | Medir la diferencia en GEO antes de cambiarlo |
 | Decidir si se detecta un objeto delante de la Tierra iluminada | Hoy sale en las medidas aunque la Tierra sea mucho más brillante | Comparar su flujo con el de los píxeles vecinos |
 
@@ -68,7 +68,7 @@ Los límites del filtro están en [SIRIUS_Estimation/README.md](../SIRIUS_Estima
 | Qué falta | Por qué está así | Por dónde empezar |
 |---|---|---|
 | Estimar también el error de posición de cada cámara | Con `"propagated"` ese error es siempre el mismo, pero el filtro lo trata como independiente en cada medida | Con GNSS apenas hace falta. Sin él, ampliar el estado de 6 a 21 variables con cinco cámaras |
-| Error de GNSS más realista | El error es independiente en cada instante; el de un receptor real cambia poco a poco | Un ruido correlacionado en `gnss_nav_err!` |
+| Error de GNSS más realista | El error es independiente en cada instante; el de un receptor real cambia poco a poco | Un ruido correlacionado en `add_gnss_nav_error!` |
 | Longitud media en lugar de la verdadera | Mejoraría la σ a mitad de órbita sin medidas, pero puede impedir que el filtro arranque | Solo si interesa la σ durante las horas sin medidas |
 | Estimador de mínimos cuadrados | Sería otra forma de estimar la órbita, para comparar | Un módulo nuevo en `SIRIUS_Estimation` |
 | Varios objetos a la vez | El filtro sabe de antemano a qué objeto pertenece cada medida | Un algoritmo de asociación entre medidas y objetos |

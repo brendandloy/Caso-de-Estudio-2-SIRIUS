@@ -1,7 +1,7 @@
 module Propagator
 
 export propagate
-export load_coefs_n4, accel_earth_perturbations   # también los usa SIRIUS_Estimation (dinámica del filtro)
+export load_gravity_coefficients, accel_earth_perturbations  # también los usa SIRIUS_Estimation (dinámica del filtro)
 
 using ..Constants
 using ..Parameters: PROPAGATOR_RELTOL, PROPAGATOR_ABSTOL   # tolerancias del integrador (parámetros maestros)
@@ -16,7 +16,7 @@ using Dates
 
 #------------------------------------FUNCTIONS----------------------------------------------
 
-function load_coefs_n4()
+function load_gravity_coefficients()
 
     # Coeficientes EGM2008 desnormalizados hasta grado/orden 4
     C = zeros(5, 5)
@@ -71,9 +71,9 @@ Por qué existe: es la parte no kepleriana de la dinámica que integra `propagat
 # Argumentos
 - `r_eci::SVector{3,Float64}`: posición en ECI (km).
 - `t::Float64`: tiempo desde la época inicial (s).
-- `C`, `S`: coeficientes no normalizados, índice `[n+1, m+1]` (ver `load_coefs_n4`).
-- `θ₀`: ángulo de rotación terrestre en la época inicial (rad, `theta0_from_utc`).
-- `Nmax::Int`: grado máximo; por defecto, el de la tabla `C`, `S` (4 con `load_coefs_n4`).
+- `C`, `S`: coeficientes no normalizados, índice `[n+1, m+1]` (ver `load_gravity_coefficients`).
+- `θ₀`: ángulo de rotación terrestre en la época inicial (rad, `initial_earth_rotation_angle`).
+- `Nmax::Int`: grado máximo; por defecto, el de la tabla `C`, `S` (4 con `load_gravity_coefficients`).
   Si se añaden coeficientes de más grado, se usan sin cambiar nada más.
 
 # Devuelve
@@ -83,7 +83,7 @@ Por qué existe: es la parte no kepleriana de la dinámica que integra `propagat
 - `BoundsError`: si se pasa un `Nmax` mayor que el grado de los coeficientes.
 """
 function accel_earth_perturbations(r_eci::SVector{3,Float64}, t::Float64, C, S, θ₀; Nmax::Int = size(C, 1) - 1)
-    U = elementary_dcm(3, θ_g(θ₀, t))                    # ECI -> ECEF
+    U = elementary_dcm(3, earth_rotation_angle(θ₀, t))   # ECI -> ECEF
     r_ecef = U * r_eci
     V, W = harmonic_functions(r_ecef, Nmax + 1)          # la aceleración de grado n usa V, W de grado n+1
     return U' * harmonic_acceleration(V, W, C, S, Nmax)  # ECEF -> ECI
@@ -172,8 +172,8 @@ Propaga cada objeto de `obj_dict` (estado inicial en ECI, km y km/s) desde `star
 Modelo: gravedad central más los armónicos hasta grado 4 (`?accel_earth_perturbations`).
 """
 function propagate(obj_dict::Dict{Symbol, State}, start_time, sim_time, Δt_out)
-    θ₀ = theta0_from_utc(datetime2julian(start_time))
-    C, S = load_coefs_n4()
+    θ₀ = initial_earth_rotation_angle(datetime2julian(start_time))
+    C, S = load_gravity_coefficients()
 
     # Misma malla de salida que la dirección del Sol y las estaciones (propagate_scenario)
     t_samples = collect(0.0:Δt_out:sim_time)

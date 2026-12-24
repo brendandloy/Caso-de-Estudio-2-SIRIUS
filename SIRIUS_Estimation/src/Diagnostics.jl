@@ -8,7 +8,7 @@
 # Funciones:
 #   compute_state_component_errors : error estimado − verdad en los instantes comunes
 #   extract_component_sigmas       : σ = √diag(P) en esos instantes
-#   compute_module                 : módulo del error de posición (km) y velocidad (m/s)
+#   error_magnitudes               : módulo del error de posición (km) y velocidad (m/s)
 #   compute_dop, los_information   : DOP de posición (km) de las LOS de un instante
 #   rotate_dop_geometry            : giro pequeño para evitar la singularidad del acimut
 #   find_convergence_time          : instante desde el que el error queda bajo el umbral
@@ -19,7 +19,7 @@
 
 module Diagnostics
 
-export compute_state_component_errors, extract_component_sigmas, compute_module
+export compute_state_component_errors, extract_component_sigmas, error_magnitudes
 export compute_dop, rotate_dop_geometry, find_convergence_time, CONVERGENCE_WINDOW_S
 
 using LinearAlgebra
@@ -101,7 +101,7 @@ function extract_component_sigmas(P_hist, valid_idx)
 end
 
 """
-    compute_module(err_r, err_v) -> (position_module_km, velocity_module_m_s)
+    error_magnitudes(err_r, err_v) -> (position_module_km, velocity_module_m_s)
 
 Módulo euclídeo de cada fila de los errores de posición (km) y velocidad (km/s),
 este último pasado a m/s.
@@ -109,7 +109,7 @@ este último pasado a m/s.
 # Excepciones
 - `ErrorException`: si las matrices no tienen tres columnas.
 """
-function compute_module(err_r::AbstractMatrix, err_v::AbstractMatrix)
+function error_magnitudes(err_r::AbstractMatrix, err_v::AbstractMatrix)
     size(err_r, 2) == 3 || error("Position error matrix must have three columns.")
     size(err_v, 2) == 3 || error("Velocity error matrix must have three columns.")
 

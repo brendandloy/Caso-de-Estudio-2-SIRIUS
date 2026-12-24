@@ -63,7 +63,7 @@ using ..Parameters: RANDOM_W_RANGE_DEG_S         # rango de |ω| del modo "rando
 using ..Parameters: ATTITUDE_MAX_STEP_DEG        # ángulo máximo por subpaso del RK4 (parámetro maestro)
 using ..Transformations: elementary_dcm           # matrices elementales C_x, C_y, C_z
 using ..Integrators: runge_kutta_4                # paso de la cinemática del cuaternión
-using ..JSONUtils     # lectores de bloques: todict, check_keys, getnum, getvec, getunit, get_or_draw_seed
+using ..JSONUtils     # lectores de bloques: to_dict, check_keys, get_number, get_vector, get_unit_vector, get_or_draw_seed
 
 using LinearAlgebra
 using Random
@@ -139,7 +139,7 @@ parse_attitude(Dict("type" => "fixed", "frame" => "ECI", "q" => [1, 0, 0, 0]), "
 """
 function parse_attitude(raw_block, name::AbstractString; role::AbstractString = "Objective")
     who = "$role '$name'"                           # p. ej. "Observer 'cam1'"
-    block = todict(raw_block)
+    block = to_dict(raw_block)
     block isa Dict{String,Any} || error("$who: 'attitude' must be a block {...} (got $(repr(raw_block))).")
     haskey(block, "type") || error("$who: 'attitude' block without 'type'.")
 
@@ -181,7 +181,7 @@ attitude_block(Dict("attitude" => Dict("type" => "spin", "w_deg_s" => 0)), "deb"
 ```
 """
 function attitude_block(entry, name::AbstractString; role::AbstractString = "Objective")
-    e = todict(entry)
+    e = to_dict(entry)
     haskey(e, "attitude") || error(
         "$role '$name': missing 'attitude' block (e.g. \"attitude\": {\"type\": \"spin\", \"w_deg_s\": 0}).")
     e["attitude"] isa Dict{String,Any} || error("$role '$name': 'attitude' must be a block {...}.")

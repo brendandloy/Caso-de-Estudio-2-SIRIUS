@@ -46,9 +46,9 @@ along_track_layout(chief, layout, ctx)      # TA = 0, 0.0819, 0.1637 grados (10 
 function along_track_layout(chief::AbstractDict, layout::AbstractDict, ctx)
     check_keys(layout, ("type", "n", "spacing_km"); who = "along_track")
 
-    n_members = getreq(layout, "n")
+    n_members = get_required(layout, "n")
     (isinteger(n_members) && n_members >= 1) || error("'along_track': 'n' must be an integer >= 1 (got $n_members).")
-    spacing = getreq(layout, "spacing_km")
+    spacing = get_required(layout, "spacing_km")
 
     ecc  = chief["ECC"]
     dM   = rad2deg(spacing / chief["SMA"])                       # desfase en anomalía media entre vecinos (deg)

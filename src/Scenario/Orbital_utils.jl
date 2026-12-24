@@ -3,23 +3,23 @@
 #
 # Funciones auxiliares compartidas por los plugins de órbita (Orbits/*.jl).
 # Se incluye desde Scenario.jl, por lo que comparte su espacio de nombres
-# (también ve getreq, getopt, ELEMENT_KEYS, etc.).
+# (también ve get_required, get_optional, ELEMENT_KEYS, etc.).
 #
 # Constantes que usa (de Constants): TROPICAL_YEAR_DAYS, J2_EARTH
 #
 # Funciones:
-#   sma_ecc_from_altitudes  : (altitud) o (perigeo, apogeo) -> (SMA, ECC).
-#   get_aop                 : AOP obligatorio solo si la órbita no es circular.
-#   parse_ltan              : "10:30" / 10.5 -> horas decimales.
-#   ut_hours                : hora UT del día de una época, en horas.
-#   era_deg                 : ángulo de rotación terrestre (ERA) del simulador.
+#   sma_ecc_from_altitudes : (altitud) o (perigeo, apogeo) -> (SMA, ECC).
+#   argument_of_perigee    : AOP obligatorio solo si la órbita no es circular.
+#   parse_ltan             : "10:30" / 10.5 -> horas decimales.
+#   ut_hours               : hora UT del día de una época, en horas.
+#   era_deg                : ángulo de rotación terrestre (ERA) del simulador.
 #   true_to_mean_anomaly_deg: anomalía verdadera -> media (para desplazar miembros).
 #   mean_to_true_anomaly_deg: anomalía media -> verdadera (resuelve Kepler por Newton).
 #   cartesian_to_kepler     : posición y velocidad inerciales -> elementos keplerianos.
 #   sso_inclination_deg     : inclinación de una órbita heliosíncrona.
 #   raan_from_ltan          : RAAN que corresponde a una LTAN dada.
 #
-# Importante: era_deg llama a Transformations.theta0_from_utc, la MISMA función
+# Importante: era_deg llama a Transformations.initial_earth_rotation_angle, la MISMA función
 # que usa el simulador para rotar la Tierra. Así la longitud de un GEO y la
 # LTAN de una SSO son coherentes con el simulador por construcción.
 #
@@ -68,10 +68,10 @@ function sma_ecc_from_altitudes(p::AbstractDict, ctx; who::AbstractString)
         error("'$who': use either 'altitude_km' (circular) or 'perigee_km' + 'apogee_km', not both.")
     elseif has_alt
         # Forma circular: la altura es constante
-        return ctx.R + getreq(p, "altitude_km"), 0.0
+        return ctx.R + get_required(p, "altitude_km"), 0.0
     elseif has_per && has_apo
-        hp = getreq(p, "perigee_km")
-        ha = getreq(p, "apogee_km")
+        hp = get_required(p, "perigee_km")
+        ha = get_required(p, "apogee_km")
         ha >= hp || error("'$who': apogee_km must be >= perigee_km.")
         # Las alturas se miden sobre ctx.R, así que rp = R + hp y ra = R + ha
         return ctx.R + (hp + ha) / 2, (ha - hp) / (ha + hp + 2 * ctx.R)
@@ -81,7 +81,7 @@ function sma_ecc_from_altitudes(p::AbstractDict, ctx; who::AbstractString)
 end
 
 # AOP (deg): obligatorio si la órbita es elíptica; en una circular no tiene significado y vale 0
-get_aop(p::AbstractDict, ecc::Real) = ecc > 0 ? getreq(p, "AOP") : getopt(p, "AOP", 0.0)
+argument_of_perigee(p::AbstractDict, ecc::Real) = ecc > 0 ? get_required(p, "AOP") : get_optional(p, "AOP", 0.0)
 
 """
     parse_ltan(x) -> Float64
@@ -135,7 +135,7 @@ ut_hours(epoch::DateTime)::Float64 =
     hour(epoch) + minute(epoch) / 60 + (second(epoch) + millisecond(epoch) / 1000) / 3600
 
 # ERA (deg) en la época dada; es el θ₀ del simulador (mismo datetime2julian que Propagator)
-era_deg(epoch::DateTime)::Float64 = rad2deg(theta0_from_utc(datetime2julian(epoch)))
+era_deg(epoch::DateTime)::Float64 = rad2deg(initial_earth_rotation_angle(datetime2julian(epoch)))
 
 """
     sso_inclination_deg(sma, ecc, ctx) -> Float64

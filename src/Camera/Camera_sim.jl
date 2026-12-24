@@ -47,7 +47,7 @@ using CSV
 using ..Types
 using ..Constants: DATA_DIR, SUN_VMAG     # carpeta data/ (catálogo Hipparcos); magnitud del Sol
 using ..Parameters: FOV_PREFILTER_MARGIN, EARTH_COVERAGE_GRID_SIZE, EARTH_ALBEDO   # parámetros maestros de la cámara
-using ..JSONUtils: todict, getnum, check_keys   # lectura y validación de camera_config
+using ..JSONUtils: to_dict, get_number, check_keys  # lectura y validación de camera_config
 using ..Transformations: boresight_eci, angle_between_deg
 using ..Visibility: sun_boresight_angle_deg, earth_angular_radius_deg, earth_ray_hit, is_earth_occulted
 
@@ -120,10 +120,10 @@ function camera_sim!(data::Dict{Symbol,TrajectoryData}, los_measurements::Dict{S
         status.is_sun_blinded && continue          # cámara deslumbrada: sin imagen ni medidas
 
         star_field = frame_star_field!(tables.star_catalog, sky, C, r_obs, image_name, config)
-        debris, debris_fov, render_debris = debris_in_view(obj_names, obj_trajs, photometry_data, obs_name, r_obs, i, C, config)
+        debris, debris_fov, render_debris = targets_in_view(obj_names, obj_trajs, photometry_data, obs_name, r_obs, i, C, config)
         debris_meas = config.ignore_fov_for_measurements_flag ? debris : debris_fov
-        err_meas!(noise_rngs.los, obs_los, debris_meas, t, config.los_sigma_arcsec, config.navigation_error_flag)
-        log_debris!(tables.debris_log, obs_name, debris_fov, render_debris, image_name)
+        add_los_measurements!(noise_rngs.los, obs_los, debris_meas, t, config.los_sigma_arcsec, config.navigation_error_flag)
+        log_target_pixels!(tables.debris_log, obs_name, debris_fov, render_debris, image_name)
 
         config.image_generation_flag || continue
         start_frame!(sky, star_field, config)

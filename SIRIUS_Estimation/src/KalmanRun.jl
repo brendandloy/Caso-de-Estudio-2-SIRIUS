@@ -46,7 +46,7 @@ Compara el estado estimado con la verdad: errores por componente y su módulo,
 """
 function evaluate_filter(history::FilterHistory, truth_track::StateTrack, measurements_by_time, thresholds)
     t, err_r, err_v, valid_idx = compute_state_component_errors(history.x_est, truth_track)
-    position_module_km, velocity_module_m_s = compute_module(err_r, err_v)
+    position_module_km, velocity_module_m_s = error_magnitudes(err_r, err_v)
 
     last_measurement_idx = findlast(t .<= maximum(keys(measurements_by_time)))
     last_measurement_idx === nothing &&

@@ -36,14 +36,14 @@ using SIRIUS.Types, SIRIUS.NavigationError
 
         # "propagated": un solo error, en el estado inicial; el estado verdadero no cambia
         objects = Dict(:obs => State(r0, v0))
-        nav_err!(objects, [:obs], σr, σv, observer_noise_rngs(1, [:obs]))
+        add_propagated_nav_error!(objects, [:obs], σr, σv, observer_noise_rngs(1, [:obs]))
         @test objects[:obs].r == r0 && objects[:obs].v == v0
         @test objects[:nav_obs].r != r0 && objects[:nav_obs].r[2] == 0    # σ = 0 en y: sin error
 
         # "gnss": un error nuevo en cada instante, con la σ de cada eje y sin crecer
         n = 20_000
         data = Dict(:obs => TrajectoryData(fill(r0, n), fill(v0, n), collect(0.0:n-1)))
-        gnss_nav_err!(data, [:obs], σr, σv, observer_noise_rngs(1, [:obs]))
+        add_gnss_nav_error!(data, [:obs], σr, σv, observer_noise_rngs(1, [:obs]))
         nav = data[:nav_obs]
         x_error = [r[1] - r0[1] for r in nav.r]
         @test all(==(r0), data[:obs].r) && nav.t == data[:obs].t
@@ -56,7 +56,7 @@ using SIRIUS.Types, SIRIUS.NavigationError
         @test abs(cor(x_error[1:end-1], x_error[2:end])) < 5 / sqrt(n)    # independiente del instante anterior
 
         # Misma semilla, mismo error
-        gnss_nav_err!(data, [:obs], σr, σv, observer_noise_rngs(1, [:obs]))
+        add_gnss_nav_error!(data, [:obs], σr, σv, observer_noise_rngs(1, [:obs]))
         @test data[:nav_obs].r == nav.r
 
         # Solo se admiten los dos tipos

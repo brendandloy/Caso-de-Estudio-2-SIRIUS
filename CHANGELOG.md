@@ -4,6 +4,26 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 
 ## [Sin publicar]
 
+### 2026-12-24 (limpieza del código, bloque 3)
+#### Cambiado
+- Variables internas con nombres completos en lugar de abreviaturas, y funciones y tipos con nombres que dicen lo que hacen. Los que se usan desde otros archivos o desde la terminal:
+
+  | Antes | Ahora |
+  |---|---|
+  | `generate_debris`, `DebrisModel` | `generate_target_model`, `TargetModel` |
+  | `calculateNormals` | `facet_normals` |
+  | `losECI` | `has_line_of_sight` |
+  | `θ_g`, `theta0_from_utc` | `earth_rotation_angle`, `initial_earth_rotation_angle` |
+  | `load_coefs_n4` | `load_gravity_coefficients` |
+  | `gs_positions` | `ground_station_positions_eci` |
+  | `nav_err!`, `gnss_nav_err!` | `add_propagated_nav_error!`, `add_gnss_nav_error!` |
+  | `err_meas!`, `perturb_los` | `add_los_measurements!`, `add_los_noise` |
+  | `sources_in_view`, `debris_in_view` | `light_sources_in_view`, `targets_in_view` |
+  | `build_debris_catalog`, `log_debris!` | `detected_targets_table`, `log_target_pixels!` |
+  | `prepare_render_dict`, `prefilter_box` | `compute_pixels_and_flux`, `filter_declination_band` |
+  | `getnum`, `getvec`, `getunit`, `getint`, `getreq`, `getopt`, `todict` | `get_number`, `get_vector`, `get_unit_vector`, `get_integer`, `get_required`, `get_optional`, `to_dict` |
+  | `triangulate_rso_position`, `compute_module` | `triangulate_target_position`, `error_magnitudes` |
+
 ### 2026-12-24 (limpieza del código, bloque 2)
 #### Cambiado
 - Las pruebas y `scripts/generate_config.jl` cargan el paquete entero con `using SIRIUS`, en lugar de incluir a mano los archivos de `src/` que necesitaban. Se ejecutan igual que antes.

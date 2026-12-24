@@ -32,7 +32,7 @@ Simulador de imágenes de objetos residentes en el espacio (RSOs) captados por c
 - Una sola tarea por función (si al describirla hace falta "y además", se divide) y un solo nivel de abstracción: las funciones de alto nivel llaman a pasos con nombre, sin bucles de bajo nivel mezclados.
 - Orientativo: más de ~30 líneas de código es señal de que conviene dividir, salvo que la geometría o el algoritmo lo pidan (mallas, recursiones).
 - Pocos argumentos posicionales; si son muchos, agrúpalos (struct o NamedTuple) o usa keywords.
-- `struct` cuando los campos son fijos y se conocen al escribir el código (`DebrisModel`), con campos de tipo concreto; `Dict` cuando las claves solo se conocen al ejecutar (trayectorias por nombre de objeto, registros de plugins, JSON recién leído). Nunca un `Dict{Symbol,Any}` con claves fijas.
+- `struct` cuando los campos son fijos y se conocen al escribir el código (`TargetModel`), con campos de tipo concreto; `Dict` cuando las claves solo se conocen al ejecutar (trayectorias por nombre de objeto, registros de plugins, JSON recién leído). Nunca un `Dict{Symbol,Any}` con claves fijas.
 - Sin código muerto ni comentado: git conserva el historial.
 
 ### Nombres

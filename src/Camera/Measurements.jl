@@ -5,13 +5,13 @@
 # píxeles. Se incluye desde Camera_sim.jl.
 #
 # Funciones:
-#   build_debris_catalog, debris_in_view  : objetos visibles y dentro del sensor
-#   err_meas!, perturb_los                : medidas LOS con ruido
-#   log_debris!                           : filas de debris_positions.csv
+#   detected_targets_table, targets_in_view : objetos visibles y dentro del sensor
+#   add_los_measurements!, add_los_noise    : medidas LOS con ruido
+#   log_target_pixels!                      : filas de debris_positions.csv
 # =============================================================================
 
 """
-    build_debris_catalog(obj_names, obj_trajs, photometry_data, obs_name, r_obs, i, vmag_lim) -> DataFrame
+    detected_targets_table(obj_names, obj_trajs, photometry_data, obs_name, r_obs, i, vmag_lim) -> DataFrame
 
 RSOs que detecta el observador en el instante `i`: visibles según la fotometría (línea de
 visión libre y no en umbra) y con magnitud `V ≤ vmag_lim`, la misma magnitud límite de la
@@ -33,7 +33,7 @@ Por qué existe: es el único punto donde se decide qué RSOs entran en la image
 # Excepciones
 - Ninguna.
 """
-function build_debris_catalog(obj_names::Vector{Symbol}, obj_trajs::Vector{TrajectoryData},
+function detected_targets_table(obj_names::Vector{Symbol}, obj_trajs::Vector{TrajectoryData},
     photometry_data::AbstractDict{Tuple{Symbol,Symbol},<:NamedTuple},
     obs_name::Symbol, r_obs::SVector{3,Float64}, i::Int, vmag_lim::Real)
 
@@ -65,11 +65,11 @@ function build_debris_catalog(obj_names::Vector{Symbol}, obj_trajs::Vector{Traje
 end
 
 """
-    debris_in_view(obj_names, obj_trajs, photometry_data, obs_name, r_obs, i, C_ci, config) -> (DataFrame, DataFrame, NamedTuple)
+    targets_in_view(obj_names, obj_trajs, photometry_data, obs_name, r_obs, i, C_ci, config) -> (DataFrame, DataFrame, NamedTuple)
 
 RSOs que detecta el observador en el instante `i` (iluminados, en LOS y con `V ≤ Vmag_lim`,
-ver `build_debris_catalog`) y, de ellos, los que caen en el sensor de la cámara
-(`sources_in_view`), con sus píxeles.
+ver `detected_targets_table`) y, de ellos, los que caen en el sensor de la cámara
+(`light_sources_in_view`), con sus píxeles.
 
 Por qué existe: separa la selección de RSOs del bucle de `camera_sim!`.
 
@@ -88,16 +88,16 @@ Por qué existe: separa la selección de RSOs del bucle de `camera_sim!`.
 # Excepciones
 - Ninguna.
 """
-function debris_in_view(obj_names, obj_trajs, photometry_data, obs_name::Symbol, r_obs::SVector{3,Float64},
+function targets_in_view(obj_names, obj_trajs, photometry_data, obs_name::Symbol, r_obs::SVector{3,Float64},
                         i::Int, C_ci::AbstractMatrix, config)
-    debris = build_debris_catalog(obj_names, obj_trajs, photometry_data, obs_name, r_obs, i, config.Vmag_lim)
+    debris = detected_targets_table(obj_names, obj_trajs, photometry_data, obs_name, r_obs, i, config.Vmag_lim)
     nrow(debris) == 0 && return debris, debris, (x = Int[], y = Int[], flux = Float64[])
 
-    debris_fov, render_debris = sources_in_view(debris, C_ci, config)
+    debris_fov, render_debris = light_sources_in_view(debris, C_ci, config)
     return debris, debris_fov, render_debris
 end
 
-function perturb_los(rng::AbstractRNG, u::SVector{3,Float64}, σ_rad::Real)
+function add_los_noise(rng::AbstractRNG, u::SVector{3,Float64}, σ_rad::Real)
     σ = Float64(σ_rad)
 
     if σ <= 0.0
@@ -115,7 +115,7 @@ function perturb_los(rng::AbstractRNG, u::SVector{3,Float64}, σ_rad::Real)
     return normalize(u + du)
 end
 
-function err_meas!(rng::AbstractRNG, obs_measurements::Dict{Symbol,Vector{LOSMeasurement}}, debris::DataFrame, t::Float64,
+function add_los_measurements!(rng::AbstractRNG, obs_measurements::Dict{Symbol,Vector{LOSMeasurement}}, debris::DataFrame, t::Float64,
                    los_sigma_arcsec::Real, has_meas_error::Bool)
 
     σ_los = deg2rad(Float64(los_sigma_arcsec) / 3600.0)
@@ -125,7 +125,7 @@ function err_meas!(rng::AbstractRNG, obs_measurements::Dict{Symbol,Vector{LOSMea
         obj_name = debris.obj_name[k]
 
         u_true = radec_to_vec(debris.ra[k], debris.dec[k])
-        u_meas = has_meas_error ? perturb_los(rng, u_true, σ_los) : SVector{3,Float64}(NaN, NaN, NaN)
+        u_meas = has_meas_error ? add_los_noise(rng, u_true, σ_los) : SVector{3,Float64}(NaN, NaN, NaN)
 
         obj_measurements = get!(obs_measurements, obj_name) do
             LOSMeasurement[]
@@ -145,7 +145,7 @@ function err_meas!(rng::AbstractRNG, obs_measurements::Dict{Symbol,Vector{LOSMea
 end
 
 """
-    log_debris!(debris_log, obs_name, debris_fov, render_debris, image_name) -> Nothing
+    log_target_pixels!(debris_log, obs_name, debris_fov, render_debris, image_name) -> Nothing
 
 Añade a `debris_log` una fila por RSO en el FOV: observador, objetivo, imagen,
 píxel (x, y) y magnitud (texto con 3 decimales y coma decimal).
@@ -155,8 +155,8 @@ Por qué existe: es el contenido de `debris_positions.csv`; separa su formato de
 # Argumentos
 - `debris_log::DataFrame`: tabla de salida; se modifica.
 - `obs_name::Symbol`: observador.
-- `debris_fov::DataFrame`: RSOs en el FOV (`debris_in_view`).
-- `render_debris`: sus píxeles (`prepare_render_dict`).
+- `debris_fov::DataFrame`: RSOs en el FOV (`targets_in_view`).
+- `render_debris`: sus píxeles (`compute_pixels_and_flux`).
 - `image_name::AbstractString`: imagen (instante) a la que corresponden.
 
 # Devuelve
@@ -165,7 +165,7 @@ Por qué existe: es el contenido de `debris_positions.csv`; separa su formato de
 # Excepciones
 - Ninguna.
 """
-function log_debris!(debris_log::DataFrame, obs_name::Symbol, debris_fov::DataFrame, render_debris,
+function log_target_pixels!(debris_log::DataFrame, obs_name::Symbol, debris_fov::DataFrame, render_debris,
                      image_name::AbstractString)
     for j in 1:nrow(debris_fov)
         push!(debris_log, (

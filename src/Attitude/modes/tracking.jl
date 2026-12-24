@@ -97,7 +97,7 @@ function parse_tracking(block::Dict{String,Any}, name::AbstractString)
     check_keys(roll, TRACKING_ROLL_KEYS; who = w)
     haskey(roll, "direction") || error("$w: missing 'direction'.")
 
-    return TrackingSpec(String(name), String(obj), getunit(roll, "body_axis", w),
+    return TrackingSpec(String(name), String(obj), get_unit_vector(roll, "body_axis", w),
                         parse_direction(roll["direction"], w), nothing, nothing)
 end
 

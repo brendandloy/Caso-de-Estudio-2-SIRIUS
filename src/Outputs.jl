@@ -5,11 +5,11 @@
 # cámara (píxeles, estrellas y estado de cada imagen) los escribe CameraSim.
 #
 # Funciones:
-#   build_rso_state_df         : rso_states.csv, estado verdadero de los objetivos
-#   build_state_df             : state_measurements.csv, estado de un observador
-#   build_los_df               : los_measurements.csv, medidas de dirección
-#   build_relative_vectors_df  : relative_vectors.csv (relative_geometry, time_index)
-#   export_data_csvs!          : escribe los cuatro
+#   build_target_state_df     : rso_states.csv, estado verdadero de los objetivos
+#   build_observer_state_df   : state_measurements.csv, estado de un observador
+#   build_los_df              : los_measurements.csv, medidas de dirección
+#   build_relative_vectors_df : relative_vectors.csv (relative_geometry, time_index)
+#   export_data_csvs!         : escribe los cuatro
 #
 # Dependencias: Types, Transformations (ángulo entre vectores), Attitude (dcm_to_quat), CSV y
 # DataFrames.
@@ -32,7 +32,7 @@ using StaticArrays
 component(vs, i) = [v[i] for v in vs]
 
 """
-    build_rso_state_df(data, obj_keys) -> DataFrame
+    build_target_state_df(data, obj_keys) -> DataFrame
 
 Tabla con el estado verdadero (ECI, km y km/s) de todos los objetivos, objetivo
 tras objetivo: columnas `t`, `obj_name`, `r_x`…`r_z`, `v_x`…`v_z`.
@@ -49,7 +49,7 @@ Por qué existe: es `rso_states.csv`, la referencia de los objetivos para el Kal
 # Excepciones
 - `KeyError`: si falta la trayectoria de algún objetivo.
 """
-function build_rso_state_df(data, obj_keys)
+function build_target_state_df(data, obj_keys)
     trajs = [data[k] for k in obj_keys]
     r = vcat(SVector{3,Float64}[], (tr.r for tr in trajs)...)     # posiciones de todos, en orden
     v = vcat(SVector{3,Float64}[], (tr.v for tr in trajs)...)
@@ -63,10 +63,10 @@ function build_rso_state_df(data, obj_keys)
 end
 
 """
-    build_state_df(data, obs_name; has_nav_error) -> DataFrame
+    build_observer_state_df(data, obs_name; has_nav_error) -> DataFrame
 
 Tabla con el estado verdadero del observador (`*_true`) y, si `has_nav_error`, el estado
-con error de navegación (`*_meas`, trayectoria `nav_<observador>`; ver `nav_err!` y `gnss_nav_err!`). ECI, km y km/s.
+con error de navegación (`*_meas`, trayectoria `nav_<observador>`; ver `add_propagated_nav_error!` y `add_gnss_nav_error!`). ECI, km y km/s.
 
 Por qué existe: es `state_measurements.csv` de cada observador.
 
@@ -81,7 +81,7 @@ Por qué existe: es `state_measurements.csv` de cada observador.
 # Excepciones
 - `KeyError`: si `has_nav_error` es `true` y no existe la trayectoria `nav_<observador>`.
 """
-function build_state_df(data, obs_name; has_nav_error::Bool)
+function build_observer_state_df(data, obs_name; has_nav_error::Bool)
     traj = data[obs_name]
     df = DataFrame(
         t = traj.t,
@@ -265,14 +265,14 @@ function export_data_csvs!(data, los_meas, env, geometry; output_root=joinpath(@
     has_nav_error = env.navigation_error_flag
 
     # Common RSO truth file
-    rso_df = build_rso_state_df(data, env.obj_keys)
+    rso_df = build_target_state_df(data, env.obj_keys)
     CSV.write(joinpath(output_root, "rso_states.csv"), rso_df; delim=';')
 
     for obs_name in env.obs_keys
         outdir = joinpath(output_root, String(obs_name))
         mkpath(outdir)
 
-        state_df = build_state_df(data, obs_name; has_nav_error=has_nav_error)
+        state_df = build_observer_state_df(data, obs_name; has_nav_error=has_nav_error)
         CSV.write(joinpath(outdir, "state_measurements.csv"), state_df; delim=';')
 
         los_df = build_los_df(los_meas, obs_name; has_nav_error=has_nav_error)

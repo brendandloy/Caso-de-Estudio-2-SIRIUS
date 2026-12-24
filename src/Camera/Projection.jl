@@ -9,11 +9,11 @@
 # RA y Dec en grados (ICRS ≈ ECI J2000).
 #
 # Funciones:
-#   wrap360, vec_to_radec, radec_to_vec    : RA/Dec <-> vector unitario
-#   mag_to_flux                            : magnitud -> flujo
-#   prefilter_box, filter_cone, in_sensor  : filtros de las fuentes
-#   radec_to_pixels!, prepare_render_dict  : píxeles y flujos
-#   sources_in_view                        : todo lo anterior, para una orientación de la cámara
+#   wrap360, vec_to_radec, radec_to_vec             : RA/Dec <-> vector unitario
+#   mag_to_flux                                     : magnitud -> flujo
+#   filter_declination_band, filter_cone, in_sensor : filtros de las fuentes
+#   radec_to_pixels!, compute_pixels_and_flux       : píxeles y flujos
+#   light_sources_in_view                           : todo lo anterior, para una orientación de la cámara
 # =============================================================================
 
 # Normalice RA to [0,360)
@@ -47,7 +47,7 @@ function radec_to_vec(ra_deg::Real, dec_deg::Real)
 end
 
 """
-    prefilter_box(light_sources, boresight_vec, cone_deg) -> DataFrame
+    filter_declination_band(light_sources, boresight_vec, cone_deg) -> DataFrame
 
 Primer filtro, muy rápido: fuentes con declinación a menos de `cone_deg/2` de la del
 boresight (banda en Dec).
@@ -63,7 +63,7 @@ boresight (banda en Dec).
 # Excepciones
 - Ninguna.
 """
-function prefilter_box(light_sources, boresight_vec, cone_deg::Real)
+function filter_declination_band(light_sources, boresight_vec, cone_deg::Real)
     _, dec0 = vec_to_radec(boresight_vec)
     half = cone_deg / 2
     return light_sources[dec0 - half .<= light_sources.dec .<= dec0 + half, :]
@@ -167,7 +167,7 @@ function radec_to_pixels!(x::Vector{Int}, y::Vector{Int},
 end
 
 """
-    prepare_render_dict(light_sources, C_ci, cam; mag0=8.0, flux0=20_000.0) -> NamedTuple
+    compute_pixels_and_flux(light_sources, C_ci, cam; mag0=8.0, flux0=20_000.0) -> NamedTuple
 
 Calcula los píxeles y el flujo relativo de una lista de fuentes (estrellas o RSOs)
 para una orientación de la cámara.
@@ -184,7 +184,7 @@ para una orientación de la cámara.
 # Excepciones
 - Ninguna.
 """
-function prepare_render_dict(light_sources::DataFrame, C_ci::AbstractMatrix, cam::CameraIntrinsics;
+function compute_pixels_and_flux(light_sources::DataFrame, C_ci::AbstractMatrix, cam::CameraIntrinsics;
                              mag0::Real = 8.0, flux0::Real = 20_000.0)
 
     n = nrow(light_sources)
@@ -213,7 +213,7 @@ end
 in_sensor(x::Integer, y::Integer, cam::CameraIntrinsics) = 1 <= x <= cam.resolution_x && 1 <= y <= cam.resolution_y
 
 """
-    sources_in_view(light_sources, C_ci, config) -> NamedTuple
+    light_sources_in_view(light_sources, C_ci, config) -> NamedTuple
 
 Fuentes (estrellas o RSOs) que caen en el sensor con una orientación de la cámara, y sus
 píxeles y flujos: cono de prefiltro (`prefilter_cone_deg`), proyección con los intrínsecos
@@ -233,12 +233,12 @@ las estrellas se calculan una sola vez; si la actitud cambia, una vez por imagen
 # Excepciones
 - Ninguna.
 """
-function sources_in_view(light_sources::DataFrame, C_ci::AbstractMatrix, config)
+function light_sources_in_view(light_sources::DataFrame, C_ci::AbstractMatrix, config)
     cam = config.intrinsics
     b = boresight_eci(C_ci)
     cone = prefilter_cone_deg(cam)
-    near = filter_cone(prefilter_box(light_sources, b, cone), b, cone)
-    pixels = prepare_render_dict(near, C_ci, cam; mag0 = config.mag0, flux0 = config.flux0)
+    near = filter_cone(filter_declination_band(light_sources, b, cone), b, cone)
+    pixels = compute_pixels_and_flux(near, C_ci, cam; mag0 = config.mag0, flux0 = config.flux0)
     keep = in_sensor.(pixels.x, pixels.y, Ref(cam))
     return (light_sources = near[keep, :], pixels = (x = pixels.x[keep], y = pixels.y[keep], flux = pixels.flux[keep]))
 end

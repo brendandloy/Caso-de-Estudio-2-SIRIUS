@@ -32,12 +32,12 @@ export run_simulation, run_spec
 using ..Types: LOSMeasurement
 using ..Constants: DATA_DIR
 using ..Config: load_config
-using ..Ephemeris: load_kernels, sun_dir_eci, gs_positions
-using ..NavigationError: nav_err!, gnss_nav_err!
+using ..Ephemeris: load_kernels, sun_dir_eci, ground_station_positions_eci
+using ..NavigationError: add_propagated_nav_error!, add_gnss_nav_error!
 using ..Outputs: export_data_csvs!
 using ..Propagator: propagate
 using ..Attitude: bind_attitude, compute_attitude, camera_dcm_history
-using ..Geometry: generate_debris
+using ..Geometry: generate_target_model
 using ..Photometry: compute_apparent_magnitude
 using ..CameraSim: camera_sim!
 using ..Visualization: setup_scene, add_orbit!
@@ -111,11 +111,11 @@ function propagate_scenario(env)
 
     # "propagated": error en el estado inicial, antes de propagar; "gnss": en cada instante, después
     error_type = env.navigation_error_flag ? env.navigation_error_type : "none"
-    error_type == "propagated" && nav_err!(env.objects, env.obs_keys, env.obs_pos_sigma, env.obs_vel_sigma, env.noise_rngs)
+    error_type == "propagated" && add_propagated_nav_error!(env.objects, env.obs_keys, env.obs_pos_sigma, env.obs_vel_sigma, env.noise_rngs)
     data = propagate(env.objects, env.init_epoch, duration_s, env.Data_time_step_seconds)
-    error_type == "gnss" && gnss_nav_err!(data, env.obs_keys, env.obs_pos_sigma, env.obs_vel_sigma, env.noise_rngs)
+    error_type == "gnss" && add_gnss_nav_error!(data, env.obs_keys, env.obs_pos_sigma, env.obs_vel_sigma, env.noise_rngs)
 
-    merge!(data, gs_positions(env.stations_llh, env.init_epoch, t_samples))
+    merge!(data, ground_station_positions_eci(env.stations_llh, env.init_epoch, t_samples))
     sun_dir = sun_dir_eci.(Ref(utc2et(env.init_epoch)), t_samples)
     return data, sun_dir
 end
@@ -166,7 +166,7 @@ las cámaras.
   para `relative_vectors.csv`.
 
 # Excepciones
-- Las de `generate_debris`, `compute_attitude` y `compute_apparent_magnitude`.
+- Las de `generate_target_model`, `compute_attitude` y `compute_apparent_magnitude`.
 """
 function compute_targets_photometry(env, data, sun_dir)
     photometry_data = Dict{Tuple{Symbol,Symbol}, NamedTuple}()
@@ -174,7 +174,7 @@ function compute_targets_photometry(env, data, sun_dir)
     no_context = (camera_mount = nothing, objective_names = nothing, trajectories = nothing)
 
     for obj_name in env.obj_keys
-        debris = generate_debris(env.obj_shape[obj_name])          # malla, áreas y ópticas
+        debris = generate_target_model(env.obj_shape[obj_name])    # malla, áreas y ópticas
         spec = bind_attitude(env.obj_attitude[obj_name], no_context)   # los objetivos no tienen cámara
         attitude = compute_attitude(spec, data[obj_name], sun_dir)
         obj_attitude[obj_name] = attitude.DCM_b2i

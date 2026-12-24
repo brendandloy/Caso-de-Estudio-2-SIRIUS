@@ -80,7 +80,7 @@ function parse_pointing(block::Dict{String,Any}, name::AbstractString)
         w = "$who, '$key'"
         check_keys(sub, POINTING_AXIS_KEYS; who = w)
         haskey(sub, "direction") || error("$w: missing 'direction'.")
-        return getunit(sub, "body_axis", w), parse_direction(sub["direction"], w)
+        return get_unit_vector(sub, "body_axis", w), parse_direction(sub["direction"], w)
     end
 
     b1, d1 = read_axis("primary")

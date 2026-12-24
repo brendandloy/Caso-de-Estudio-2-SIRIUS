@@ -5,17 +5,17 @@
 # generadores aleatorios con semilla de todos los ruidos de la simulación.
 #
 # Funciones:
-#   observer_noise_rngs          : generadores de cada observador (navegación, LOS e imagen)
-#   check_navigation_error_type  : comprueba la clave "navigation_error_type"
-#   nav_err!                     : error "propagated" (inicial, crece al propagarse)
-#   gnss_nav_err!                : error "gnss" (independiente en cada instante)
+#   observer_noise_rngs         : generadores de cada observador (navegación, LOS e imagen)
+#   check_navigation_error_type : comprueba la clave "navigation_error_type"
+#   add_propagated_nav_error!   : error "propagated" (inicial, crece al propagarse)
+#   add_gnss_nav_error!         : error "gnss" (independiente en cada instante)
 #
 # Dependencias: Types.
 # =============================================================================
 
 module NavigationError
 
-export observer_noise_rngs, check_navigation_error_type, nav_err!, gnss_nav_err!
+export observer_noise_rngs, check_navigation_error_type, add_propagated_nav_error!, add_gnss_nav_error!
 
 using ..Types: NoiseRNGs, State, TrajectoryData
 
@@ -46,7 +46,7 @@ function check_navigation_error_type(type)
 end
 
 """
-    nav_err!(objects, obs_keys, obs_pos_sigma, obs_vel_sigma, noise_rngs) -> Nothing
+    add_propagated_nav_error!(objects, obs_keys, obs_pos_sigma, obs_vel_sigma, noise_rngs) -> Nothing
 
 Error de navegación `"propagated"`: añade a `objects`, por cada observador, el objeto
 `nav_<observador>`, cuyo estado inicial es el verdadero más un error gaussiano.
@@ -66,7 +66,7 @@ observador que solo conoce su órbita en el instante inicial.
 # Excepciones
 - `KeyError`: si falta el estado o la σ de algún observador.
 """
-function nav_err!(objects::Dict{Symbol,State}, obs_keys::Vector{Symbol},
+function add_propagated_nav_error!(objects::Dict{Symbol,State}, obs_keys::Vector{Symbol},
                   obs_pos_sigma::Dict{Symbol,SVector{3,Float64}}, obs_vel_sigma::Dict{Symbol,SVector{3,Float64}},
                   noise_rngs::Dict{Symbol,NoiseRNGs})
 
@@ -92,7 +92,7 @@ function nav_err!(objects::Dict{Symbol,State}, obs_keys::Vector{Symbol},
 end
 
 """
-    gnss_nav_err!(data, obs_keys, obs_pos_sigma, obs_vel_sigma, noise_rngs) -> Nothing
+    add_gnss_nav_error!(data, obs_keys, obs_pos_sigma, obs_vel_sigma, noise_rngs) -> Nothing
 
 Error de navegación `"gnss"`: añade a `data`, por cada observador, la trayectoria
 `nav_<observador>`, que es la verdadera más un error gaussiano nuevo en cada instante.
@@ -113,7 +113,7 @@ independientes (en un receptor real, los de instantes cercanos se parecen).
 # Excepciones
 - `KeyError`: si falta la trayectoria o la σ de algún observador.
 """
-function gnss_nav_err!(data::Dict{Symbol,TrajectoryData}, obs_keys::Vector{Symbol},
+function add_gnss_nav_error!(data::Dict{Symbol,TrajectoryData}, obs_keys::Vector{Symbol},
                        obs_pos_sigma::Dict{Symbol,SVector{3,Float64}}, obs_vel_sigma::Dict{Symbol,SVector{3,Float64}},
                        noise_rngs::Dict{Symbol,NoiseRNGs})
     for obs_key in obs_keys

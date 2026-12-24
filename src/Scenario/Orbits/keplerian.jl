@@ -41,12 +41,12 @@ function keplerian_elements(p::AbstractDict, ctx)
     check_keys(p, ("type", ELEMENT_KEYS...); who = "keplerian")
 
     return Dict{String,Any}(
-        "SMA"  => getreq(p, "SMA"),
-        "ECC"  => getreq(p, "ECC"),
-        "INC"  => getreq(p, "INC"),
-        "RAAN" => getreq(p, "RAAN"),
-        "AOP"  => getreq(p, "AOP"),
-        "TA"   => getreq(p, "TA")
+        "SMA"  => get_required(p, "SMA"),
+        "ECC"  => get_required(p, "ECC"),
+        "INC"  => get_required(p, "INC"),
+        "RAAN" => get_required(p, "RAAN"),
+        "AOP"  => get_required(p, "AOP"),
+        "TA"   => get_required(p, "TA")
     )
 end
 

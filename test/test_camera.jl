@@ -148,7 +148,7 @@ const C = CameraSim                    # acceso corto a las funciones internas
         radec = [C.vec_to_radec(corner), C.vec_to_radec(outside)]
         light_sources = DataFrame(ra = first.(radec), dec = last.(radec), mag = [5.0, 5.0])
         config = (intrinsics = cam, mag0 = 8.0, flux0 = 20000.0)
-        kept, pixels = C.sources_in_view(light_sources, SMatrix{3,3,Float64,9}(I), config)
+        kept, pixels = C.light_sources_in_view(light_sources, SMatrix{3,3,Float64,9}(I), config)
         @test acosd(corner[3]) > 10                               # fuera del antiguo cono
         @test nrow(kept) == 1 && (pixels.x[1], pixels.y[1]) == (951, 951)
         @test C.in_sensor(1, 1001, cam) && !C.in_sensor(0, 500, cam) && !C.in_sensor(C.OFF_IMAGE, 500, cam)
@@ -192,9 +192,9 @@ const C = CameraSim                    # acceso corto a las funciones internas
         phot = Dict((:obs, :obj_a) => (is_visible = [true], Vmag = [9.0]),
                     (:obs, :obj_b) => (is_visible = [true], Vmag = [11.0]))
         r_obs = SVector(7000.0, 0.0, 0.0)
-        cat = C.build_debris_catalog(names, trajs, phot, :obs, r_obs, 1, 10.0)
+        cat = C.detected_targets_table(names, trajs, phot, :obs, r_obs, 1, 10.0)
         @test cat.obj_name == [:obj_a] && cat.mag == [9.0]
-        @test nrow(C.build_debris_catalog(names, trajs, phot, :obs, r_obs, 1, 12.0)) == 2
+        @test nrow(C.detected_targets_table(names, trajs, phot, :obs, r_obs, 1, 12.0)) == 2
     end
 
     @testset "Exclusión solar" begin
@@ -267,8 +267,8 @@ const C = CameraSim                    # acceso corto a las funciones internas
 
     @testset "Ruido con semilla" begin
         u = SVector(0.0, 0, 1)
-        @test C.perturb_los(Xoshiro(1), u, 1e-4) == C.perturb_los(Xoshiro(1), u, 1e-4) != u
-        @test C.perturb_los(Xoshiro(1), u, 0.0) == u                 # σ = 0: sin error
+        @test C.add_los_noise(Xoshiro(1), u, 1e-4) == C.add_los_noise(Xoshiro(1), u, 1e-4) != u
+        @test C.add_los_noise(Xoshiro(1), u, 0.0) == u               # σ = 0: sin error
 
         # Misma semilla, misma imagen; otra semilla, otra. Media 100 y varianza 100 + 5² = 125
         function noisy_image(seed)

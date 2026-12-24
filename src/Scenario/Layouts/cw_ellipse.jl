@@ -50,17 +50,17 @@ function cw_ellipse_layout(chief::AbstractDict, layout::AbstractDict, ctx)
     check_keys(layout, ("type", "n", "x_amplitude_km", "y_center_km", "z_amplitude_km",
                         "phase_deg", "z_phase_deg", "include_chief"); who = "cw_ellipse")
 
-    n_members = getreq(layout, "n")
+    n_members = get_required(layout, "n")
     (isinteger(n_members) && n_members >= 1) || error("'cw_ellipse': 'n' must be an integer >= 1 (got $n_members).")
 
-    A  = getreq(layout, "x_amplitude_km")
-    yc = getreq(layout, "y_center_km")
-    B  = getreq(layout, "z_amplitude_km")
+    A  = get_required(layout, "x_amplitude_km")
+    yc = get_required(layout, "y_center_km")
+    B  = get_required(layout, "z_amplitude_km")
     A > 0  || error("'cw_ellipse': 'x_amplitude_km' must be > 0 (got $A).")
     B >= 0 || error("'cw_ellipse': 'z_amplitude_km' must be >= 0 (got $B).")
 
-    phase       = getopt(layout, "phase_deg", 0.0)
-    z_phase     = deg2rad(getopt(layout, "z_phase_deg", 0.0))
+    phase       = get_optional(layout, "phase_deg", 0.0)
+    z_phase     = deg2rad(get_optional(layout, "z_phase_deg", 0.0))
     mean_motion = sqrt(ctx.mu / chief["SMA"]^3)                 # movimiento medio del chief (rad/s)
 
     states = Vector{Float64}[]

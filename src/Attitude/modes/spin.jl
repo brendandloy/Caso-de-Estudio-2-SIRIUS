@@ -68,11 +68,11 @@ function parse_spin(block::Dict{String,Any}, name::AbstractString)
     who = "$name (attitude 'spin')"
     check_keys(block, SPIN_KEYS; who = who)
 
-    w = getnum(block, "w_deg_s", who)
+    w = get_number(block, "w_deg_s", who)
 
     # Sin giro el eje no importa; con giro es obligatorio
     axis = if haskey(block, "w_dir")
-        getunit(block, "w_dir", who)
+        get_unit_vector(block, "w_dir", who)
     else
         w == 0 || error("$who: 'w_dir' is required when 'w_deg_s' ≠ 0.")
         Vec3(1.0, 0.0, 0.0)
@@ -109,7 +109,7 @@ signo que escribió.
 function initial_quaternion(block::Dict{String,Any}, C_bi0, who::AbstractString)
     C_bi0 === nothing && return SVector(1.0, 0.0, 0.0, 0.0)
     if haskey(block, "q")
-        q = SVector{4,Float64}(getvec(block, "q", 4, who))
+        q = SVector{4,Float64}(get_vector(block, "q", 4, who))
         return q / norm(q)
     end
     return dcm_to_quat(C_bi0)

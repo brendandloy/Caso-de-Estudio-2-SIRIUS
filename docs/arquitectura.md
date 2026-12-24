@@ -37,9 +37,9 @@ Dentro de los tres pasos centrales, estas son las funciones de otros módulos qu
 | Paso | Llama a | Módulo |
 |---|---|---|
 | `propagate_scenario` | `propagate` | `Propagator` |
-| | `sun_dir_eci`, `gs_positions` | `Ephemeris` |
-| | `nav_err!`, `gnss_nav_err!` | `NavigationError` |
-| `compute_targets_photometry` | `generate_debris` | `Geometry` |
+| | `sun_dir_eci`, `ground_station_positions_eci` | `Ephemeris` |
+| | `add_propagated_nav_error!`, `add_gnss_nav_error!` | `NavigationError` |
+| `compute_targets_photometry` | `generate_target_model` | `Geometry` |
 | | `compute_attitude` | `Attitude` |
 | | `compute_apparent_magnitude` | `Photometry` |
 | `simulate_observers!` | `compute_attitude`, `camera_dcm_history` | `Attitude` |
@@ -88,13 +88,13 @@ No hay dependencias circulares: `src/SIRIUS.jl` incluye los módulos en orden y 
 | `Simulation` | [`Simulation.jl`](../src/Simulation.jl) | Encadena todos los pasos | `run_spec`, `run_simulation` |
 | `Scenario` | [`Scenario/`](../src/Scenario) | Convierte la spec en el JSON completo | `generate_config_file` |
 | `Config` | [`Config.jl`](../src/Config.jl) | Lee y comprueba el JSON completo | `load_config` |
-| `Ephemeris` | [`Ephemeris.jl`](../src/Ephemeris.jl) | Dirección del Sol y posición de las estaciones de tierra | `sun_dir_eci`, `gs_positions` |
-| `NavigationError` | [`Navigation_error.jl`](../src/Navigation_error.jl) | Semillas del ruido y error con el que cada observador conoce su órbita | `nav_err!`, `gnss_nav_err!` |
+| `Ephemeris` | [`Ephemeris.jl`](../src/Ephemeris.jl) | Dirección del Sol y posición de las estaciones de tierra | `sun_dir_eci`, `ground_station_positions_eci` |
+| `NavigationError` | [`Navigation_error.jl`](../src/Navigation_error.jl) | Semillas del ruido y error con el que cada observador conoce su órbita | `add_propagated_nav_error!`, `add_gnss_nav_error!` |
 | `Outputs` | [`Outputs.jl`](../src/Outputs.jl) | Tablas de resultados y CSV | `export_data_csvs!` |
 | `Propagator` | [`Propagator.jl`](../src/Propagator.jl) | Propaga las órbitas | `propagate` |
 | `Attitude` | [`Attitude/`](../src/Attitude) | Orientación de objetivos, observadores y cámaras | `compute_attitude`, `camera_dcm_history` |
-| `Geometry` | [`Geometry/`](../src/Geometry) | Forma, malla y propiedades ópticas de los objetivos | `generate_debris` |
-| `Visibility` | [`Visibility.jl`](../src/Visibility.jl) | Sombra, línea de visión y posición aparente del Sol y la Tierra | `shadow_function`, `losECI` |
+| `Geometry` | [`Geometry/`](../src/Geometry) | Forma, malla y propiedades ópticas de los objetivos | `generate_target_model` |
+| `Visibility` | [`Visibility.jl`](../src/Visibility.jl) | Sombra, línea de visión y posición aparente del Sol y la Tierra | `shadow_function`, `has_line_of_sight` |
 | `Photometry` | [`Photometry.jl`](../src/Photometry.jl) | Magnitud de cada objetivo | `compute_apparent_magnitude` |
 | `CameraSim` | [`Camera/`](../src/Camera) | Proyección, estrellas, ruido, imagen y medidas LOS | `camera_sim!` |
 | `Visualization` | [`Visualization.jl`](../src/Visualization.jl) | Órbitas en 3D | `setup_scene`, `add_orbit!` |

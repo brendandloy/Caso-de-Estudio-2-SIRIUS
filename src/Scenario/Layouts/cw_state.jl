@@ -56,7 +56,7 @@ function cw_state_layout(chief::AbstractDict, layout::AbstractDict, ctx)
     states = Vector{Float64}[]
     for (k, s) in enumerate(raw)
         check_keys(s, CW_STATE_KEYS; who = "cw_state (state $k)")
-        push!(states, [getreq(s, key) for key in CW_STATE_KEYS])    # orden [x y z vx vy vz]
+        push!(states, [get_required(s, key) for key in CW_STATE_KEYS])  # orden [x y z vx vy vz]
     end
 
     return cw_members(chief, states, layout, ctx; who = "cw_state")

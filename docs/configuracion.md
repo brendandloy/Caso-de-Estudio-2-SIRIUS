@@ -104,7 +104,7 @@ Obligatorio en los objetivos. Lleva `type` y, opcionalmente, sus medidas en metr
 - **Sin medidas** (`{"type": "cylinder"}`): se sortean el tamaño, según la clase de la última columna, y las proporciones.
 - **`{"type": "random"}`:** se sortean la clase de objeto, la forma y las medidas según la [población real](modelos.md#modelo-de-población).
 
-El JSON generado contiene las medidas ya sorteadas. Los paneles solares y los modelos STP/STL/OBJ están [pendientes](pendientes.md#forma-de-los-objetivos). Detalle: `?parse_shape`, `?resolve_shape`, `?generate_debris`.
+El JSON generado contiene las medidas ya sorteadas. Los paneles solares y los modelos STP/STL/OBJ están [pendientes](pendientes.md#forma-de-los-objetivos). Detalle: `?parse_shape`, `?resolve_shape`, `?generate_target_model`.
 
 ## Cámara: `camera_config`
 

@@ -13,7 +13,7 @@ module Geometry
 #
 # Scripts que contiene:
 #   Geometry.jl   : este archivo; tipo ShapeSpec, registro de formas, lectura del
-#                   bloque, sorteo (resolve_shape), ópticas y generate_debris
+#                   bloque, sorteo (resolve_shape), ópticas y generate_target_model
 #   Meshes.jl     : mallas (prisma, esfera, cilindro, cono, fragmento) y normales
 #   Population.jl : modelo de población (clases de ESA, tamaños) para los sorteos
 #   shapes/       : un archivo por forma: sphere, prism, plate, cylinder, cone,
@@ -61,24 +61,24 @@ module Geometry
 #
 # Unidades: medidas del bloque en m; mallas en km y áreas en km² (las de la fotometría).
 # Dependencias: Parameters (parámetros maestros de la forma) y JSONUtils (lectores de
-# bloques todict, check_keys, getnum, get_or_draw_seed), que deben estar cargados antes.
+# bloques to_dict, check_keys, get_number, get_or_draw_seed), que deben estar cargados antes.
 # =============================================================================
 
-export ShapeSpec, DebrisModel, register_shape!, shape_block, parse_shape, parse_member_shape
-export resolve_shape, char_length, generate_debris
+export ShapeSpec, TargetModel, register_shape!, shape_block, parse_shape, parse_member_shape
+export resolve_shape, char_length, generate_target_model
 
 using ..Parameters
-using ..JSONUtils: todict, check_keys, getnum, get_or_draw_seed   # mismos lectores de bloques que la actitud
+using ..JSONUtils: to_dict, check_keys, get_number, get_or_draw_seed  # mismos lectores de bloques que la actitud
 
 using LinearAlgebra
 using Random
 using Statistics
 
 """
-    DebrisModel
+    TargetModel
 
 Modelo de un objetivo que recibe la fotometría: forma, facetas en ejes cuerpo y
-propiedades ópticas. Lo crea `generate_debris`.
+propiedades ópticas. Lo crea `generate_target_model`.
 
 Por qué existe: con un tipo con campos fijos, Julia conoce el tipo de cada campo
 (antes era un `Dict{Symbol,Any}`) y la fotometría lee `debris.normals` en vez de
@@ -91,7 +91,7 @@ Por qué existe: con un tipo con campos fijos, Julia conoce el tipo de cada camp
 - `C_abs`, `C_spec`, `C_diff`: coeficientes de absorción, reflexión especular y difusa.
 - `alpha::Float64`: exponente especular del modelo de Phong.
 """
-struct DebrisModel
+struct TargetModel
     shape_name::Symbol
     dims_m::Dict{String,Float64}
     char_length_m::Float64
@@ -256,7 +256,7 @@ shape_block(Dict("shape" => Dict("type" => "random")), "deb")     # Dict("type" 
 ```
 """
 function shape_block(entry, name::AbstractString)
-    e = todict(entry)
+    e = to_dict(entry)
     haskey(e, "shape") || error(
         "Objective '$name': missing 'shape' block (e.g. \"shape\": {\"type\": \"random\"} or " *
         "\"shape\": {\"type\": \"cylinder\", \"radius_m\": 1.5, \"height_m\": 8.0}).")
@@ -293,7 +293,7 @@ parse_shape(Dict("type" => "cylinder", "radius_m" => 1.5, "height_m" => 8.0, "se
 ```
 """
 function parse_shape(raw_block, name::AbstractString)
-    block = todict(raw_block)
+    block = to_dict(raw_block)
     type = String(block["type"])
     who = "Objective '$name' (shape '$type')"
     type == "random" && error("$who: a 'random' shape must be resolved first (resolve_shape).")
@@ -308,7 +308,7 @@ function parse_shape(raw_block, name::AbstractString)
     # Medidas positivas y comprobaciones propias de la forma
     dims = Dict{String,Float64}()
     for k in entry.dims
-        v = getnum(block, k, who)
+        v = get_number(block, k, who)
         v > 0 || error("$who: '$k' must be > 0 (got $v).")
         dims[k] = v
     end
@@ -359,7 +359,7 @@ resolve_shape(Dict("type" => "random"), "deb1"; seed = 42)
 ```
 """
 function resolve_shape(raw_block, name::AbstractString; seed::Integer)
-    block = todict(raw_block)
+    block = to_dict(raw_block)
     type = String(block["type"])
     who = "Objective '$name' (shape '$type')"
     rng = MersenneTwister(seed)
@@ -439,7 +439,7 @@ char_length(s::ShapeSpec) = shape_entry(s.type).lc(s.dims_m)
 # -----------------------------------------------------------------------------
 
 """
-    generate_debris(spec::ShapeSpec) -> DebrisModel
+    generate_target_model(spec::ShapeSpec) -> TargetModel
 
 Genera el modelo de un objetivo para la fotometría: malla en ejes cuerpo, normales
 y áreas de las facetas, coeficientes ópticos y exponente especular `alpha`. Todo lo
@@ -450,32 +450,32 @@ spec da siempre el mismo objeto.
 - `spec::ShapeSpec`: forma validada (`parse_shape` o `parse_member_shape`).
 
 # Devuelve
-- `DebrisModel` (ver `?DebrisModel`).
+- `TargetModel` (ver `?TargetModel`).
 
 # Excepciones
-- Las de la malla de la forma (p. ej. `calculateNormals` si fuera degenerada).
+- Las de la malla de la forma (p. ej. `facet_normals` si fuera degenerada).
 
 # Ejemplo
 ```julia
 spec = parse_shape(Dict("type" => "sphere", "radius_m" => 0.5, "seed" => 1), "deb")
-d = generate_debris(spec)
+d = generate_target_model(spec)
 d.total_area            # ≈ 4π (0.5e-3)² km²
 ```
 """
-function generate_debris(spec::ShapeSpec)
+function generate_target_model(spec::ShapeSpec)
     entry = shape_entry(spec.type)
     rng = MersenneTwister(spec.seed)
 
     # Malla en km (unidades de la fotometría) y facetas en ejes cuerpo
     dims_km = Dict{String,Float64}(k => 1e-3 * v for (k, v) in spec.dims_m)
     V, F = entry.mesh(dims_km, rng)
-    normals, areas, total_area = calculateNormals(V, F)
+    normals, areas, total_area = facet_normals(V, F)
 
     # Propiedades ópticas y exponente especular (Phong), con la misma semilla
     Cabs, Cspec, Cdiff = entry.optics(rng, spec.dims_m)
     alpha = max(0.1, 1.2 + 0.1 * randn(rng))
 
-    return DebrisModel(Symbol(spec.type), copy(spec.dims_m), entry.lc(spec.dims_m), spec.seed,
+    return TargetModel(Symbol(spec.type), copy(spec.dims_m), entry.lc(spec.dims_m), spec.seed,
                        normals, areas, total_area, Cabs, Cspec, Cdiff, alpha)
 end
 

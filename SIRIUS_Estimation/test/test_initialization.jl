@@ -37,9 +37,9 @@ end
                            3.0 => [:obs_a, :obs_c], 10.0 => [:obs_a, :obs_b, :obs_c]))
 
     @testset "Triangulación" begin
-        @test triangulate_rso_position(full, full.measurements_by_time[0.0], 0.0) ≈ A rtol = 1e-10
-        @test triangulate_rso_position(full, full.measurements_by_time[10.0], 10.0) ≈ rso_position(10.0) rtol = 1e-10
-        @test_throws ErrorException triangulate_rso_position(full, full.measurements_by_time[1.0], 1.0)
+        @test triangulate_target_position(full, full.measurements_by_time[0.0], 0.0) ≈ A rtol = 1e-10
+        @test triangulate_target_position(full, full.measurements_by_time[10.0], 10.0) ≈ rso_position(10.0) rtol = 1e-10
+        @test_throws ErrorException triangulate_target_position(full, full.measurements_by_time[1.0], 1.0)
     end
 
     @testset "Estado inicial (interpolación cuadrática exacta)" begin

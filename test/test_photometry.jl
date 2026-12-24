@@ -27,7 +27,7 @@ const PHOT_CFG = (phi_sun = 455.0,)
 const C_SPEC, C_DIFF, AREA_KM2 = 0.3, 0.5, 1e-6      # placa de 1 m² (1e-6 km²)
 
 # Placa de una faceta con normal `normal` (ejes cuerpo)
-plate(normal) = DebrisModel(:plate, Dict{String,Float64}(), 1.0, 0, reshape(collect(normal), 3, 1),
+plate(normal) = TargetModel(:plate, Dict{String,Float64}(), 1.0, 0, reshape(collect(normal), 3, 1),
                             [AREA_KM2], AREA_KM2, 0.2, C_SPEC, C_DIFF, 1.2)
 
 """
@@ -40,7 +40,7 @@ Por qué existe: todas las pruebas usan la misma geometría y solo cambian la
 distancia, la posición del objetivo o su actitud.
 
 # Argumentos
-- `debris::DebrisModel`: objetivo.
+- `debris::TargetModel`: objetivo.
 - `d::Real`: distancia observador-objetivo (km).
 - `r_obj`: posición del objetivo en ECI (km); por defecto, en GEO del lado del Sol.
 - `dcm`: DCM cuerpo -> ECI del objetivo; por defecto, la identidad.

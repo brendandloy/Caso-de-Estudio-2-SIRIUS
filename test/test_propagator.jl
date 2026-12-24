@@ -65,7 +65,7 @@ end
 
     @testset "Coherencia con Constants" begin
         # J2_EARTH (inclinación SSO del generador) es -C20 de la tabla del propagador
-        C, _ = Propagator.load_coefs_n4()
+        C, _ = Propagator.load_gravity_coefficients()
         @test J2_EARTH == -C[3, 1]
     end
 end

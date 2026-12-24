@@ -3,7 +3,7 @@
 #
 # Núcleo del generador: convierte una spec en el JSON completo de escenario.
 # Se incluye desde Scenario.jl, por lo que comparte su espacio de nombres
-# (ve getreq, getopt, lookup, los registros, etc.).
+# (ve get_required, get_optional, lookup, los registros, etc.).
 #
 # Constantes:
 #   ELEMENT_KEYS, DEFAULT_TEMPLATE, DEFAULT_MEMBER_FIELDS, SPEC_KEYS, FREE_KEY_BLOCKS,

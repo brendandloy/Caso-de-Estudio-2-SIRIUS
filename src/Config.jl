@@ -7,7 +7,7 @@
 # Funciones:
 #   parse_arguments                       : argumentos de la línea de comandos
 #   load_config                           : JSON completo -> configuración de la simulación
-#   camera_settings, parse_objectives!,
+#   camera_settings, parse_targets!,
 #   parse_observers!                      : lectura de cada sección
 #   print_config_summary                  : resumen en la terminal
 #
@@ -97,7 +97,7 @@ function load_config(path::AbstractString)
     cfg = JSON3.read(read(path, String))
 
     objects = Dict{Symbol, State}()                 # estado inicial de objetivos y observadores (ECI)
-    objectives = parse_objectives!(objects, cfg.objectives)
+    objectives = parse_targets!(objects, cfg.objectives)
     observers = parse_observers!(objects, cfg.observers)
     stations_llh = Dict{Symbol, GroundStationLLH}(
         Symbol(name) => GroundStationLLH(s.lat, s.lon, s.h) for (name, s) in cfg.stations_llh)
@@ -138,7 +138,7 @@ camera_settings(cfg) = merge(NamedTuple(cfg.camera_config), (
     image_generation_flag            = Bool(cfg.image_generation_flag)))
 
 """
-    parse_objectives!(objects, entries) -> NamedTuple
+    parse_targets!(objects, entries) -> NamedTuple
 
 Lee la sección `objectives` del JSON: añade a `objects` el estado inicial de cada
 objetivo (clave `obj_<nombre>`) y valida sus bloques `attitude` y `shape`.
@@ -155,7 +155,7 @@ Por qué existe: separa la lectura de cada sección de `load_config`.
 # Excepciones
 - Las de `parse_member_attitude` y `parse_member_shape` (bloques ausentes o no válidos).
 """
-function parse_objectives!(objects::Dict{Symbol,State}, entries)
+function parse_targets!(objects::Dict{Symbol,State}, entries)
     member_keys = Symbol[]                          # claves en el orden del JSON
     attitude = Dict{Symbol, AttitudeSpec}()         # actitud de cada objetivo (modo + parámetros)
     shape = Dict{Symbol, ShapeSpec}()               # forma de cada objetivo (tipo + medidas + semilla)

@@ -21,7 +21,7 @@ export compute_apparent_magnitude
 
 using ..Types
 using ..Visibility      # función de sombra y línea de visión
-using ..Geometry: DebrisModel
+using ..Geometry: TargetModel
 
 using LinearAlgebra
 using StaticArrays
@@ -41,7 +41,7 @@ se guarda en las medidas LOS.
 # Argumentos
 - `obs_traj::TrajectoryData`, `obj_traj::TrajectoryData`: trayectorias (ECI, km).
 - `sun_dir::Vector{SVector{3,Float64}}`: dirección del Sol en ECI en cada instante.
-- `debris::DebrisModel`: facetas y propiedades ópticas del objetivo (`generate_debris`).
+- `debris::TargetModel`: facetas y propiedades ópticas del objetivo (`generate_target_model`).
 - `phot_cfg`: `photometry_config` (usa `phi_sun`).
 - `DCM_t::Vector{SMatrix{3,3,Float64,9}}`: DCM cuerpo -> ECI del objetivo en cada instante.
 
@@ -54,7 +54,7 @@ se guarda en las medidas LOS.
 - Ninguna propia; las trayectorias, `sun_dir` y `DCM_t` deben tener la misma longitud.
 """
 function compute_apparent_magnitude(obs_traj::TrajectoryData, obj_traj::TrajectoryData, sun_dir::Vector{SVector{3,Float64}},
-    debris::DebrisModel, phot_cfg, DCM_t::Vector{SMatrix{3,3,Float64,9}})
+    debris::TargetModel, phot_cfg, DCM_t::Vector{SMatrix{3,3,Float64,9}})
 
     N = length(obs_traj.t)
 
@@ -109,7 +109,7 @@ reflexión (`_phong_model`).
 # Argumentos
 - `r_obs`, `r_obj`: posiciones en ECI (km); `u_sun`: dirección del Sol en ECI.
 - `u_n_eci::Matrix{Float64}`: normales de las facetas en ECI (3 × M).
-- `debris::DebrisModel`, `phot_cfg`: como en `compute_apparent_magnitude`.
+- `debris::TargetModel`, `phot_cfg`: como en `compute_apparent_magnitude`.
 
 # Devuelve
 - `(Vmag, shadow_fraction, is_eclipsed, is_occluded, is_visible)`.
@@ -118,11 +118,11 @@ reflexión (`_phong_model`).
 - Ninguna.
 """
 @inline function _compute_apparent_magnitude_epoch(r_obs::SVector{3,Float64}, r_obj::SVector{3,Float64},
-    u_sun::SVector{3,Float64}, u_n_eci, debris::DebrisModel, phot_cfg)
+    u_sun::SVector{3,Float64}, u_n_eci, debris::TargetModel, phot_cfg)
 
     ν = shadow_function(r_obj, u_sun)
     is_eclipsed = ν <= 0.0                            # umbra
-    has_los = losECI(r_obs, r_obj)
+    has_los = has_line_of_sight(r_obs, r_obj)
     is_occluded = !has_los
 
     if is_eclipsed || is_occluded
@@ -166,7 +166,7 @@ bucle sin arrays temporales, en el mismo orden que la ecuación.
 - `d::Float64`: distancia observador-objetivo (km).
 - `u_n::Matrix{Float64}`: normales de las facetas en ECI (3 × M).
 - `u_sun`, `u_obs`: direcciones unitarias del objetivo al Sol y al observador (ECI).
-- `debris::DebrisModel`: áreas (km²), `C_spec`, `C_diff` y `alpha`.
+- `debris::TargetModel`: áreas (km²), `C_spec`, `C_diff` y `alpha`.
 - `phot_cfg`: `photometry_config` (usa `phi_sun`).
 
 # Devuelve
@@ -176,7 +176,7 @@ bucle sin arrays temporales, en el mismo orden que la ecuación.
 - Ninguna.
 """
 function _phong_model(d::Float64, u_n, u_sun::SVector{3,Float64}, u_obs::SVector{3,Float64},
-    debris::DebrisModel, phot_cfg)
+    debris::TargetModel, phot_cfg)
 
     TOL = 1e-9
     F_tot = 0.0                                       # flujo total (sin dividir aún por d²)

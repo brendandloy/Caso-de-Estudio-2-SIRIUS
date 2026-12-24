@@ -110,7 +110,7 @@ estrellas no pasan por ella. Con actitud constante, devolver el mismo objeto per
 usando la imagen de fondo precalculada en los instantes sin Tierra.
 
 # Argumentos
-- `field`: campo estelar (`sources_in_view`), o `nothing`.
+- `field`: campo estelar (`light_sources_in_view`), o `nothing`.
 - `r_obs::SVector{3,Float64}`: posición del observador en ECI (km).
 - `C_ci::AbstractMatrix`: DCM ECI -> cámara; `cam::CameraIntrinsics`.
 

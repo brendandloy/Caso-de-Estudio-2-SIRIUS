@@ -6,9 +6,9 @@
 # Trasladado de scripts/Kalman_RSO.jl de SIRIUS sin cambiar las fórmulas.
 #
 # Funciones:
-#   triangulate_rso_position : posición del RSO con dos o más LOS simultáneas
-#   init_state_guess         : x₀ = [r₀; v₀] con tres instantes triangulados
-#   build_initial_covariance : P₀ diagonal
+#   triangulate_target_position : posición del RSO con dos o más LOS simultáneas
+#   init_state_guess            : x₀ = [r₀; v₀] con tres instantes triangulados
+#   build_initial_covariance    : P₀ diagonal
 #
 # Unidades: km, km/s, s; ECI.
 # Dependencias: Inputs (KalmanInputs), LinearAlgebra, StaticArrays.
@@ -16,14 +16,14 @@
 
 module Initialization
 
-export triangulate_rso_position, init_state_guess, build_initial_covariance
+export triangulate_target_position, init_state_guess, build_initial_covariance
 
 using LinearAlgebra
 using StaticArrays
 using ..Inputs
 
 """
-    triangulate_rso_position(inputs, measurements, t) -> SVector{3,Float64}
+    triangulate_target_position(inputs, measurements, t) -> SVector{3,Float64}
 
 Posición del RSO (km, ECI) en `t` a partir de dos o más LOS simultáneas: resuelve
 por mínimos cuadrados r = r_obs,i + λᵢ ρ̂ᵢ, con incógnitas r y las distancias λᵢ,
@@ -32,7 +32,7 @@ usando las posiciones medidas de los observadores.
 # Excepciones
 - `ErrorException`: si hay menos de dos medidas.
 """
-function triangulate_rso_position(inputs::KalmanInputs, measurements, t::Float64)
+function triangulate_target_position(inputs::KalmanInputs, measurements, t::Float64)
     length(measurements) >= 2 || error("At least 2 measurements are required for triangulation.")
 
     n_lines = length(measurements)
@@ -78,7 +78,7 @@ v₀ = −(h₁+h₂)/(h₁h₂)·r₀ + h₂/(h₁(h₂−h₁))·r₁ − h₁
 """
 function init_state_guess(inputs::KalmanInputs, t::Float64)
     measurements0 = inputs.measurements_by_time[t]
-    r0 = triangulate_rso_position(inputs, measurements0, t)
+    r0 = triangulate_target_position(inputs, measurements0, t)
 
     measurement_epochs = sort(collect(keys(inputs.measurements_by_time)))
 
@@ -92,7 +92,7 @@ function init_state_guess(inputs::KalmanInputs, t::Float64)
 
         if length(measurements_j) >= 2
             push!(valid_times, tj)
-            push!(valid_positions, triangulate_rso_position(inputs, measurements_j, tj))
+            push!(valid_positions, triangulate_target_position(inputs, measurements_j, tj))
 
             length(valid_times) == 2 && break
         end

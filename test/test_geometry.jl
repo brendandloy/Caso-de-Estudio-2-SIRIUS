@@ -4,7 +4,7 @@
 # Pruebas del módulo Geometry: mallas (áreas frente a sus valores analíticos,
 # normales sin NaN, envolvente convexa), longitud característica y ejes cuerpo,
 # lectura y validación del bloque "shape", sorteo con el modelo de población
-# (reproducibilidad, L_c mínima, proporciones de clases) y generate_debris.
+# (reproducibilidad, L_c mínima, proporciones de clases) y generate_target_model.
 #
 # Uso (desde la raíz del repositorio):
 #   julia --project=. test/test_geometry.jl
@@ -32,20 +32,20 @@ extents(V) = vec(maximum(V, dims = 1) .- minimum(V, dims = 1))
     @testset "Mallas: áreas analíticas" begin
         r = 2.0
         V, F = G.sphere_mesh(r, 20, 20)
-        n, _, Atot = G.calculateNormals(V, F)
+        n, _, Atot = G.facet_normals(V, F)
         @test size(F, 1) == 720                         # 17 bandas × 40 + 2 casquetes × 20
         @test !any(isnan, n)                            # sin triángulos degenerados en los polos
         @test isapprox(Atot, 4π * r^2; rtol = 0.03)     # poliedro inscrito: algo menos que 4πr²
 
         V, F = G.cube_vertices_faces(1.0, 2.0, 3.0)
-        @test G.calculateNormals(V, F)[3] ≈ 2 * (2 + 6 + 3)
+        @test G.facet_normals(V, F)[3] ≈ 2 * (2 + 6 + 3)
 
         R, h = 1.0, 2.0
-        _, _, Atot = G.calculateNormals(G.hollow_cone(R, h)...)
+        _, _, Atot = G.facet_normals(G.hollow_cone(R, h)...)
         @test isapprox(Atot, π * R * hypot(R, h); rtol = 0.01)            # cono sin base
         rt = 0.4
         V, F = G.hollow_cone(R, h; top_radius = rt)
-        _, _, Atot = G.calculateNormals(V, F)
+        _, _, Atot = G.facet_normals(V, F)
         @test size(F, 1) == 100
         @test isapprox(Atot, π * (R + rt) * hypot(R - rt, h); rtol = 0.01) # tronco sin bases
         @test_throws ErrorException G.hollow_cone(R, h; top_radius = R)
@@ -59,7 +59,7 @@ extents(V) = vec(maximum(V, dims = 1) .- minimum(V, dims = 1))
 
         for Lc in (1e-4, 3e-4, 5e-4)                    # 0.1, 0.3 y 0.5 m en km
             V, F = G.random_fragment(Lc; rng = MersenneTwister(1))
-            n, _, Atot = G.calculateNormals(V, F)
+            n, _, Atot = G.facet_normals(V, F)
             e = extents(V)
             @test mean(e) ≈ Lc rtol = 1e-10              # L_c = (X + Y + Z)/3
             @test issorted(e; rev = true)                # ejes principales: x mayor, z menor
@@ -149,14 +149,14 @@ extents(V) = vec(maximum(V, dims = 1) .- minimum(V, dims = 1))
         @test w.fragment / sum(values(w)) > 0.9
     end
 
-    @testset "generate_debris: todas las formas" begin
+    @testset "generate_target_model: todas las formas" begin
         for type in vcat(sort!(collect(keys(G.SHAPES))), "random"), seed in 1:5
             s = parse_shape(resolve_shape(Dict("type" => type), "deb"; seed = seed), "deb")
-            d = generate_debris(s)
+            d = generate_target_model(s)
             @test !any(isnan, d.normals) && d.total_area > 0
             @test size(d.normals, 2) == length(d.areas)
             @test d.C_spec + d.C_diff <= 1 + 1e-12
-            @test generate_debris(s).areas == d.areas                  # misma semilla, mismo objeto
+            @test generate_target_model(s).areas == d.areas            # misma semilla, mismo objeto
         end
     end
 end

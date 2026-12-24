@@ -32,7 +32,7 @@ module Scenario
 # módulo Attitude (src/Attitude/), el mismo que usa el simulador.
 # Lo mismo con la forma: el bloque "shape" lo resuelve y valida el módulo Geometry.
 #
-# Dependencias: Constants (MU_EARTH, R_EARTH, J2_EARTH, OMEGA_EARTH), Transformations (theta0_from_utc),
+# Dependencias: Constants (MU_EARTH, R_EARTH, J2_EARTH, OMEGA_EARTH), Transformations (initial_earth_rotation_angle),
 # Attitude (parse_attitude, attitude_block, bind_attitude, camera_mount_block,
 # parse_camera_mount) y Geometry (shape_block, resolve_shape),
 # que deben estar cargados antes
@@ -47,7 +47,7 @@ export register_orbit!, register_pattern!, register_layout!
 using ..Constants          # MU_EARTH, R_EARTH (km), J2_EARTH, OMEGA_EARTH (rad/s), TROPICAL_YEAR_DAYS
 using ..Parameters: RANDOM_LEO_ALTITUDE_RANGE_KM, CW_MAX_ECC, CW_MAX_RATIO, TLE_MAX_DAYS   # parámetros maestros
 using ..JSONUtils: check_keys, get_or_draw_seed, read_json, deep_merge!   # validación de claves y semillas, común a todos los módulos
-using ..Transformations: theta0_from_utc, kepler_to_cartesian   # misma rotación terrestre (ERA) que el simulador
+using ..Transformations: initial_earth_rotation_angle, kepler_to_cartesian  # misma rotación terrestre (ERA) que el simulador
 using ..Attitude: parse_attitude, attitude_block, bind_attitude   # bloque "attitude" de objetivos y observadores
 using ..Attitude: camera_mount_block, parse_camera_mount          # bloque "camera_mount" de los observadores
 using ..Geometry: shape_block, resolve_shape, char_length, parse_shape   # bloque "shape" de los objetivos
@@ -113,19 +113,19 @@ end
 # -----------------------------------------------------------------------------
 
 # Lee un parámetro obligatorio como Float64; error claro si falta
-getreq(p::AbstractDict, key::AbstractString) =
+get_required(p::AbstractDict, key::AbstractString) =
     haskey(p, key) ? Float64(p[key]) : error("Missing required parameter '$key'.")
 
 # Lee un parámetro opcional como Float64; devuelve `default` si falta
-getopt(p::AbstractDict, key::AbstractString, default::Real) =
+get_optional(p::AbstractDict, key::AbstractString, default::Real) =
     haskey(p, key) ? Float64(p[key]) : Float64(default)
 
 """
-    getint(p, key) -> Int
+    get_integer(p, key) -> Int
 
 Lee un parámetro obligatorio que debe ser un número entero.
 
-Por qué existe: JSON no distingue entre `3` y `3.0` y `getreq` devuelve siempre
+Por qué existe: JSON no distingue entre `3` y `3.0` y `get_required` devuelve siempre
 Float64; esta función exige que el valor sea entero (admite `3` y `3.0`, rechaza `3.5`).
 
 # Argumentos
@@ -140,12 +140,12 @@ Float64; esta función exige que el valor sea entero (admite `3` y `3.0`, rechaz
 
 # Ejemplo
 ```julia
-getint(Dict("planes" => 3.0), "planes")      # 3
-getint(Dict("planes" => 2.5), "planes")      # error: Parameter 'planes' must be an integer (got 2.5).
+get_integer(Dict("planes" => 3.0), "planes")  # 3
+get_integer(Dict("planes" => 2.5), "planes")  # error: Parameter 'planes' must be an integer (got 2.5).
 ```
 """
-function getint(p::AbstractDict, key::AbstractString)
-    x = getreq(p, key)
+function get_integer(p::AbstractDict, key::AbstractString)
+    x = get_required(p, key)
     isinteger(x) || error("Parameter '$key' must be an integer (got $x).")
     return Int(x)
 end

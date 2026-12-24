@@ -61,7 +61,7 @@ en la PSF (α ≈ 0 en sensores reales).
 
 # Argumentos
 - `img::Matrix{Float64}`: imagen (ny × nx); se modifica.
-- `pixels::NamedTuple`: `(x, y, flux)` de las fuentes (`sources_in_view`).
+- `pixels::NamedTuple`: `(x, y, flux)` de las fuentes (`light_sources_in_view`).
 - `cam::CameraIntrinsics`: intrínsecos.
 - `fwhm_deg::Real`: FWHM de la PSF (°).
 
@@ -230,7 +230,7 @@ Por qué existe: es lo mismo con actitud constante (una vez) y variable (en cada
 
 # Argumentos
 - `img::Matrix{Float64}`: imagen (ny × nx); se modifica.
-- `star_field`: salida de `sources_in_view`.
+- `star_field`: salida de `light_sources_in_view`.
 - `config`: `camera_config` (usa `intrinsics`, `fwhm_deg`, `background_level`).
 
 # Devuelve
@@ -256,7 +256,7 @@ Por qué existe: con actitud constante el campo estelar se pinta una sola vez y 
 cada instante se copia, en lugar de recalcularlo.
 
 # Argumentos
-- `star_field`: salida de `sources_in_view`, o `nothing` si la actitud cambia.
+- `star_field`: salida de `light_sources_in_view`, o `nothing` si la actitud cambia.
 - `config`: `camera_config` (resolución, `intrinsics`, `fwhm_deg`, `background_level`).
 
 # Devuelve

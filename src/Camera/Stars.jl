@@ -67,7 +67,7 @@ function setup_star_field(C_ci::AbstractVector, outdir::AbstractString, config)
     is_static = all(C -> C == C_ci[1], C_ci)                   # actitud constante en ECI
     needs_stars = config.image_generation_flag || config.star_csv_flag
 
-    field = is_static && needs_stars ? sources_in_view(stars_all, C_ci[1], config) : nothing
+    field = is_static && needs_stars ? light_sources_in_view(stars_all, C_ci[1], config) : nothing
     field !== nothing && config.star_csv_flag &&
         CSV.write(joinpath(outdir, "observed_star_catalog.csv"), star_catalog_rows(field))
 
@@ -97,7 +97,7 @@ constante y variable.
 - `config`: `camera_config`.
 
 # Devuelve
-- El campo estelar (`sources_in_view`), o `nothing` si no hacen falta estrellas. Con actitud
+- El campo estelar (`light_sources_in_view`), o `nothing` si no hacen falta estrellas. Con actitud
   constante y sin estrellas tapadas, es el mismo objeto que `sky.field`.
 
 # Excepciones
@@ -108,7 +108,7 @@ function frame_star_field!(star_catalog::DataFrame, sky, C_ci::AbstractMatrix, r
     sky.needs_stars || return nothing
     cam = config.intrinsics
     sky.is_static && return hide_stars_behind_earth(sky.field, r_obs, C_ci, cam)
-    field = hide_stars_behind_earth(sources_in_view(sky.stars_all, C_ci, config), r_obs, C_ci, cam)
+    field = hide_stars_behind_earth(light_sources_in_view(sky.stars_all, C_ci, config), r_obs, C_ci, cam)
     if config.star_csv_flag
         rows = star_catalog_rows(field)
         insertcols!(rows, 1, :image_name => fill(image_name, nrow(rows)))   # primera columna: imagen

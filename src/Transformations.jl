@@ -1,6 +1,6 @@
 module Transformations
 
-export elementary_dcm, θ_g, rotate_z, angle_between_deg, boresight_eci, llh_to_ecef, kepler_to_cartesian, theta0_from_utc
+export elementary_dcm, earth_rotation_angle, rotate_z, angle_between_deg, boresight_eci, llh_to_ecef, kepler_to_cartesian, initial_earth_rotation_angle
 
 using ..Constants
 using ..Types
@@ -8,7 +8,7 @@ using ..Types
 using LinearAlgebra
 using StaticArrays
 
-@inline function θ_g(θ₀::Float64, t::Float64)
+@inline function earth_rotation_angle(θ₀::Float64, t::Float64)
     return θ₀ + OMEGA_EARTH * t
 end
 
@@ -110,7 +110,7 @@ kepler_to_cartesian(elements::Dict{String}) =
     kepler_to_cartesian((; (Symbol(k) => elements[k] for k in ("SMA", "ECC", "INC", "RAAN", "AOP", "TA"))...))
 
 
-function theta0_from_utc(jd::Float64)
+function initial_earth_rotation_angle(jd::Float64)
     era = 2π*(0.7790572732640 + 1.00273781191135448*(jd - JD_J2000))
     return mod(era, 2π)
 end

@@ -26,10 +26,10 @@ track(t, r, v) = StateTrack(t, SVector{3,Float64}.(r), SVector{3,Float64}.(v))
         @test err_r[1, :] == [3.0, 4.0, 0.0]
         @test err_r[2, :] == [0.0, 0.0, -1.0]
 
-        pos_km, vel_m_s = compute_module(err_r, err_v)
+        pos_km, vel_m_s = error_magnitudes(err_r, err_v)
         @test pos_km ≈ [5.0, 1.0]
         @test vel_m_s ≈ [5.0, 0.0]                    # 0,005 km/s = 5 m/s
-        @test_throws ErrorException compute_module(zeros(2, 2), zeros(2, 3))
+        @test_throws ErrorException error_magnitudes(zeros(2, 2), zeros(2, 3))
 
         P_hist = [Matrix(Diagonal(fill(k^2, 6))) for k in 1.0:3.0]
         sigma_r, sigma_v = extract_component_sigmas(P_hist, [2, 3])

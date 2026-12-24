@@ -55,10 +55,10 @@ function leo_elements(p::AbstractDict, ctx)
     return Dict{String,Any}(
         "SMA"  => sma,
         "ECC"  => ecc,
-        "INC"  => getreq(p, "INC"),
-        "RAAN" => getreq(p, "RAAN"),
-        "AOP"  => get_aop(p, ecc),
-        "TA"   => getreq(p, "TA")
+        "INC"  => get_required(p, "INC"),
+        "RAAN" => get_required(p, "RAAN"),
+        "AOP"  => argument_of_perigee(p, ecc),
+        "TA"   => get_required(p, "TA")
     )
 end
 

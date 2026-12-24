@@ -12,7 +12,7 @@
 #   sphere_mesh               : esfera UV con un vértice en cada polo
 #   cylinder_mesh             : cilindro cerrado (lateral + dos tapas)
 #   hollow_cone               : superficie lateral de un cono o de un tronco de cono
-#   calculateNormals          : normales unitarias hacia fuera y áreas de los triángulos
+#   facet_normals             : normales unitarias hacia fuera y áreas de los triángulos
 #   generate_points_in_sphere : puntos uniformes dentro de la esfera unidad
 #   convex_hull               : envolvente convexa de una nube de puntos pequeña
 #   principal_axes            : rota una nube de puntos a sus ejes principales
@@ -86,7 +86,7 @@ los triángulos que los tocan tienen área nula y normal NaN.
 
 # Devuelve
 - `V::Matrix{Float64}` (Nv × 3) con los vértices y `F::Matrix{Int}` (Nf × 3) con los
-  triángulos. La orientación de cada normal la fija `calculateNormals`.
+  triángulos. La orientación de cada normal la fija `facet_normals`.
 
 # Excepciones
 - `ErrorException`: si `nθ < 3` o `nφ < 3`.
@@ -219,7 +219,7 @@ está en `z = 0` y la menor (o el vértice) en `z = height`. No incluye bases: s
 superficies abiertas (decisión confirmada con el tutor).
 
 Solo se mallan las caras exteriores: unas caras "interiores" con los mismos vértices
-duplicarían la superficie, porque `calculateNormals` las orienta hacia fuera, y el
+duplicarían la superficie, porque `facet_normals` las orienta hacia fuera, y el
 modelo de Phong no calcula ocultaciones entre caras.
 
 Antes el radio superior del tronco se sorteaba aquí dentro (base / k, k entre 2 y 10);
@@ -280,7 +280,7 @@ function hollow_cone(base_radius::Real, height::Real; top_radius::Real = 0.0)
 end
 
 """
-    calculateNormals(V, F) -> (normals, areas, tot_area)
+    facet_normals(V, F) -> (normals, areas, tot_area)
 
 Normales unitarias y áreas de los triángulos de una malla. Cada normal se orienta
 hacia fuera respecto al centroide de los vértices (válido para cuerpos convexos o
@@ -303,10 +303,10 @@ indefinida) se descartan con un aviso, para que no aparezcan normales NaN.
 # Ejemplo
 ```julia
 V, F = cube_vertices_faces(1.0, 1.0, 1.0)
-normals, areas, A = calculateNormals(V, F)      # 12 triángulos, A = 6.0
+normals, areas, A = facet_normals(V, F)         # 12 triángulos, A = 6.0
 ```
 """
-function calculateNormals(V::AbstractMatrix{<:Real}, F::AbstractMatrix{<:Integer})
+function facet_normals(V::AbstractMatrix{<:Real}, F::AbstractMatrix{<:Integer})
     M = size(F, 1)
     normals = zeros(Float64, 3, M)
     areas = zeros(Float64, M)
@@ -348,8 +348,8 @@ function calculateNormals(V::AbstractMatrix{<:Real}, F::AbstractMatrix{<:Integer
     end
 
     n_degenerate = count(!, is_valid)
-    n_degenerate == M && error("calculateNormals: all $M triangles are degenerate.")
-    n_degenerate > 0 && @warn "calculateNormals: $n_degenerate degenerate triangle(s) (zero area) discarded."
+    n_degenerate == M && error("facet_normals: all $M triangles are degenerate.")
+    n_degenerate > 0 && @warn "facet_normals: $n_degenerate degenerate triangle(s) (zero area) discarded."
 
     return normals[:, is_valid], areas[is_valid], sum(areas[is_valid])
 end
@@ -400,7 +400,7 @@ es un triángulo y no se duplica.
 - `P::AbstractMatrix{<:Real}`: puntos (N × 3), N ≥ 4, no coplanares.
 
 # Devuelve
-- `Matrix{Int}` (Nf × 3): triángulos de la envolvente (la orientación la fija `calculateNormals`).
+- `Matrix{Int}` (Nf × 3): triángulos de la envolvente (la orientación la fija `facet_normals`).
 
 # Excepciones
 - `ErrorException`: si hay menos de 4 puntos o no se encuentra ninguna cara (puntos coplanares).

@@ -73,18 +73,18 @@ cam = camera_intrinsics(Dict("resolution_x" => 1024, "resolution_y" => 1024,
 ```
 """
 function camera_intrinsics(camera_config)
-    block = todict(camera_config)
+    block = to_dict(camera_config)
     who = "camera_config"
-    nx, ny = (getnum(block, k, who) for k in ("resolution_x", "resolution_y"))
+    nx, ny = (get_number(block, k, who) for k in ("resolution_x", "resolution_y"))
     (isinteger(nx) && isinteger(ny) && nx > 0 && ny > 0) ||
         error("$who: 'resolution_x' and 'resolution_y' must be positive integers.")
-    fx, fy = getnum(block, "fx_px", who), getnum(block, "fy_px", who)
+    fx, fy = get_number(block, "fx_px", who), get_number(block, "fy_px", who)
     (fx > 0 && fy > 0) || error("$who: 'fx_px' and 'fy_px' must be > 0 (got $fx, $fy).")
 
     # Punto principal: por defecto, el centro del sensor con píxeles desde 1
-    u0 = get(block, "u0_px", nothing) === nothing ? (nx + 1) / 2 : getnum(block, "u0_px", who)
-    v0 = get(block, "v0_px", nothing) === nothing ? (ny + 1) / 2 : getnum(block, "v0_px", who)
-    skew = haskey(block, "skew_px") ? getnum(block, "skew_px", who) : 0.0
+    u0 = get(block, "u0_px", nothing) === nothing ? (nx + 1) / 2 : get_number(block, "u0_px", who)
+    v0 = get(block, "v0_px", nothing) === nothing ? (ny + 1) / 2 : get_number(block, "v0_px", who)
+    skew = haskey(block, "skew_px") ? get_number(block, "skew_px", who) : 0.0
     k1, k2, k3, p1, p2 = distortion_coeffs(get(block, "distortion", Dict{String,Any}()), "$who.distortion")
     return CameraIntrinsics(Int(nx), Int(ny), fx, fy, u0, v0, skew, k1, k2, k3, p1, p2)
 end
@@ -107,7 +107,7 @@ valores típicos de sensores estelares, 30–45°.
 """
 function sun_exclusion_deg(camera_config)
     who = "camera_config"
-    θ = getnum(todict(camera_config), "sun_exclusion_deg", who)
+    θ = get_number(to_dict(camera_config), "sun_exclusion_deg", who)
     0 <= θ < 180 || error("$who: 'sun_exclusion_deg' must be in [0, 180) (got $θ).")
     return θ
 end
@@ -116,7 +116,7 @@ end
 function distortion_coeffs(d, who::AbstractString)
     d isa AbstractDict || error("$who: must be a block {k1, k2, k3, p1, p2}.")
     check_keys(d, DISTORTION_KEYS; who = who)
-    return Tuple(haskey(d, k) ? getnum(d, k, who) : 0.0 for k in DISTORTION_KEYS)
+    return Tuple(haskey(d, k) ? get_number(d, k, who) : 0.0 for k in DISTORTION_KEYS)
 end
 
 """

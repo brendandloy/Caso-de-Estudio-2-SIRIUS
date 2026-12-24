@@ -62,9 +62,9 @@ function walker_pattern(group::AbstractDict, ctx)
     w = group["walker"]
     check_keys(w, ("total", "planes", "phasing", "spread"); who = "walker")
 
-    T = getint(w, "total")
-    P = getint(w, "planes")
-    F = getint(w, "phasing")
+    T = get_integer(w, "total")
+    P = get_integer(w, "planes")
+    F = get_integer(w, "phasing")
 
     P >= 1     || error("'walker': 'planes' must be >= 1 (got $P).")
     T >= P     || error("'walker': 'total' ($T) must be >= 'planes' ($P).")

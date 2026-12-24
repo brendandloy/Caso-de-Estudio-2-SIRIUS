@@ -88,7 +88,7 @@ function parse_direction(x, who::AbstractString)
             "$who: unknown direction '$x'. Use one of $(join(DIRECTION_NAMES, ", ")) (optionally with '-') or an ECI vector [x, y, z].")
         return (kind = Symbol(name), sign = sgn, vec = zero(SVector{3,Float64}))
     end
-    v = getunit(Dict{String,Any}("direction" => x), "direction", who)
+    v = get_unit_vector(Dict{String,Any}("direction" => x), "direction", who)
     return (kind = :inertial, sign = 1.0, vec = v)
 end
 

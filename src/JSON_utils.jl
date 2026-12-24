@@ -8,11 +8,11 @@
 # Funciones:
 #   read_json        : archivo JSON -> Dict{String,Any}
 #   deep_merge!      : fusión recursiva de diccionarios
-#   todict           : objeto JSON3 -> Dict{String,Any} / Vector{Any}, recursivo
+#   to_dict          : objeto JSON3 -> Dict{String,Any} / Vector{Any}, recursivo
 #   check_keys       : rechaza claves no admitidas (y las calculadas por el tipo)
-#   getnum           : número obligatorio y finito
-#   getvec           : vector numérico obligatorio de n componentes
-#   getunit          : vector de 3 componentes normalizado
+#   get_number       : número obligatorio y finito
+#   get_vector       : vector numérico obligatorio de n componentes
+#   get_unit_vector  : vector de 3 componentes normalizado
 #   get_or_draw_seed : semilla del bloque o una nueva sorteada (con aviso)
 #
 # Dependencias: ninguna del proyecto; se incluye antes que Attitude.
@@ -20,7 +20,7 @@
 
 module JSONUtils
 
-export read_json, deep_merge!, todict, check_keys, getnum, getvec, getunit, get_or_draw_seed
+export read_json, deep_merge!, to_dict, check_keys, get_number, get_vector, get_unit_vector, get_or_draw_seed
 
 using JSON3
 using LinearAlgebra
@@ -95,7 +95,7 @@ function deep_merge!(base::AbstractDict, over::AbstractDict)
 end
 
 """
-    todict(x)
+    to_dict(x)
 
 Convierte recursivamente un objeto JSON en tipos base de Julia: diccionarios a
 `Dict{String,Any}` y vectores a `Vector{Any}`.
@@ -114,12 +114,12 @@ generador con `Dict{String,Any}`. Así los modos leen siempre el mismo tipo.
 
 # Ejemplo
 ```julia
-todict(JSON3.read("{\\"type\\": \\"spin\\"}"))     # Dict{String,Any}("type" => "spin")
+to_dict(JSON3.read("{\\"type\\": \\"spin\\"}"))    # Dict{String,Any}("type" => "spin")
 ```
 """
-function todict(x)
-    x isa AbstractDict   && return Dict{String,Any}(String(k) => todict(v) for (k, v) in x)
-    x isa AbstractVector && return Any[todict(v) for v in x]
+function to_dict(x)
+    x isa AbstractDict   && return Dict{String,Any}(String(k) => to_dict(v) for (k, v) in x)
+    x isa AbstractVector && return Any[to_dict(v) for v in x]
     return x
 end
 
@@ -166,7 +166,7 @@ function check_keys(block::AbstractDict, allowed; who::AbstractString, computed 
 end
 
 """
-    getnum(block, key, who) -> Float64
+    get_number(block, key, who) -> Float64
 
 Lee un número obligatorio de un bloque.
 
@@ -181,7 +181,7 @@ Lee un número obligatorio de un bloque.
 # Excepciones
 - `ErrorException`: si falta, no es un número o no es finito.
 """
-function getnum(block::AbstractDict, key::AbstractString, who::AbstractString)
+function get_number(block::AbstractDict, key::AbstractString, who::AbstractString)
     haskey(block, key) || error("$who: missing '$key'.")
     x = block[key]
     (x isa Real && !(x isa Bool)) || error("$who: '$key' must be a number (got $(repr(x))).")
@@ -190,7 +190,7 @@ function getnum(block::AbstractDict, key::AbstractString, who::AbstractString)
 end
 
 """
-    getvec(block, key, n, who) -> Vector{Float64}
+    get_vector(block, key, n, who) -> Vector{Float64}
 
 Lee un vector numérico obligatorio de `n` componentes.
 
@@ -206,7 +206,7 @@ Lee un vector numérico obligatorio de `n` componentes.
 # Excepciones
 - `ErrorException`: si falta, no es un vector de `n` números o tiene valores no finitos.
 """
-function getvec(block::AbstractDict, key::AbstractString, n::Int, who::AbstractString)
+function get_vector(block::AbstractDict, key::AbstractString, n::Int, who::AbstractString)
     haskey(block, key) || error("$who: missing '$key'.")
     v = block[key]
     (v isa AbstractVector && length(v) == n && all(x -> x isa Real && !(x isa Bool), v)) ||
@@ -217,7 +217,7 @@ function getvec(block::AbstractDict, key::AbstractString, n::Int, who::AbstractS
 end
 
 """
-    getunit(block, key, who) -> SVector{3,Float64}
+    get_unit_vector(block, key, who) -> SVector{3,Float64}
 
 Lee un vector de 3 componentes y lo normaliza.
 
@@ -232,8 +232,8 @@ Lee un vector de 3 componentes y lo normaliza.
 # Excepciones
 - `ErrorException`: si falta, no tiene 3 componentes o su norma es cero.
 """
-function getunit(block::AbstractDict, key::AbstractString, who::AbstractString)
-    v = SVector{3,Float64}(getvec(block, key, 3, who))
+function get_unit_vector(block::AbstractDict, key::AbstractString, who::AbstractString)
+    v = SVector{3,Float64}(get_vector(block, key, 3, who))
     n = norm(v)
     n > 0 || error("$who: '$key' has zero norm.")
     return v / n

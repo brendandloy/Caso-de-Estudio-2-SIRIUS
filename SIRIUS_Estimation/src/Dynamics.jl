@@ -36,15 +36,15 @@ using LinearAlgebra
 using StaticArrays
 using SIRIUS.Parameters: PROPAGATOR_RELTOL, PROPAGATOR_ABSTOL
 using SIRIUS.Parameters: PROPAGATOR_INITIAL_STEP_S, PROPAGATOR_MIN_STEP_S, PROPAGATOR_MAX_STEP_S
-using SIRIUS.Transformations: theta0_from_utc
-using SIRIUS.Propagator: load_coefs_n4, accel_earth_perturbations
+using SIRIUS.Transformations: initial_earth_rotation_angle
+using SIRIUS.Propagator: load_gravity_coefficients, accel_earth_perturbations
 using ..OrbitStates
 
 """
     PropagationModel(C, S, theta0)
 
 Lo que necesita `propagate_state`: coeficientes no normalizados `C`, `S`
-(índice `[n+1, m+1]`, ver `?load_coefs_n4`) y ángulo de rotación terrestre en
+(índice `[n+1, m+1]`, ver `?load_gravity_coefficients`) y ángulo de rotación terrestre en
 la fecha inicial `theta0` (rad). Con `C = S = 0` la dinámica es de dos cuerpos.
 """
 struct PropagationModel
@@ -60,8 +60,8 @@ Modelo de propagación del filtro para una simulación que empieza en `init_date
 (UTC): coeficientes EGM2008 hasta grado 4 y θ₀ de esa fecha.
 """
 function build_propagation_model(init_date::DateTime)
-    C, S = load_coefs_n4()
-    theta0 = theta0_from_utc(datetime2julian(init_date))
+    C, S = load_gravity_coefficients()
+    theta0 = initial_earth_rotation_angle(datetime2julian(init_date))
     return PropagationModel(C, S, theta0)
 end
 
