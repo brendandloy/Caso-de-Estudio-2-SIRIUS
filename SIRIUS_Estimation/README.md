@@ -146,20 +146,22 @@ La covarianza sigue siendo demasiado pequeña. El error queda fuera de la regió
 
 ### Monte Carlo
 
-`ejemplo_kalman.json` con 20 ejecuciones, `base_seed = 20260819` y el estado en posición y velocidad (22/12/2026). El filtro converge en las 80 ejecuciones:
+`ejemplo_kalman.json` con 20 ejecuciones, `base_seed = 20260819` y la configuración por defecto, con el estado en equinocciales (24/12/2026). El filtro converge en 79 de las 80 ejecuciones; la que falla usa dos cámaras. Media de las que convergen:
 
 | Cámaras | RMS de posición (desviación) | RMS de velocidad | Convergencia en velocidad |
 |---|---|---|---|
-| 2 | 1079 m (489 m) | 4,9 m/s | 74 s |
-| 3 | 483 m (274 m) | 2,6 m/s | 44 s |
-| 4 | 464 m (278 m) | 2,5 m/s | 43 s |
-| 5 | 364 m (241 m) | 2,3 m/s | 29 s |
+| 2 | 1009 m (508 m) | 4,8 m/s | 75 s |
+| 3 | 687 m (399 m) | 3,7 m/s | 51 s |
+| 4 | 635 m (374 m) | 3,5 m/s | 53 s |
+| 5 | 346 m (202 m) | 2,5 m/s | 30 s |
 
-La mejora grande es pasar de 2 a 3 cámaras. La diferencia entre 3 y 4 está dentro de la dispersión entre ejecuciones.
+El error baja sobre todo al pasar de 2 a 3 cámaras y de 4 a 5, cuando se duplica la separación entre los extremos (de 36 a 71 km a lo largo de la traza y de 34 a 68 km en dirección radial). La diferencia entre 3 y 4 no es significativa.
+
+Con el estado en posición y velocidad y los mismos ruidos, el resultado es el mismo con cinco cámaras (350 m). Con dos, el error es unos 150 m menor (2,5 veces el error típico de la diferencia). Las equinocciales no mejoran un arco corto como este: su ventaja está en los [huecos largos sin medidas](#seis-horas-sin-medidas-ejemplo_kalman_largojson).
 
 ![Error de posición y velocidad según el número de cámaras](../docs/images/montecarlo.png)
 
-*Media y desviación típica del error en las 20 ejecuciones.*
+*Media y desviación típica del error en las ejecuciones que convergen.*
 
 ## Estructura
 
