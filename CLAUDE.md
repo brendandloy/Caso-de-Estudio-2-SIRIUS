@@ -25,7 +25,7 @@ Simulador de imágenes de objetos residentes en el espacio (RSOs) captados por c
   - `Parameters.jl`: valores que cambian el modelo o los resultados y que se podrían querer ajustar (rangos de sorteo, límites de validez de un modelo, resolución de mallas, tolerancias o pasos de un integrador).
   - Junto a su función: tolerancias que solo protegen un cálculo (evitar dividir por ≈ 0, aceptar el redondeo de un dato escrito a mano), listas de claves del JSON, registros de plugins y marcadores.
 - Rutas siempre relativas a la raíz (`DATA_DIR`, `@__DIR__`), nunca absolutas.
-- Las claves del JSON son la interfaz con el usuario: no se renombran sin avisar, porque rompen las specs.
+- Las claves del JSON y las columnas de los CSV se pueden renombrar si mejoran, avisando antes. En la misma tanda se corrigen las specs, las pruebas, `SIRIUS_Estimation` y la documentación.
 - Ampliaciones con el patrón de registro existente (`register_attitude!`, `register_shape!`, `register_orbit!`...): un archivo nuevo por modo, forma u órbita.
 
 ### Funciones
@@ -44,19 +44,21 @@ Simulador de imágenes de objetos residentes en el espacio (RSOs) captados por c
 
 ### Documentación
 - Cabecera al inicio de cada módulo y script: qué hace, funciones o archivos que contiene, dependencias y cualquier convenio relevante.
-- `function ... end`: docstring justo encima de `function`, sin líneas en blanco (para `?nombre`), con:
+- Idioma: nombres del código y mensajes de error, en inglés; docstrings, comentarios y documentación, en español.
+- `function ... end`: docstring justo encima de `function`, sin líneas en blanco (para `?nombre`). Corto: solo lo que no se deduce de la firma, sin apartados vacíos (nada de «Excepciones: Ninguna»). Con:
   1. Firma y descripción en una o dos frases.
-  2. `Por qué existe`: para qué se usa y por qué es una función aparte (una o dos líneas; se omite si es evidente).
-  3. `# Argumentos` (tipo, unidades, sistema de referencia), `# Devuelve`, `# Excepciones`.
+  2. `Por qué existe`: para qué se usa y por qué es una función aparte, solo si no es evidente (una línea).
+  3. `# Argumentos`, `# Devuelve` y `# Excepciones`, solo si aportan algo. Las unidades, el sistema de referencia y los convenios se indican siempre.
   4. `# Ejemplo` solo en funciones públicas o con convenios que se puedan confundir (cuaterniones, DCM, signos); máximo 2–3 líneas.
   5. Si aplica: ecuación del modelo y su referencia (p. ej. M&G (2000) ec. 3.29; Porras, *Attitude Kinematics*, diap. 49).
 - Sintaxis compacta (`f(x) = ...`): comentario de una o dos líneas si es un helper interno y obvio; docstring corto (firma, una o dos frases, unidades) si se usa desde otro archivo o lleva un convenio.
+- En las funciones largas o con física, un comentario por paso: qué hace y por qué.
 - Comentarios de una o dos líneas que expliquen el porqué, las unidades y los convenios; no repitan lo que el código ya dice.
 
 ### Pruebas y reproducibilidad
 - Cada módulo de `src/` tiene su `test/test_<módulo>.jl` con casos analíticos calculados a mano (nunca datos reales); se añade a `TEST_FILES` de `runtests.jl`.
 - Una corrección de bug va con el test que lo detecta (primero el test, que debe fallar; después el arreglo).
-- Todo lo aleatorio con semilla (`get_or_draw_seed`): misma spec y semilla, mismo resultado.
+- Todo lo aleatorio con semilla (`get_or_draw_seed` en el generador, `observer_noise_rngs` en la simulación): misma spec y semilla, mismo resultado. Nunca `rand()` ni `randn()` sin su generador.
 - Optimizar solo tras medir (`scripts/benchmark.jl`, `Profile`) y sin perder claridad. `@inbounds` solo con longitudes comprobadas.
 
 ## Cómo trabajar
@@ -88,7 +90,7 @@ Simulador de imágenes de objetos residentes en el espacio (RSOs) captados por c
 
 ## Commits
 
-El título y la descripción se dan en bloques de código separados, para copiarlos por separado en los dos campos de GitHub Desktop.
+Si Claude trabaja en la nube, hace un commit por tanda con esta plantilla en una rama y abre una pull request por bloque de tandas; Brendan la prueba en Windows y hace el merge. Si trabaja en el ordenador de Brendan, los commits los hace Brendan: el título y la descripción se dan en bloques de código separados, para copiarlos por separado en los dos campos de GitHub Desktop.
 
 Título y descripción para GitHub Desktop:
 
