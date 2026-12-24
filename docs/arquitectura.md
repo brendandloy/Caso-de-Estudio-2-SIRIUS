@@ -90,7 +90,7 @@ No hay dependencias circulares: `src/SIRIUS.jl` incluye los módulos en orden y 
 | `Geometry` | [`Geometry/`](../src/Geometry) | Forma, malla y propiedades ópticas de los objetivos | `generate_debris` |
 | `Visibility` | [`Visibility.jl`](../src/Visibility.jl) | Sombra, línea de visión y posición aparente del Sol y la Tierra | `shadow_function`, `losECI` |
 | `Photometry` | [`Photometry.jl`](../src/Photometry.jl) | Magnitud de cada objetivo | `compute_apparent_magnitude` |
-| `CameraSim` | [`Camera_sim.jl`](../src/Camera_sim.jl) | Proyección, estrellas, ruido, imagen y medidas LOS | `camera_sim!` |
+| `CameraSim` | [`Camera/`](../src/Camera) | Proyección, estrellas, ruido, imagen y medidas LOS | `camera_sim!` |
 | `Visualization` | [`Visualization.jl`](../src/Visualization.jl) | Órbitas en 3D | `setup_scene`, `add_orbit!` |
 | `Transformations` | [`Transformations.jl`](../src/Transformations.jl) | Cambios de sistema de referencia y elementos orbitales | `kepler_to_cartesian` |
 | `Integrators` | [`Integrators.jl`](../src/Integrators.jl) | Integrador de paso fijo | `runge_kutta_4` |

@@ -8,6 +8,7 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 #### Cambiado
 - Las pruebas y `scripts/generate_config.jl` cargan el paquete entero con `using SIRIUS`, en lugar de incluir a mano los archivos de `src/` que necesitaban. Se ejecutan igual que antes.
 - Funciones repetidas en varios módulos, ahora escritas una sola vez: `read_json` y `deep_merge!` en `JSONUtils` (las usan el generador y el Monte Carlo), `elementary_dcm`, `angle_between_deg` y `boresight_eci` en `Transformations`, y `kepler_to_cartesian`, que admite también los elementos en un diccionario. En las formaciones de Clohessy-Wiltshire, los elementos del JSON generado pueden cambiar en la última cifra decimal por el redondeo.
+- `src/Camera_sim.jl` (unas 1.500 líneas) dividido en la carpeta `src/Camera/`: `Camera_sim.jl` (el bucle de la simulación), `Intrinsics.jl`, `Projection.jl`, `Stars.jl`, `Earth.jl`, `Image.jl` y `Measurements.jl`. El módulo sigue siendo `CameraSim` y sus funciones son las mismas.
 
 #### Eliminado
 - Código sin uso de la cámara: los límites en ascensión recta del primer filtro de estrellas, el gradiente del fondo del cielo, la opción de recortar a cero el ruido de lectura y `star_frame`, que repetía `sources_in_view`. Los resultados no cambian.

@@ -15,7 +15,7 @@ Falta validar el valor absoluto de la magnitud y, con una simulación larga, las
 
 ## Pruebas automáticas
 
-Cada módulo tiene un archivo de pruebas que compara sus funciones con casos de solución conocida, por ejemplo una órbita circular o una placa de cara al Sol. Si un cambio en el código estropea algo, la prueba correspondiente falla. En total son 903 comprobaciones, todas superadas con Julia 1.13.
+Cada módulo tiene un archivo de pruebas que compara sus funciones con casos de solución conocida, por ejemplo una órbita circular o una placa de cara al Sol. Si un cambio en el código estropea algo, la prueba correspondiente falla. En total son 910 comprobaciones, todas superadas con Julia 1.13.
 
 | Archivo | Qué comprueba |
 |---|---|
@@ -27,6 +27,7 @@ Cada módulo tiene un archivo de pruebas que compara sus funciones con casos de 
 | `test_photometry.jl` | El brillo de una placa y cómo cambia con la distancia y la penumbra |
 | `test_propagator.jl` | Que la órbita se calcula en los instantes pedidos |
 | `test_scenario.jl` | Que la misma semilla da el mismo escenario, y la inclinación de una órbita heliosíncrona |
+| `test_json_utils.jl` | La lectura de los archivos JSON y la mezcla de dos configuraciones |
 | `test_transformations.jl` | Los cambios entre elementos orbitales, posición y velocidad, y sistemas de referencia |
 | `test_visibility.jl` | Cuándo hay sombra y cuándo la Tierra tapa la vista |
 
