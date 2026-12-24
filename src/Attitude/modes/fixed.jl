@@ -45,7 +45,7 @@ Lee y valida un bloque `attitude` de tipo `fixed`.
 
 # Argumentos
 - `block::Dict{String,Any}`: bloque `attitude`.
-- `name::AbstractString`: miembro que lo usa (p. ej. `"Objective 'deb'"`), para los mensajes de error.
+- `name::AbstractString`: miembro que lo usa (p. ej. `"Target 'target'"`), para los mensajes de error.
 
 # Devuelve
 - `FixedSpec`.
@@ -57,7 +57,7 @@ Lee y valida un bloque `attitude` de tipo `fixed`.
 # Ejemplo
 ```julia
 parse_fixed(Dict{String,Any}("type" => "fixed", "frame" => "LVLH",
-                             "euler_deg" => [0, 30, 0], "sequence" => "321"), "deb")
+                             "euler_deg" => [0, 30, 0], "sequence" => "321"), "target")
 ```
 """
 function parse_fixed(block::Dict{String,Any}, name::AbstractString)

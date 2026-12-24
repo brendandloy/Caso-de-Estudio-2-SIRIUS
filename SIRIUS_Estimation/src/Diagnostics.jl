@@ -133,7 +133,7 @@ function rotate_dop_geometry(dr_list; angle_deg::Float64 = 0.1)
 end
 
 """
-    compute_dop(inputs, measurements, t, r_rso, los_sigma_rad) -> Float64
+    compute_dop(inputs, measurements, t, r_target, los_sigma_rad) -> Float64
 
 DOP de posición (km) de las LOS de un instante: con cada vector observador → RSO
 en acimut β y elevación α, suma la información J = Σ Hᵢ R⁻¹ Hᵢᵀ, con Hᵢ el
@@ -141,14 +141,14 @@ jacobiano de (β, α) respecto a la posición y R = diag(σ²/cos²α, σ²), y 
 √traza(J⁻¹), el error de posición que daría solo la geometría.
 
 # Argumentos
-- `r_rso`: posición prevista del RSO (km, ECI); `los_sigma_rad`: σ de la LOS (rad).
+- `r_target`: posición prevista del RSO (km, ECI); `los_sigma_rad`: σ de la LOS (rad).
 
 # Devuelve
 - `NaN` con menos de dos LOS o si J es casi singular (LOS casi paralelas).
 """
-function compute_dop(inputs::KalmanInputs, measurements, t::Float64, r_rso, los_sigma_rad::Real)
+function compute_dop(inputs::KalmanInputs, measurements, t::Float64, r_target, los_sigma_rad::Real)
     measurements === nothing && return NaN
-    dr_list = SVector{3,Float64}[r_rso - get_observer_position_at_time(inputs, m.obs_name, t) for m in measurements]
+    dr_list = SVector{3,Float64}[r_target - get_observer_position_at_time(inputs, m.observer_name, t) for m in measurements]
     filter!(dr -> norm(dr) > 0.0, dr_list)
     length(dr_list) >= 2 || return NaN
 

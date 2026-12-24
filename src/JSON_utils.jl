@@ -45,7 +45,7 @@ Lee un archivo JSON y lo devuelve como diccionario.
 # Ejemplo
 ```julia
 spec = read_json("config/specs/ejemplo_leo.json")
-keys(spec)        # "scenario", "objectives", "observers"
+keys(spec)        # "scenario", "targets", "observers"
 ```
 """
 function read_json(path::AbstractString)
@@ -148,8 +148,8 @@ impide además fijar a mano un valor que el tipo calcula solo (p. ej. `INC` en u
 
 # Ejemplo
 ```julia
-check_keys(Dict("type" => "spin", "w_deg" => 1), ("type", "w_deg_s"); who = "deb")
-# error: deb: unknown key(s) w_deg. Allowed: type, w_deg_s
+check_keys(Dict("type" => "spin", "w_deg" => 1), ("type", "w_deg_s"); who = "target")
+# error: target: unknown key(s) w_deg. Allowed: type, w_deg_s
 ```
 """
 function check_keys(block::AbstractDict, allowed; who::AbstractString, computed = ())
@@ -261,7 +261,7 @@ siguen la misma regla con la semilla; así se valida y se avisa igual en todos.
 
 # Ejemplo
 ```julia
-get_or_draw_seed(Dict("seed" => 42), "deb"; hint = "to its 'shape' block")   # 42
+get_or_draw_seed(Dict("seed" => 42), "target"; hint = "to its 'shape' block")   # 42
 ```
 """
 function get_or_draw_seed(block::AbstractDict, who::AbstractString; hint::AbstractString)

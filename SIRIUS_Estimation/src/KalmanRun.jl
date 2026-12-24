@@ -109,8 +109,8 @@ function run_kalman(input_dir::AbstractString, config_path::AbstractString, outp
     inputs, truth = load_kalman_inputs(cfg, input_dir)
     history = run_filter(inputs, cfg)
 
-    thresholds = (position_km = cfg.accuracy_threshold_km, velocity_m_s = cfg.velocity_threshold_m_s)
-    truth_track = truth.rso_truth[Symbol("obj_" * cfg.target_rso)]
+    thresholds = (position_km = cfg.position_threshold_km, velocity_m_s = cfg.velocity_threshold_m_s)
+    truth_track = truth.target_truth[Symbol("obj_" * cfg.target)]
     evaluation = evaluate_filter(history, truth_track, inputs.measurements_by_time, thresholds)
 
     print_convergence("Position", evaluation.position_convergence, thresholds.position_km, "km")

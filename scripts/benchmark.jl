@@ -33,8 +33,8 @@ spec_name = splitext(basename(spec_path))[1]
 cfg_path = normpath(joinpath(@__DIR__, "..", "config", "generated", spec_name * ".json"))
 generate_config_file(spec_path, cfg_path)
 env = load_config(cfg_path)
-duration_s = env.Duration_hours * 3600                    # duración de la simulación (s)
-step_s = env.Data_time_step_seconds                       # paso de salida (s)
+duration_s = env.duration_hours * 3600                    # duración de la simulación (s)
+step_s = env.time_step_s                                  # paso de salida (s)
 
 # --- Propagación de todas las órbitas del escenario ---
 propagate(env.objects, env.init_epoch, duration_s, step_s)          # primera vez: compila

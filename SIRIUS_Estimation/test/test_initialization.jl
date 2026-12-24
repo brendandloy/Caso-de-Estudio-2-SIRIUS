@@ -20,15 +20,15 @@ const TIMES = [0.0, 1.0, 3.0, 10.0]
 const A = SVector(100.0, 50.0, 20.0)
 const B = SVector(-2.0, 7.5, 0.3)
 const C = SVector(0.01, -0.02, 0.005)
-rso_position(t) = A + B * t + C * t^2
+target_position(t) = A + B * t + C * t^2
 
-exact_los(obs, t) = LosDatum(t, obs, :obj_deb, normalize(rso_position(t) - OBS[obs]), 8.0)
+exact_los(obs, t) = LosDatum(t, obs, :obj_target, normalize(target_position(t) - OBS[obs]), 8.0)
 
 # Observadores quietos; en t = 1 solo ve obs_a (instante que el arranque debe saltar)
 function toy_inputs(epochs_observers)
     tracks = Dict(name => StateTrack(copy(TIMES), fill(r, length(TIMES)), fill(ZERO3, length(TIMES)))
                   for (name, r) in OBS)
-    by_time = Dict(t => [exact_los(o, t) for o in obs_list] for (t, obs_list) in epochs_observers)
+    by_time = Dict(t => [exact_los(o, t) for o in observer_list] for (t, observer_list) in epochs_observers)
     return KalmanInputs(tracks, Dict{Tuple{Symbol,Symbol},LosTrack}(), by_time)
 end
 
@@ -38,7 +38,7 @@ end
 
     @testset "Triangulación" begin
         @test triangulate_target_position(full, full.measurements_by_time[0.0], 0.0) ≈ A rtol = 1e-10
-        @test triangulate_target_position(full, full.measurements_by_time[10.0], 10.0) ≈ rso_position(10.0) rtol = 1e-10
+        @test triangulate_target_position(full, full.measurements_by_time[10.0], 10.0) ≈ target_position(10.0) rtol = 1e-10
         @test_throws ErrorException triangulate_target_position(full, full.measurements_by_time[1.0], 1.0)
     end
 

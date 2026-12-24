@@ -23,6 +23,19 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
   | `prepare_render_dict`, `prefilter_box` | `compute_pixels_and_flux`, `filter_declination_band` |
   | `getnum`, `getvec`, `getunit`, `getint`, `getreq`, `getopt`, `todict` | `get_number`, `get_vector`, `get_unit_vector`, `get_integer`, `get_required`, `get_optional`, `to_dict` |
   | `triangulate_rso_position`, `compute_module` | `triangulate_target_position`, `error_magnitudes` |
+- El objeto observado se llama siempre `target` y quien lo observa, `observer`, en el código, el JSON y los CSV (antes había `objective`, `obj`, `debris` y `rso`, y `obs`). `r_obs` y `v_obs` se quedan, porque son símbolos de las ecuaciones.
+- Claves del JSON. Una spec con las claves antiguas da error hasta que se cambian:
+
+  | Archivo | Antes | Ahora |
+  |---|---|---|
+  | Spec | `objectives`; `objective` (en `tracking`) | `targets`; `target` |
+  | Spec | `Duration_hours`, `Data_time_step_seconds` | `duration_hours`, `time_step_s` |
+  | Spec | `Vmag_lim`, `sigma_read_noise` | `vmag_limit`, `read_noise_sigma` |
+  | `kalman_config.json` | `target_rso`, `filter_observers`, `max_vmag`, `init_date` | `target`, `observers`, `vmag_limit`, `init_epoch` |
+  | `kalman_config.json` | `accuracy_threshold_km`, `velocity_threshold_ms` | `position_threshold_km`, `velocity_threshold_m_s` |
+  | `mc_config.json` | `ukf_base_config`, `ukf_overrides`, `make_plots` | `kalman_config`, `kalman_overrides`, `plot_results` |
+
+- Los objetivos de las specs de ejemplo se llaman `target…` en lugar de `deb…` o `rso_…`. Las que tienen `seed` conservan las mismas formas y actitudes. En `ejemplo_kalman.json` cambia el orden de los objetivos y, con él, el ruido de cada medida.
 
 ### 2026-12-24 (limpieza del código, bloque 2)
 #### Cambiado

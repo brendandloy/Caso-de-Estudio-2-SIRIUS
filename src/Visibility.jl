@@ -43,7 +43,7 @@ const TOL = 1e-9
 const MAX_PROJECT_DEPTH_KM = 100.0
 
 """
-    shadow_function(r_obj, u_sun) -> Float64
+    shadow_function(r_target, u_sun) -> Float64
 
 Función de sombra ν de la Tierra: fracción del disco solar que ve un punto, de 1
 (iluminado) a 0 (umbra), con valores intermedios en penumbra. Se modela como el solape de
@@ -67,7 +67,7 @@ Por qué existe: el flujo que refleja el objetivo es proporcional a la luz solar
 llega, así que la fotometría lo multiplica por ν (la magnitud aumenta en -2,5 log₁₀ ν).
 
 # Argumentos
-- `r_obj::SVector{3,Float64}`: posición del punto en ECI (km).
+- `r_target::SVector{3,Float64}`: posición del punto en ECI (km).
 - `u_sun::SVector{3,Float64}`: dirección unitaria Tierra -> Sol en ECI.
 
 # Devuelve
@@ -81,12 +81,12 @@ llega, así que la fotometría lo multiplica por ν (la magnitud aumenta en -2,5
 shadow_function(SVector(-7000.0, 0, 0), SVector(1.0, 0, 0))   # 0.0: en el eje de la sombra (umbra)
 ```
 """
-function shadow_function(r_obj::SVector{3,Float64}, u_sun::SVector{3,Float64})
-    r_sun_rel = D_SUN * u_sun - r_obj                  # del punto al Sol
-    d_sun, d_earth = norm(r_sun_rel), norm(r_obj)
+function shadow_function(r_target::SVector{3,Float64}, u_sun::SVector{3,Float64})
+    r_sun_rel = D_SUN * u_sun - r_target               # del punto al Sol
+    d_sun, d_earth = norm(r_sun_rel), norm(r_target)
     a = asin(R_SUN / d_sun)
     b = asin(min(R_EARTH / d_earth, 1.0))
-    c = acos(clamp(-dot(r_obj, r_sun_rel) / (d_earth * d_sun), -1.0, 1.0))
+    c = acos(clamp(-dot(r_target, r_sun_rel) / (d_earth * d_sun), -1.0, 1.0))
 
     c >= a + b && return 1.0                           # sin ocultación
     c <= b - a && return 0.0                           # umbra

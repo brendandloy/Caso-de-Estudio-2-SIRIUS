@@ -282,8 +282,8 @@ sistema de referencia del modo (ECI o LVLH), en las convenciones del T6.
 
 # Ejemplo
 ```julia
-parse_orientation(Dict("euler_deg" => [90, 0, 0], "sequence" => "321"), "deb"; required = true)
-parse_orientation(Dict("q" => [1, 0, 0, 0]), "deb"; required = true)      # identidad
+parse_orientation(Dict("euler_deg" => [90, 0, 0], "sequence" => "321"), "target"; required = true)
+parse_orientation(Dict("q" => [1, 0, 0, 0]), "target"; required = true)      # identidad
 ```
 """
 function parse_orientation(block::AbstractDict, who::AbstractString; required::Bool)

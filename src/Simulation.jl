@@ -75,10 +75,10 @@ function run_simulation(cfg_path::AbstractString, output_path::AbstractString)
     data, sun_dir = propagate_scenario(env)
     env.graphic_display_flag && show_orbits(data)
 
-    photometry_data, obj_attitude = compute_targets_photometry(env, data, sun_dir)
+    photometry_data, target_attitude = compute_targets_photometry(env, data, sun_dir)
     los_data, cam_dcm = simulate_observers!(env, data, photometry_data, sun_dir, output_path)
 
-    geometry = (sun_dir = sun_dir, C_ci = cam_dcm, attitude_b2i = obj_attitude)
+    geometry = (sun_dir = sun_dir, C_ci = cam_dcm, attitude_b2i = target_attitude)
     export_data_csvs!(data, los_data, env, geometry; output_root = output_path)
     println("Execution time: ", time() - t0, " s")
     return nothing
@@ -106,14 +106,14 @@ la fotometría.
 - Las de `propagate` y SPICE (kernels no cargados).
 """
 function propagate_scenario(env)
-    duration_s = env.Duration_hours * 3600                      # duración (s)
-    t_samples = 0.0:env.Data_time_step_seconds:duration_s       # misma malla que propagate
+    duration_s = env.duration_hours * 3600                      # duración (s)
+    t_samples = 0.0:env.time_step_s:duration_s                  # misma malla que propagate
 
     # "propagated": error en el estado inicial, antes de propagar; "gnss": en cada instante, después
     error_type = env.navigation_error_flag ? env.navigation_error_type : "none"
-    error_type == "propagated" && add_propagated_nav_error!(env.objects, env.obs_keys, env.obs_pos_sigma, env.obs_vel_sigma, env.noise_rngs)
-    data = propagate(env.objects, env.init_epoch, duration_s, env.Data_time_step_seconds)
-    error_type == "gnss" && add_gnss_nav_error!(data, env.obs_keys, env.obs_pos_sigma, env.obs_vel_sigma, env.noise_rngs)
+    error_type == "propagated" && add_propagated_nav_error!(env.objects, env.observer_keys, env.observer_position_sigma, env.observer_velocity_sigma, env.noise_rngs)
+    data = propagate(env.objects, env.init_epoch, duration_s, env.time_step_s)
+    error_type == "gnss" && add_gnss_nav_error!(data, env.observer_keys, env.observer_position_sigma, env.observer_velocity_sigma, env.noise_rngs)
 
     merge!(data, ground_station_positions_eci(env.stations_llh, env.init_epoch, t_samples))
     sun_dir = sun_dir_eci.(Ref(utc2et(env.init_epoch)), t_samples)
@@ -161,7 +161,7 @@ las cámaras.
 - `data`, `sun_dir`: salida de `propagate_scenario`.
 
 # Devuelve
-- `(photometry_data, obj_attitude)`: `Dict` (observador, objetivo) -> resultado de
+- `(photometry_data, target_attitude)`: `Dict` (observador, objetivo) -> resultado de
   `compute_apparent_magnitude`, y `Dict` objetivo -> su C_ib (cuerpo -> ECI) en cada instante,
   para `relative_vectors.csv`.
 
@@ -170,21 +170,21 @@ las cámaras.
 """
 function compute_targets_photometry(env, data, sun_dir)
     photometry_data = Dict{Tuple{Symbol,Symbol}, NamedTuple}()
-    obj_attitude = Dict{Symbol, AbstractVector}()
-    no_context = (camera_mount = nothing, objective_names = nothing, trajectories = nothing)
+    target_attitude = Dict{Symbol, AbstractVector}()
+    no_context = (camera_mount = nothing, target_names = nothing, trajectories = nothing)
 
-    for obj_name in env.obj_keys
-        debris = generate_target_model(env.obj_shape[obj_name])    # malla, áreas y ópticas
-        spec = bind_attitude(env.obj_attitude[obj_name], no_context)   # los objetivos no tienen cámara
-        attitude = compute_attitude(spec, data[obj_name], sun_dir)
-        obj_attitude[obj_name] = attitude.DCM_b2i
+    for target_name in env.target_keys
+        target_model = generate_target_model(env.target_shape[target_name])  # malla, áreas y ópticas
+        spec = bind_attitude(env.target_attitude[target_name], no_context)  # los objetivos no tienen cámara
+        attitude = compute_attitude(spec, data[target_name], sun_dir)
+        target_attitude[target_name] = attitude.DCM_b2i
 
-        for obs_name in env.obs_keys
-            photometry_data[(obs_name, obj_name)] = compute_apparent_magnitude(
-                data[obs_name], data[obj_name], sun_dir, debris, env.photometry_config, attitude.DCM_b2i)
+        for observer_name in env.observer_keys
+            photometry_data[(observer_name, target_name)] = compute_apparent_magnitude(
+                data[observer_name], data[target_name], sun_dir, target_model, env.photometry_config, attitude.DCM_b2i)
         end
     end
-    return photometry_data, obj_attitude
+    return photometry_data, target_attitude
 end
 
 """
@@ -217,16 +217,16 @@ function simulate_observers!(env, data, photometry_data, sun_dir, output_path)
     cam_dcm = Dict{Symbol, AbstractVector}()
 
     # Trayectorias de los objetivos por su nombre del JSON (sin "obj_"), para el modo "tracking"
-    obj_trajs = Dict(String(k)[length("obj_")+1:end] => data[k] for k in env.obj_keys)
+    target_trajs = Dict(String(k)[length("obj_")+1:end] => data[k] for k in env.target_keys)
 
-    for obs_name in env.obs_keys
-        C_cb = env.obs_mount[obs_name]                             # montaje de la cámara (cuerpo -> cámara)
-        context = (camera_mount = C_cb, objective_names = keys(obj_trajs), trajectories = obj_trajs)
-        spec = bind_attitude(env.obs_attitude[obs_name], context)
-        C_ci = camera_dcm_history(C_cb, compute_attitude(spec, data[obs_name], sun_dir))   # ECI -> cámara
-        cam_dcm[obs_name] = C_ci
-        camera_sim!(data, los_data, photometry_data, C_ci, sun_dir, obs_name, env.obj_keys, output_path, env.camera_config,
-                    env.noise_rngs[obs_name])
+    for observer_name in env.observer_keys
+        C_cb = env.observer_mount[observer_name]                   # montaje de la cámara (cuerpo -> cámara)
+        context = (camera_mount = C_cb, target_names = keys(target_trajs), trajectories = target_trajs)
+        spec = bind_attitude(env.observer_attitude[observer_name], context)
+        C_ci = camera_dcm_history(C_cb, compute_attitude(spec, data[observer_name], sun_dir))  # ECI -> cámara
+        cam_dcm[observer_name] = C_ci
+        camera_sim!(data, los_data, photometry_data, C_ci, sun_dir, observer_name, env.target_keys, output_path, env.camera_config,
+                    env.noise_rngs[observer_name])
     end
     return los_data, cam_dcm
 end
@@ -267,8 +267,8 @@ function run_spec(spec_path::AbstractString, output_path::Union{AbstractString,N
 
     # Un JSON completo tiene los elementos (SMA...) en cada objetivo; una spec tiene "orbit"/"pattern"
     spec = read_json(spec_path)
-    objs = get(spec, "objectives", Dict{String,Any}())
-    any(o -> o isa AbstractDict && haskey(o, "SMA"), values(objs)) && error(
+    targets = get(spec, "targets", Dict{String,Any}())
+    any(o -> o isa AbstractDict && haskey(o, "SMA"), values(targets)) && error(
         "'$spec_path' is a full scenario JSON, not a spec. Pass the spec from config/specs/ " *
         "(or call run_simulation(path, output_path) to simulate a full JSON).")
 

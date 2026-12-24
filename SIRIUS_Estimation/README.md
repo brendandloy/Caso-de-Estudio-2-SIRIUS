@@ -45,9 +45,9 @@ Los resultados van a `output/montecarlo/<spec>/`, que **se vacía en cada Monte 
 
 | Clave | Significado |
 |---|---|
-| `target_rso` | Objeto cuya órbita se estima |
-| `filter_observers` | Cámaras que se usan |
-| `max_vmag` | Magnitud máxima de las medidas que se aceptan |
+| `target` | Objeto cuya órbita se estima |
+| `observers` | Cámaras que se usan |
+| `vmag_limit` | Magnitud máxima de las medidas que se aceptan |
 | `orbit_state_type` | Variables del estado: `"modified_equinoctial"` (por defecto) o `"cartesian"` |
 | `navigation_error_type`, `observer_position_sigma_km`, `observer_velocity_sigma_km_s` | Error de navegación de los observadores |
 

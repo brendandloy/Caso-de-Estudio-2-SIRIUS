@@ -164,14 +164,14 @@ end
 
 
 """
-    propagate(obj_dict, start_time, sim_time, Δt_out) -> Dict{Symbol,TrajectoryData}
+    propagate(initial_states, start_time, sim_time, Δt_out) -> Dict{Symbol,TrajectoryData}
 
-Propaga cada objeto de `obj_dict` (estado inicial en ECI, km y km/s) desde `start_time`
+Propaga cada objeto de `initial_states` (estado inicial en ECI, km y km/s) desde `start_time`
 (`DateTime`, UTC) durante `sim_time` (s), y guarda su estado cada `Δt_out` (s).
 
 Modelo: gravedad central más los armónicos hasta grado 4 (`?accel_earth_perturbations`).
 """
-function propagate(obj_dict::Dict{Symbol, State}, start_time, sim_time, Δt_out)
+function propagate(initial_states::Dict{Symbol, State}, start_time, sim_time, Δt_out)
     θ₀ = initial_earth_rotation_angle(datetime2julian(start_time))
     C, S = load_gravity_coefficients()
 
@@ -179,7 +179,7 @@ function propagate(obj_dict::Dict{Symbol, State}, start_time, sim_time, Δt_out)
     t_samples = collect(0.0:Δt_out:sim_time)
 
     results = Dict{Symbol, TrajectoryData}()
-    for (name, state) in obj_dict
+    for (name, state) in initial_states
         println("Propagating $name...")
         results[name] = propagate_object(state, t_samples, C, S, θ₀)
     end

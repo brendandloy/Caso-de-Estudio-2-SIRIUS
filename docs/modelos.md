@@ -69,7 +69,7 @@ En `random`, la orientación y el eje son uniformes y |ω| es uniforme entre 0,5
 
 Los dos usan el método TRIAD (Shuster y Oh, 1981): el primer eje se alinea exactamente y el segundo fija el giro. Hay error si las dos direcciones son paralelas en algún instante.
 
-En `tracking`, la cámara apunta según û = (r_obj − r_obs)/|r_obj − r_obs|. **Supuestos:** posiciones reales, no las de navegación; sin tiempo de luz ni aberración (≈ 5″ en LEO, frente a ≈ 95″ por píxel); se apunta al objetivo aunque esté eclipsado u oculto.
+En `tracking`, la cámara apunta según û = (r_target − r_obs)/|r_target − r_obs|. **Supuestos:** posiciones reales, no las de navegación; sin tiempo de luz ni aberración (≈ 5″ en LEO, frente a ≈ 95″ por píxel); se apunta al objetivo aunque esté eclipsado u oculto.
 
 ### DCM → cuaternión
 
@@ -159,7 +159,7 @@ Estrellas del catálogo Hipparcos y RSOs, con PSF gaussiana, fondo, ruido de Poi
 
 ### Magnitud límite
 
-Un RSO con V > `Vmag_lim` no se dibuja ni sale en `debris_positions.csv`, en las medidas LOS ni en `relative_vectors.csv` (`?detected_targets_table`).
+Un RSO con V > `vmag_limit` no se dibuja ni sale en `debris_positions.csv`, en las medidas LOS ni en `relative_vectors.csv` (`?detected_targets_table`).
 
 ### Exclusión solar
 

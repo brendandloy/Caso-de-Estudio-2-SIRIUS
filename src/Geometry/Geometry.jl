@@ -81,8 +81,8 @@ Modelo de un objetivo que recibe la fotometría: forma, facetas en ejes cuerpo y
 propiedades ópticas. Lo crea `generate_target_model`.
 
 Por qué existe: con un tipo con campos fijos, Julia conoce el tipo de cada campo
-(antes era un `Dict{Symbol,Any}`) y la fotometría lee `debris.normals` en vez de
-`debris[:normals]`, con errores claros si un campo no existe.
+(antes era un `Dict{Symbol,Any}`) y la fotometría lee `target_model.normals` en vez de
+`target_model[:normals]`, con errores claros si un campo no existe.
 
 # Campos
 - `shape_name::Symbol`, `dims_m::Dict{String,Float64}`, `char_length_m::Float64`, `seed::Int`.
@@ -252,16 +252,16 @@ la spec) tras comprobar que existe, es un bloque `{...}` y tiene `type`.
 
 # Ejemplo
 ```julia
-shape_block(Dict("shape" => Dict("type" => "random")), "deb")     # Dict("type" => "random")
+shape_block(Dict("shape" => Dict("type" => "random")), "target")     # Dict("type" => "random")
 ```
 """
 function shape_block(entry, name::AbstractString)
     e = to_dict(entry)
     haskey(e, "shape") || error(
-        "Objective '$name': missing 'shape' block (e.g. \"shape\": {\"type\": \"random\"} or " *
+        "Target '$name': missing 'shape' block (e.g. \"shape\": {\"type\": \"random\"} or " *
         "\"shape\": {\"type\": \"cylinder\", \"radius_m\": 1.5, \"height_m\": 8.0}).")
-    e["shape"] isa Dict{String,Any} || error("Objective '$name': 'shape' must be a block {...}.")
-    haskey(e["shape"], "type") || error("Objective '$name': 'shape' block without 'type'.")
+    e["shape"] isa Dict{String,Any} || error("Target '$name': 'shape' must be a block {...}.")
+    haskey(e["shape"], "type") || error("Target '$name': 'shape' block without 'type'.")
     return e["shape"]
 end
 
@@ -289,13 +289,13 @@ de que el objetivo probablemente no se verá en la imagen, pero lo acepta.
 
 # Ejemplo
 ```julia
-parse_shape(Dict("type" => "cylinder", "radius_m" => 1.5, "height_m" => 8.0, "seed" => 1), "deb")
+parse_shape(Dict("type" => "cylinder", "radius_m" => 1.5, "height_m" => 8.0, "seed" => 1), "target")
 ```
 """
 function parse_shape(raw_block, name::AbstractString)
     block = to_dict(raw_block)
     type = String(block["type"])
-    who = "Objective '$name' (shape '$type')"
+    who = "Target '$name' (shape '$type')"
     type == "random" && error("$who: a 'random' shape must be resolved first (resolve_shape).")
     entry = shape_entry(type)
 
@@ -354,14 +354,14 @@ En todos los casos se añade `seed`. El resultado se valida con `parse_shape`.
 
 # Ejemplo
 ```julia
-resolve_shape(Dict("type" => "random"), "deb1"; seed = 42)
+resolve_shape(Dict("type" => "random"), "target1"; seed = 42)
 # Dict("type" => "cylinder", "class" => "rocket_body", "radius_m" => ..., "height_m" => ..., "seed" => 42)
 ```
 """
 function resolve_shape(raw_block, name::AbstractString; seed::Integer)
     block = to_dict(raw_block)
     type = String(block["type"])
-    who = "Objective '$name' (shape '$type')"
+    who = "Target '$name' (shape '$type')"
     rng = MersenneTwister(seed)
     out = Dict{String,Any}()
 
@@ -403,7 +403,7 @@ sortear (`random` o sin medidas, p. ej. un JSON escrito a mano), lo resuelve con
 `seed` o con una nueva que se imprime.
 
 # Argumentos
-- `entry::AbstractDict`: entrada del objetivo en la sección `objectives`.
+- `entry::AbstractDict`: entrada del objetivo en la sección `targets`.
 - `name::AbstractString`: nombre del objetivo, para los mensajes.
 
 # Devuelve
@@ -415,7 +415,7 @@ sortear (`random` o sin medidas, p. ej. un JSON escrito a mano), lo resuelve con
 # Ejemplo
 ```julia
 entry = Dict("SMA" => 7000, "shape" => Dict("type" => "random", "seed" => 3))
-parse_member_shape(entry, "deb")       # ShapeSpec con forma y medidas sorteadas
+parse_member_shape(entry, "target")       # ShapeSpec con forma y medidas sorteadas
 ```
 """
 function parse_member_shape(entry, name::AbstractString)
@@ -424,7 +424,7 @@ function parse_member_shape(entry, name::AbstractString)
     needs_draw = type == "random" || isempty(given_dims(block, shape_entry(type)))
 
     if needs_draw
-        who = "Objective '$name' (shape '$type')"
+        who = "Target '$name' (shape '$type')"
         seed = get_or_draw_seed(block, who; hint = "to its 'shape' block")  # semilla del sorteo
         block = resolve_shape(block, name; seed = seed)
     end
@@ -457,7 +457,7 @@ spec da siempre el mismo objeto.
 
 # Ejemplo
 ```julia
-spec = parse_shape(Dict("type" => "sphere", "radius_m" => 0.5, "seed" => 1), "deb")
+spec = parse_shape(Dict("type" => "sphere", "radius_m" => 0.5, "seed" => 1), "target")
 d = generate_target_model(spec)
 d.total_area            # ≈ 4π (0.5e-3)² km²
 ```

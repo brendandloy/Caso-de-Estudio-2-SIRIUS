@@ -67,7 +67,7 @@ export FOV_PREFILTER_MARGIN, EARTH_ATMOSPHERE_ALTITUDE_KM, EARTH_COVERAGE_GRID_S
 const RANDOM_W_RANGE_DEG_S = (0.5, 5.0)
 
 # Ángulo máximo (°) que gira el cuerpo en un subpaso del RK4 de la cinemática del cuaternión.
-# El paso de salida (Data_time_step_seconds) se divide en n = ⌈|ω|Δt / θ_max⌉ subpasos, así la
+# El paso de salida (time_step_s) se divide en n = ⌈|ω|Δt / θ_max⌉ subpasos, así la
 # precisión no depende de Δt ni de |ω|. Con 1° el error de fase es ≈ 8e-13 rad por subpaso
 # (≈ 3e-10 rad por vuelta completa).
 const ATTITUDE_MAX_STEP_DEG = 1.0

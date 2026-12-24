@@ -3,8 +3,8 @@
 
   "scenario": {
     "init_epoch": "2000-01-01T11:59:28",
-    "Duration_hours": 0.2,
-    "Data_time_step_seconds": 2,
+    "duration_hours": 0.2,
+    "time_step_s": 2,
 
     "navigation_error_flag": true,
     "graphic_display_flag": false,
@@ -13,26 +13,26 @@
     "star_csv_flag": false
   },
 
-  "objectives": {
-    "deb_polar_fwd": {
+  "targets": {
+    "target_polar_fwd": {
       "orbit": {"type": "keplerian", "SMA": 8450.0, "ECC": 0.2, "INC": 90.0, "RAAN": 3.5, "AOP": 0.0, "TA": 357.5},
       "attitude": {"type": "spin", "w_deg_s": 0},
-      "shape": {"type": "prism"}
+      "shape": {"type": "prism", "seed": 1227498173}
     },
-    "deb_polar_rev": {
+    "target_polar_rev": {
       "orbit": {"type": "keplerian", "SMA": 8500.0, "ECC": 0.2, "INC": -90.0, "RAAN": 3.5, "AOP": 0.0, "TA": 335.0},
       "attitude": {"type": "spin", "w_deg_s": 0},
-      "shape": {"type": "prism"}
+      "shape": {"type": "prism", "seed": 3100556598}
     },
     "filter_target": {
       "orbit": {"type": "keplerian", "SMA": 17100.0, "ECC": 0.6, "INC": 55.0, "RAAN": 1.0, "AOP": 0.0, "TA": 359.5},
       "attitude": {"type": "spin", "w_deg_s": 0},
       "shape": {"type": "prism", "x_m": 4.09031, "y_m": 1.79053, "z_m": 4.25771, "seed": 4003874306}
     },
-    "deb_perp": {
+    "target_perp": {
       "orbit": {"type": "keplerian", "SMA": 8500.0, "ECC": 0.2, "INC": 2.5, "RAAN": 270.0, "AOP": 90.0, "TA": 0.0},
       "attitude": {"type": "spin", "w_deg_s": 0},
-      "shape": {"type": "prism"}
+      "shape": {"type": "prism", "seed": 4003874306}
     }
   },
 

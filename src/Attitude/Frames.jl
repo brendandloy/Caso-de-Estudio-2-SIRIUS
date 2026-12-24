@@ -76,8 +76,8 @@ invertirlo) o un vector `[x, y, z]` fijo en ECI.
 
 # Ejemplo
 ```julia
-parse_direction("-sun", "deb")       # (kind = :sun, sign = -1.0, vec = [0, 0, 0])
-parse_direction([0, 0, 2], "deb")    # (kind = :inertial, sign = 1.0, vec = [0, 0, 1])
+parse_direction("-sun", "target")       # (kind = :sun, sign = -1.0, vec = [0, 0, 0])
+parse_direction([0, 0, 2], "target")    # (kind = :inertial, sign = 1.0, vec = [0, 0, 1])
 ```
 """
 function parse_direction(x, who::AbstractString)
@@ -111,7 +111,7 @@ Evalúa una dirección de apuntado en un instante, en ECI.
 
 # Ejemplo
 ```julia
-direction_vector(parse_direction("nadir", "deb"), [7000, 0, 0], [0, 7.5, 0], [1, 0, 0])   # [-1, 0, 0]
+direction_vector(parse_direction("nadir", "target"), [7000, 0, 0], [0, 7.5, 0], [1, 0, 0])   # [-1, 0, 0]
 ```
 """
 function direction_vector(dir, r::AbstractVector, v::AbstractVector, s::AbstractVector)

@@ -46,7 +46,7 @@ Una fila por medida LOS (instante y RSO visible).
 
 - **Medidas** (con `navigation_error_flag: true`): dirección al RSO con ruido, en ejes cámara (`los_cam_*_meas`) y en ECI (`los_eci_*_meas`).
 - **Datos conocidos:** `Vmag` (sin ruido) y dirección del Sol en ECI (`sun_eci_*`).
-- **Referencia verdadera**, solo para validar: posición relativa ρ = r_obj − r_obs en ECI y en ejes cámara (km; `rho_eci_*_true`, `rho_cam_*_true`), distancia, ángulo de fase Sol–objetivo–observador y los cuaterniones del RSO, C_bi (`q_bi_*_true`), y de la cámara, C_ci (`q_ci_*_true`), con el escalar primero y q_η ≥ 0.
+- **Referencia verdadera**, solo para validar: posición relativa ρ = r_target − r_obs en ECI y en ejes cámara (km; `rho_eci_*_true`, `rho_cam_*_true`), distancia, ángulo de fase Sol–objetivo–observador y los cuaterniones del RSO, C_bi (`q_bi_*_true`), y de la cámara, C_ci (`q_ci_*_true`), con el escalar primero y q_η ≥ 0.
 
 La actitud del RSO respecto a la cámara es C_cb = C(q_ci) C(q_bi)ᵀ. Al comparar con una estimación, el signo del cuaternión no cuenta: el error es 2 acos|q_est · q_true|. Detalle: `?build_relative_vectors_df`.
 

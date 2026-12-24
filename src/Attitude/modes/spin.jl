@@ -50,7 +50,7 @@ Lee y valida un bloque `attitude` de tipo `spin`.
 
 # Argumentos
 - `block::Dict{String,Any}`: bloque `attitude`.
-- `name::AbstractString`: miembro que lo usa (p. ej. `"Objective 'deb'"`), para los mensajes de error.
+- `name::AbstractString`: miembro que lo usa (p. ej. `"Target 'target'"`), para los mensajes de error.
 
 # Devuelve
 - `SpinSpec`.
@@ -61,7 +61,7 @@ Lee y valida un bloque `attitude` de tipo `spin`.
 
 # Ejemplo
 ```julia
-parse_spin(Dict{String,Any}("type" => "spin", "w_deg_s" => 2, "w_dir" => [0, 0, 1]), "deb")
+parse_spin(Dict{String,Any}("type" => "spin", "w_deg_s" => 2, "w_dir" => [0, 0, 1]), "target")
 ```
 """
 function parse_spin(block::Dict{String,Any}, name::AbstractString)

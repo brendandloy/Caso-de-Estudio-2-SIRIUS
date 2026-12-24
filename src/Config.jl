@@ -79,10 +79,10 @@ módulos trabaja con los tipos ya validados.
 - `path::AbstractString`: JSON completo (normalmente en `config/generated/`).
 
 # Devuelve
-- `NamedTuple` con los tiempos (`Duration_hours`, `Data_time_step_seconds`,
+- `NamedTuple` con los tiempos (`duration_hours`, `time_step_s`,
   `init_epoch`), los flags, `navigation_error_type`, `camera_config`, `photometry_config`, `objects`
-  (estado inicial de cada miembro), `obj_keys`, `obj_attitude`, `obj_shape`,
-  `obs_keys`, `obs_attitude`, `obs_mount`, `obs_pos_sigma`, `obs_vel_sigma`,
+  (estado inicial de cada miembro), `target_keys`, `target_attitude`, `target_shape`,
+  `observer_keys`, `observer_attitude`, `observer_mount`, `observer_position_sigma`, `observer_velocity_sigma`,
   `noise_rngs` (`observer_noise_rngs`) y `stations_llh`.
 
 # Excepciones
@@ -97,14 +97,14 @@ function load_config(path::AbstractString)
     cfg = JSON3.read(read(path, String))
 
     objects = Dict{Symbol, State}()                 # estado inicial de objetivos y observadores (ECI)
-    objectives = parse_targets!(objects, cfg.objectives)
+    targets = parse_targets!(objects, cfg.targets)
     observers = parse_observers!(objects, cfg.observers)
     stations_llh = Dict{Symbol, GroundStationLLH}(
         Symbol(name) => GroundStationLLH(s.lat, s.lon, s.h) for (name, s) in cfg.stations_llh)
 
     env = (
-        Duration_hours         = cfg.Duration_hours,
-        Data_time_step_seconds = cfg.Data_time_step_seconds,
+        duration_hours         = cfg.duration_hours,
+        time_step_s = cfg.time_step_s,
         init_epoch             = DateTime(cfg.init_epoch),
         navigation_error_flag  = cfg.navigation_error_flag,
         navigation_error_type  = check_navigation_error_type(cfg.navigation_error_type),
@@ -112,15 +112,15 @@ function load_config(path::AbstractString)
         camera_config          = camera_settings(cfg),
         photometry_config      = cfg.photometry_config,
         objects                = objects,
-        obs_attitude           = observers.attitude,
-        obs_mount              = observers.mount,
-        obs_pos_sigma          = observers.pos_sigma,
-        obs_vel_sigma          = observers.vel_sigma,
-        obs_keys               = observers.keys,
+        observer_attitude           = observers.attitude,
+        observer_mount              = observers.mount,
+        observer_position_sigma          = observers.pos_sigma,
+        observer_velocity_sigma          = observers.vel_sigma,
+        observer_keys               = observers.keys,
         noise_rngs             = observer_noise_rngs(cfg.noise_seed, observers.keys),
-        obj_keys               = objectives.keys,
-        obj_attitude           = objectives.attitude,
-        obj_shape              = objectives.shape,
+        target_keys               = targets.keys,
+        target_attitude           = targets.attitude,
+        target_shape              = targets.shape,
         stations_llh           = stations_llh
     )
     print_config_summary(env)
@@ -140,14 +140,14 @@ camera_settings(cfg) = merge(NamedTuple(cfg.camera_config), (
 """
     parse_targets!(objects, entries) -> NamedTuple
 
-Lee la sección `objectives` del JSON: añade a `objects` el estado inicial de cada
+Lee la sección `targets` del JSON: añade a `objects` el estado inicial de cada
 objetivo (clave `obj_<nombre>`) y valida sus bloques `attitude` y `shape`.
 
 Por qué existe: separa la lectura de cada sección de `load_config`.
 
 # Argumentos
 - `objects::Dict{Symbol,State}`: estados iniciales; se modifica.
-- `entries`: sección `objectives` del JSON (JSON3).
+- `entries`: sección `targets` del JSON (JSON3).
 
 # Devuelve
 - `(keys, attitude, shape)`: claves en el orden del JSON y `Dict` clave -> `AttitudeSpec` / `ShapeSpec`.
@@ -213,8 +213,8 @@ end
 # Resumen de la configuración leída, en la terminal
 print_config_summary(env) = println("""
     Loaded config:
-    - Duration (h): $(env.Duration_hours)h
-    - Step (s): $(env.Data_time_step_seconds)s
+    - Duration (h): $(env.duration_hours)h
+    - Step (s): $(env.time_step_s)s
     - Epoch: $(env.init_epoch)
     - Navigation error: $(env.navigation_error_flag ? env.navigation_error_type : "none")
     - Graphics: $(env.graphic_display_flag)

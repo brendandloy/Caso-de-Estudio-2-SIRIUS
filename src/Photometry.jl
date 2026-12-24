@@ -31,7 +31,7 @@ using StaticArrays
 # =============================================================================
 
 """
-    compute_apparent_magnitude(obs_traj, obj_traj, sun_dir, debris, phot_cfg, DCM_t) -> NamedTuple
+    compute_apparent_magnitude(observer_traj, target_traj, sun_dir, target_model, phot_cfg, DCM_t) -> NamedTuple
 
 Magnitud aparente de un objetivo visto desde un observador en cada instante.
 
@@ -39,9 +39,9 @@ Por qué existe: es la magnitud que la cámara convierte en flujo en la imagen y
 se guarda en las medidas LOS.
 
 # Argumentos
-- `obs_traj::TrajectoryData`, `obj_traj::TrajectoryData`: trayectorias (ECI, km).
+- `observer_traj::TrajectoryData`, `target_traj::TrajectoryData`: trayectorias (ECI, km).
 - `sun_dir::Vector{SVector{3,Float64}}`: dirección del Sol en ECI en cada instante.
-- `debris::TargetModel`: facetas y propiedades ópticas del objetivo (`generate_target_model`).
+- `target_model::TargetModel`: facetas y propiedades ópticas del objetivo (`generate_target_model`).
 - `phot_cfg`: `photometry_config` (usa `phi_sun`).
 - `DCM_t::Vector{SMatrix{3,3,Float64,9}}`: DCM cuerpo -> ECI del objetivo en cada instante.
 
@@ -53,10 +53,10 @@ se guarda en las medidas LOS.
 # Excepciones
 - Ninguna propia; las trayectorias, `sun_dir` y `DCM_t` deben tener la misma longitud.
 """
-function compute_apparent_magnitude(obs_traj::TrajectoryData, obj_traj::TrajectoryData, sun_dir::Vector{SVector{3,Float64}},
-    debris::TargetModel, phot_cfg, DCM_t::Vector{SMatrix{3,3,Float64,9}})
+function compute_apparent_magnitude(observer_traj::TrajectoryData, target_traj::TrajectoryData, sun_dir::Vector{SVector{3,Float64}},
+    target_model::TargetModel, phot_cfg, DCM_t::Vector{SMatrix{3,3,Float64,9}})
 
-    N = length(obs_traj.t)
+    N = length(observer_traj.t)
 
     Vmag       = Vector{Float64}(undef, N)
     shadow_fraction = Vector{Float64}(undef, N)
@@ -64,15 +64,15 @@ function compute_apparent_magnitude(obs_traj::TrajectoryData, obj_traj::Trajecto
     is_occluded   = falses(N)
     is_visible    = falses(N)
 
-    u_n_eci = similar(debris.normals)                 # normales en ECI, reutilizadas en cada instante
+    u_n_eci = similar(target_model.normals)           # normales en ECI, reutilizadas en cada instante
 
     @inbounds for k in 1:N
 
         # Rotate normals from body frame to ECI
-        mul!(u_n_eci, DCM_t[k], debris.normals)
+        mul!(u_n_eci, DCM_t[k], target_model.normals)
 
-        res = _compute_apparent_magnitude_epoch(obs_traj.r[k], obj_traj.r[k], sun_dir[k],
-                                                u_n_eci, debris, phot_cfg)
+        res = _compute_apparent_magnitude_epoch(observer_traj.r[k], target_traj.r[k], sun_dir[k],
+                                                u_n_eci, target_model, phot_cfg)
 
         Vmag[k]       = res.Vmag
         shadow_fraction[k] = res.shadow_fraction
@@ -82,7 +82,7 @@ function compute_apparent_magnitude(obs_traj::TrajectoryData, obj_traj::Trajecto
     end
 
     return (
-        t = obs_traj.t,
+        t = observer_traj.t,
         Vmag = Vmag,
         shadow_fraction = shadow_fraction,
         is_eclipsed = is_eclipsed,
@@ -96,7 +96,7 @@ end
 # =============================================================================
 
 """
-    _compute_apparent_magnitude_epoch(r_obs, r_obj, u_sun, u_n_eci, debris, phot_cfg) -> NamedTuple
+    _compute_apparent_magnitude_epoch(r_obs, r_target, u_sun, u_n_eci, target_model, phot_cfg) -> NamedTuple
 
 Visibilidad y magnitud en un instante: si el objetivo está en umbra (ν = 0) o tapado por
 la Tierra, `Vmag = Inf`; si no, la del modelo de Phong con el flujo multiplicado por la
@@ -107,9 +107,9 @@ Por qué existe: separa las condiciones de visibilidad (Visibility) del modelo d
 reflexión (`_phong_model`).
 
 # Argumentos
-- `r_obs`, `r_obj`: posiciones en ECI (km); `u_sun`: dirección del Sol en ECI.
+- `r_obs`, `r_target`: posiciones en ECI (km); `u_sun`: dirección del Sol en ECI.
 - `u_n_eci::Matrix{Float64}`: normales de las facetas en ECI (3 × M).
-- `debris::TargetModel`, `phot_cfg`: como en `compute_apparent_magnitude`.
+- `target_model::TargetModel`, `phot_cfg`: como en `compute_apparent_magnitude`.
 
 # Devuelve
 - `(Vmag, shadow_fraction, is_eclipsed, is_occluded, is_visible)`.
@@ -117,12 +117,12 @@ reflexión (`_phong_model`).
 # Excepciones
 - Ninguna.
 """
-@inline function _compute_apparent_magnitude_epoch(r_obs::SVector{3,Float64}, r_obj::SVector{3,Float64},
-    u_sun::SVector{3,Float64}, u_n_eci, debris::TargetModel, phot_cfg)
+@inline function _compute_apparent_magnitude_epoch(r_obs::SVector{3,Float64}, r_target::SVector{3,Float64},
+    u_sun::SVector{3,Float64}, u_n_eci, target_model::TargetModel, phot_cfg)
 
-    ν = shadow_function(r_obj, u_sun)
+    ν = shadow_function(r_target, u_sun)
     is_eclipsed = ν <= 0.0                            # umbra
-    has_los = has_line_of_sight(r_obs, r_obj)
+    has_los = has_line_of_sight(r_obs, r_target)
     is_occluded = !has_los
 
     if is_eclipsed || is_occluded
@@ -133,11 +133,11 @@ reflexión (`_phong_model`).
                 is_visible = false)
     end
 
-    v_obs = r_obs - r_obj
+    v_obs = r_obs - r_target
     d = norm(v_obs)
     u_obs = v_obs / d
 
-    Vmag, has_valid_facets = _phong_model(d, u_n_eci, u_sun, u_obs, debris, phot_cfg)
+    Vmag, has_valid_facets = _phong_model(d, u_n_eci, u_sun, u_obs, target_model, phot_cfg)
     Vmag -= 2.5 * log10(ν)                            # penumbra: flujo × ν (ν = 1 iluminado: sin cambio)
 
     return (Vmag = Vmag, 
@@ -148,7 +148,7 @@ reflexión (`_phong_model`).
 end
 
 """
-    _phong_model(d, u_n, u_sun, u_obs, debris, phot_cfg) -> (Float64, Bool)
+    _phong_model(d, u_n, u_sun, u_obs, target_model, phot_cfg) -> (Float64, Bool)
 
 Flujo reflejado hacia el observador con el modelo de Phong, sumado faceta a faceta.
 Para cada faceta j vista e iluminada (cos θ_in > 0 y cos θ_v > 0):
@@ -166,7 +166,7 @@ bucle sin arrays temporales, en el mismo orden que la ecuación.
 - `d::Float64`: distancia observador-objetivo (km).
 - `u_n::Matrix{Float64}`: normales de las facetas en ECI (3 × M).
 - `u_sun`, `u_obs`: direcciones unitarias del objetivo al Sol y al observador (ECI).
-- `debris::TargetModel`: áreas (km²), `C_spec`, `C_diff` y `alpha`.
+- `target_model::TargetModel`: áreas (km²), `C_spec`, `C_diff` y `alpha`.
 - `phot_cfg`: `photometry_config` (usa `phi_sun`).
 
 # Devuelve
@@ -176,7 +176,7 @@ bucle sin arrays temporales, en el mismo orden que la ecuación.
 - Ninguna.
 """
 function _phong_model(d::Float64, u_n, u_sun::SVector{3,Float64}, u_obs::SVector{3,Float64},
-    debris::TargetModel, phot_cfg)
+    target_model::TargetModel, phot_cfg)
 
     TOL = 1e-9
     F_tot = 0.0                                       # flujo total (sin dividir aún por d²)
@@ -191,8 +191,8 @@ function _phong_model(d::Float64, u_n, u_sun::SVector{3,Float64}, u_obs::SVector
 
         u_spec = 2.0 * cos_in * n - u_sun             # dirección de reflexión especular (unitaria)
         cos_s = max(dot(u_spec, u_obs), 0.0)
-        rho_spec = debris.C_spec * cos_s^debris.alpha / cos_in
-        F_tot += phot_cfg.phi_sun * (debris.C_diff + rho_spec) * cos_in * debris.areas[j] * cos_v
+        rho_spec = target_model.C_spec * cos_s^target_model.alpha / cos_in
+        F_tot += phot_cfg.phi_sun * (target_model.C_diff + rho_spec) * cos_in * target_model.areas[j] * cos_v
     end
     has_valid_facets || return (Inf, false)
 

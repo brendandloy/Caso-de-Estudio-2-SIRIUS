@@ -30,8 +30,8 @@ const C_Y = @SMatrix [1.0 0 0; 0 0 -1; 0 1 0]          # cámara con el eje ópt
 
     @testset "Geometría relativa" begin
         # Objetivo 100 km en +y del observador, cámara mirándolo, Sol en +x y objetivo sin girar
-        r_obs, r_obj = SVector(7000.0, 0, 0), SVector(7000.0, 100, 0)
-        g = O.relative_geometry(r_obs, r_obj, C_Y, I3, SVector(1.0, 0, 0))
+        r_obs, r_target = SVector(7000.0, 0, 0), SVector(7000.0, 100, 0)
+        g = O.relative_geometry(r_obs, r_target, C_Y, I3, SVector(1.0, 0, 0))
         @test g.rho_eci == SVector(0.0, 100, 0)
         @test g.rho_cam ≈ SVector(0.0, 0, 100)              # en el eje óptico
         @test g.range_km ≈ 100.0
@@ -40,7 +40,7 @@ const C_Y = @SMatrix [1.0 0 0; 0 0 -1; 0 1 0]          # cámara con el eje ópt
         @test g.q_ci ≈ SVector(cosd(45), -sind(45), 0, 0)    # C_Y = C_x(-90°)
 
         # Objetivo girado 90° alrededor de z (C_bi = C_z(90°), C_ib = C_biᵀ) y Sol detrás del observador
-        g = O.relative_geometry(r_obs, r_obj, C_Y, Attitude.elementary_dcm(3, π/2)', SVector(0.0, -1, 0))
+        g = O.relative_geometry(r_obs, r_target, C_Y, Attitude.elementary_dcm(3, π/2)', SVector(0.0, -1, 0))
         @test g.q_bi ≈ SVector(cosd(45), 0, 0, sind(45))
         @test g.phase_angle_deg ≈ 0.0 atol = 1e-6
     end
@@ -56,7 +56,7 @@ const C_Y = @SMatrix [1.0 0 0; 0 0 -1; 0 1 0]          # cámara con el eje ópt
                     attitude_b2i = Dict(:obj_a => [I3, I3]))
 
         df = O.build_relative_vectors_df(los, :obs, data, geometry; has_nav_error = true)
-        @test nrow(df) == 1 && df.t == [120.0] && df.obj_name == ["obj_a"]
+        @test nrow(df) == 1 && df.t == [120.0] && df.target_name == ["obj_a"]
         @test [df.los_cam_x_meas[1], df.los_cam_y_meas[1], df.los_cam_z_meas[1]] ≈ [0.0, 0, 1]   # medida en el eje óptico
         @test df.range_km_true[1] ≈ 200.0                   # el instante de la medida, no el primero
 

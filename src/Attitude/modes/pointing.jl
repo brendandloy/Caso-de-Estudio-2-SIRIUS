@@ -50,7 +50,7 @@ Lee y valida un bloque `attitude` de tipo `pointing`.
 
 # Argumentos
 - `block::Dict{String,Any}`: bloque `attitude`.
-- `name::AbstractString`: miembro que lo usa (p. ej. `"Objective 'deb'"`), para los mensajes de error.
+- `name::AbstractString`: miembro que lo usa (p. ej. `"Target 'target'"`), para los mensajes de error.
 
 # Devuelve
 - `PointingSpec`.

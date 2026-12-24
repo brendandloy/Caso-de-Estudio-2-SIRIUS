@@ -285,7 +285,7 @@ estrellas y RSOs.
 - `img::Matrix{Float64}`: imagen sin ruido; se modifica.
 - `image_name::AbstractString`: nombre del PNG (instante).
 - `outdir::AbstractString`: carpeta del observador.
-- `config`: `camera_config` (usa `sigma_read_noise` y los percentiles de `save_frame`).
+- `config`: `camera_config` (usa `read_noise_sigma` y los percentiles de `save_frame`).
 
 # Devuelve
 - `nothing`.
@@ -295,7 +295,7 @@ estrellas y RSOs.
 """
 function finish_frame!(rng::AbstractRNG, img::Matrix{Float64}, image_name::AbstractString, outdir::AbstractString, config)
     add_poisson_noise!(rng, img)
-    add_read_noise!(rng, img, config.sigma_read_noise)
+    add_read_noise!(rng, img, config.read_noise_sigma)
     save_frame(img, image_name, outdir, config)
     return nothing
 end

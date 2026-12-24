@@ -23,7 +23,7 @@ function toy_inputs()
     return KalmanInputs(obs, Dict{Tuple{Symbol,Symbol},LosTrack}(), Dict{Float64,Vector{LosDatum}}())
 end
 
-los(obs, rho) = LosDatum(0.0, obs, :obj_deb, SVector{3,Float64}(rho), 8.0)
+los(obs, rho) = LosDatum(0.0, obs, :obj_target, SVector{3,Float64}(rho), 8.0)
 
 @testset "Measurements" begin
     @testset "Medida prevista h(x) y vector de medidas" begin

@@ -43,14 +43,14 @@ function measurement_model(x::Vector{Float64}, inputs::KalmanInputs, measurement
         return Float64[]
     end
 
-    r_rso = SVector{3,Float64}(x[1], x[2], x[3])
+    r_target = SVector{3,Float64}(x[1], x[2], x[3])
 
     y_pred = Float64[]
 
     for m in measurements
-        r_obs = get_observer_position_at_time(inputs, m.obs_name, t)
+        r_obs = get_observer_position_at_time(inputs, m.observer_name, t)
 
-        rho_vec = r_rso - r_obs
+        rho_vec = r_target - r_obs
         rho = rho_vec / norm(rho_vec)
 
         append!(y_pred, collect(rho))
@@ -80,7 +80,7 @@ function build_measurement_vector(measurements)
 end
 
 """
-    build_single_los_covariance(r_rso, r_obs; los_sigma_rad, P_obs, jitter) -> Matrix{Float64}
+    build_single_los_covariance(r_target, r_obs; los_sigma_rad, P_obs, jitter) -> Matrix{Float64}
 
 Bloque 3×3 de R para una LOS: R = σ²(I − ρ̂ρ̂ᵀ) + H P_obs Hᵀ + ε·I, con
 H = ∂ρ̂/∂r_obs = −(I − ρ̂ρ̂ᵀ)/d.
@@ -90,16 +90,16 @@ grados de libertad), y el error de navegación del observador también desvía l
 LOS; ε·I evita que R sea singular en la dirección de ρ̂.
 
 # Argumentos
-- `r_rso`, `r_obs`: posiciones (km, ECI) del RSO (prevista) y del observador.
+- `r_target`, `r_obs`: posiciones (km, ECI) del RSO (prevista) y del observador.
 - `los_sigma_rad`: σ de la LOS (rad).
 - `P_obs`: covarianza 3×3 de la posición del observador (km², ECI).
 - `jitter`: ε (adimensional, como la LOS).
 
 Propagación lineal de covarianzas: Bar-Shalom et al. (2001), sec. 1.4.
 """
-function build_single_los_covariance(r_rso::SVector{3,Float64}, r_obs::SVector{3,Float64};
+function build_single_los_covariance(r_target::SVector{3,Float64}, r_obs::SVector{3,Float64};
                                      los_sigma_rad::Real, P_obs::AbstractMatrix, jitter::Real)
-    rho_vec = r_rso - r_obs
+    rho_vec = r_target - r_obs
     range_km = norm(rho_vec)
     rho = rho_vec / range_km
 
@@ -137,18 +137,18 @@ function build_measurement_noise_covariance(x_pred::Vector{Float64}, inputs::Kal
         return zeros(0, 0)
     end
 
-    r_rso = SVector{3,Float64}(x_pred[1], x_pred[2], x_pred[3])
+    r_target = SVector{3,Float64}(x_pred[1], x_pred[2], x_pred[3])
 
     n_meas = length(measurements)
 
     R = zeros(3 * n_meas, 3 * n_meas)
 
     for (i, m) in enumerate(measurements)
-        k = observer_time_index(inputs, m.obs_name, t)
-        r_obs = inputs.observer_tracks[m.obs_name].r[k]
-        P_obs = observer_covariances[m.obs_name][k]
+        k = observer_time_index(inputs, m.observer_name, t)
+        r_obs = inputs.observer_tracks[m.observer_name].r[k]
+        P_obs = observer_covariances[m.observer_name][k]
 
-        R_block = build_single_los_covariance(r_rso, r_obs; los_sigma_rad, P_obs, jitter)
+        R_block = build_single_los_covariance(r_target, r_obs; los_sigma_rad, P_obs, jitter)
 
         idx = 3 * (i - 1) + 1 : 3 * i
 

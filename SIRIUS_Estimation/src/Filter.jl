@@ -13,9 +13,9 @@
 #
 # Tipos: FilterHistory
 # Funciones:
-#   find_start_index : primer instante con al menos dos LOS
-#   run_filter       : ejecuta el filtro y devuelve su historial
-#   filter_settings  : lo que no cambia durante el filtro (modelo, parámetros, ruido)
+#   find_start_index             : primer instante con al menos dos LOS
+#   run_filter                   : ejecuta el filtro y devuelve su historial
+#   filter_settings              : lo que no cambia durante el filtro (modelo, parámetros, ruido)
 #   predict_state, correct_state : los dos pasos del filtro en cada instante
 #
 # Unidades: km, km/s, s; ECI.
@@ -122,7 +122,7 @@ parámetros del UKF y covarianzas del ruido.
 - `(state_type, model, ukf_params, los_sigma_rad, accel_sigma, observer_covariances, jitter)`.
 """
 function filter_settings(inputs::KalmanInputs, cfg::KalmanConfig)
-    model = build_propagation_model(cfg.init_date)
+    model = build_propagation_model(cfg.init_epoch)
     observer_covariances = Dict(
         name => observer_position_covariances(track, cfg.navigation_error_type, cfg.observer_position_sigma_km,
                                               cfg.observer_velocity_sigma_km_s, model)

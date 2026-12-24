@@ -3,8 +3,8 @@
 
   "scenario": {
     "init_epoch": "2000-01-01T11:59:28",
-    "Duration_hours": 6.4,
-    "Data_time_step_seconds": 2,
+    "duration_hours": 6.4,
+    "time_step_s": 2,
 
     "navigation_error_flag": true,
     "graphic_display_flag": false,
@@ -13,7 +13,7 @@
     "star_csv_flag": false
   },
 
-  "objectives": {
+  "targets": {
     "filter_target": {
       "orbit": {"type": "keplerian", "SMA": 17100.0, "ECC": 0.6, "INC": 55.0, "RAAN": 1.0, "AOP": 0.0, "TA": 359.5},
       "attitude": {"type": "spin", "w_deg_s": 0},
@@ -24,31 +24,31 @@
   "observers": {
     "cam1": {
       "orbit": {"type": "keplerian", "SMA": 6800.0, "ECC": 0.0, "INC": 90.0, "RAAN": 0.0, "AOP": 0.0, "TA": 0.0},
-      "attitude": {"type": "tracking", "objective": "filter_target",
+      "attitude": {"type": "tracking", "target": "filter_target",
                    "roll": {"body_axis": [0, -1, 0], "direction": [0, 0, 1]}},
       "camera_mount": {"boresight": [0, 0, 1], "up": [0, -1, 0]}
     },
     "cam2": {
       "orbit": {"type": "keplerian", "SMA": 6800.0, "ECC": 0.0, "INC": 90.0, "RAAN": 0.0, "AOP": 0.0, "TA": -0.3},
-      "attitude": {"type": "tracking", "objective": "filter_target",
+      "attitude": {"type": "tracking", "target": "filter_target",
                    "roll": {"body_axis": [0, -1, 0], "direction": [0, 0, 1]}},
       "camera_mount": {"boresight": [0, 0, 1], "up": [0, -1, 0]}
     },
     "cam3": {
       "orbit": {"type": "keplerian", "SMA": 6800.0, "ECC": 0.0, "INC": 90.0, "RAAN": 0.0, "AOP": 0.0, "TA": 0.3},
-      "attitude": {"type": "tracking", "objective": "filter_target",
+      "attitude": {"type": "tracking", "target": "filter_target",
                    "roll": {"body_axis": [0, -1, 0], "direction": [0, 0, 1]}},
       "camera_mount": {"boresight": [0, 0, 1], "up": [0, -1, 0]}
     },
     "cam4": {
       "orbit": {"type": "keplerian", "SMA": 6800.0, "ECC": 0.005, "INC": 90.0, "RAAN": 0.0, "AOP": 0.0, "TA": 0.0},
-      "attitude": {"type": "tracking", "objective": "filter_target",
+      "attitude": {"type": "tracking", "target": "filter_target",
                    "roll": {"body_axis": [0, -1, 0], "direction": [0, 0, 1]}},
       "camera_mount": {"boresight": [0, 0, 1], "up": [0, -1, 0]}
     },
     "cam5": {
       "orbit": {"type": "keplerian", "SMA": 6800.0, "ECC": 0.005, "INC": 90.0, "RAAN": 0.0, "AOP": 180.0, "TA": 180.0},
-      "attitude": {"type": "tracking", "objective": "filter_target",
+      "attitude": {"type": "tracking", "target": "filter_target",
                    "roll": {"body_axis": [0, -1, 0], "direction": [0, 0, 1]}},
       "camera_mount": {"boresight": [0, 0, 1], "up": [0, -1, 0]}
     }

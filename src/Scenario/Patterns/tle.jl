@@ -4,7 +4,7 @@
 # Patrón TLE: crea un miembro por cada TLE de un archivo, propagado con SGP4
 # hasta la init_epoch del escenario. Registra el patrón "tle".
 #
-#   "deb": {
+#   "target": {
 #     "pattern": "tle",
 #     "file":    "../tle/catalogo.tle",
 #     "select":  {"norad_ids": [25544, 47699]},
@@ -18,7 +18,7 @@
 #     "norad_ids": [25544, ...]     por número NORAD
 #     "names":     ["ISS (ZARYA)"]  por nombre (línea 0 del TLE)
 #     "range":     [1, 50]          por posición en el archivo (1-based, ambos incluidos)
-# - Nombres de los miembros: grupo_NORAD (deb_25544), los pone el Builder con "_label".
+# - Nombres de los miembros: grupo_NORAD (target_25544), los pone el Builder con "_label".
 #
 # Cadena de conversión de cada TLE:
 #   1) SGP4 (WGS84) desde la época del TLE hasta init_epoch -> r, v en TEME (km, km/s)

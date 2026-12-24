@@ -25,7 +25,7 @@ const S = Scenario                     # acceso corto a las funciones internas
 # Spec mínima: un objetivo con órbita, actitud y forma aleatorias y una cámara en LEO
 spec(seed) = Dict{String,Any}(
     "seed" => seed,
-    "objectives" => Dict{String,Any}("deb" => Dict{String,Any}(
+    "targets" => Dict{String,Any}("target" => Dict{String,Any}(
         "orbit"    => Dict{String,Any}("type" => "random_LEO"),
         "attitude" => Dict{String,Any}("type" => "random"),
         "shape"    => Dict{String,Any}("type" => "random"))),
@@ -40,7 +40,7 @@ function prism_spec(seed; extra...)
     for (k, v) in extra
         shape[String(k)] = v
     end
-    s["objectives"]["deb"]["shape"] = shape
+    s["targets"]["target"]["shape"] = shape
     return s
 end
 
@@ -51,15 +51,15 @@ end
         @test generate_config(spec(7)) == cfg                    # misma semilla: mismo escenario
         @test cfg["noise_seed"] == 7 + 3                         # semilla del ruido, tras órbitas, actitud y forma
         other = generate_config(spec(8))
-        @test other["objectives"]["deb"]["SMA"] != cfg["objectives"]["deb"]["SMA"]   # otra semilla: otra órbita
-        @test other["objectives"]["deb"]["shape"]["seed"] != cfg["objectives"]["deb"]["shape"]["seed"]
+        @test other["targets"]["target"]["SMA"] != cfg["targets"]["target"]["SMA"]         # otra semilla: otra órbita
+        @test other["targets"]["target"]["shape"]["seed"] != cfg["targets"]["target"]["shape"]["seed"]
     end
 
     @testset "Semilla de la forma en la spec" begin
         # Dada en la spec: se usa tal cual (misma malla y ópticas en todos los miembros)
-        @test generate_config(prism_spec(7; seed = 2026))["objectives"]["deb"]["shape"]["seed"] == 2026
+        @test generate_config(prism_spec(7; seed = 2026))["targets"]["target"]["shape"]["seed"] == 2026
         # Sin ella: la primera del flujo de formas, MersenneTwister(seed + 2), como antes
-        @test generate_config(prism_spec(7))["objectives"]["deb"]["shape"]["seed"] ==
+        @test generate_config(prism_spec(7))["targets"]["target"]["shape"]["seed"] ==
               Int(rand(MersenneTwister(7 + 2), UInt32))
         # Semilla no válida o clase escrita a mano: error
         @test_throws ErrorException generate_config(prism_spec(7; seed = -1))

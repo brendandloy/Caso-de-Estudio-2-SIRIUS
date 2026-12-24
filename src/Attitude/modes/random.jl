@@ -51,7 +51,7 @@ junto al nombre del objetivo.
 
 # Argumentos
 - `block::Dict{String,Any}`: bloque `attitude`.
-- `name::AbstractString`: miembro que lo usa (p. ej. `"Objective 'deb'"`), para los mensajes.
+- `name::AbstractString`: miembro que lo usa (p. ej. `"Target 'target'"`), para los mensajes.
 
 # Devuelve
 - `RandomSpec`.
@@ -62,7 +62,7 @@ junto al nombre del objetivo.
 
 # Ejemplo
 ```julia
-parse_random(Dict{String,Any}("type" => "random", "seed" => 42), "deb")
+parse_random(Dict{String,Any}("type" => "random", "seed" => 42), "target")
 ```
 """
 function parse_random(block::Dict{String,Any}, name::AbstractString)
@@ -130,4 +130,4 @@ function compute_attitude(spec::RandomSpec, traj::TrajectoryData, sun_dir::Abstr
     return AttitudeData(spin_history(st.q0, st.axis_b, st.w_rad_s, traj.t))
 end
 
-register_attitude!("random", parse_random; roles = ("Objective",))
+register_attitude!("random", parse_random; roles = ("Target",))

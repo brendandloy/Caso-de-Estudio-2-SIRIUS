@@ -1,13 +1,13 @@
 {
   "scenario": {
     "init_epoch": "2000-01-01T11:59:28",
-    "Duration_hours": 0.2,
-    "Data_time_step_seconds": 2,
+    "duration_hours": 0.2,
+    "time_step_s": 2,
     "graphic_display_flag": false
   },
 
-  "objectives": {
-    "deb_perp": {
+  "targets": {
+    "target_perp": {
       "pattern": "single",
       "orbit": {"type": "keplerian", "SMA": 8800.0, "ECC": 0.2, "INC": 90, "RAAN": 10, "AOP": 0.0, "TA": 357.5},
       "attitude": {"type": "spin", "w_deg_s": 0},

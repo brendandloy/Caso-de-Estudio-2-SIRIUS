@@ -20,7 +20,7 @@
 #   resolve_attitude                : bloque "attitude" de cada miembro (validado con el módulo Attitude)
 #   resolve_camera_mount            : bloque "camera_mount" de cada observador (montaje de la cámara)
 #   resolve_member_shape            : bloque "shape" de cada objetivo (resuelto con el módulo Geometry)
-#   build_section                   : construye objectives u observers
+#   build_section                   : construye targets u observers
 #   member_name, build_member       : nombre y entrada de cada miembro en el JSON
 #   generate_config                 : spec -> Dict completo de escenario
 #   scenario_defaults               : valores por defecto < template < scenario / member_fields
@@ -44,8 +44,8 @@ const ELEMENT_KEYS = ("SMA", "ECC", "INC", "RAAN", "AOP", "TA")
 
 # Valores de fábrica del escenario (los de tus config_*.json); se pisan con "template" y "scenario"
 const DEFAULT_TEMPLATE = Dict{String,Any}(
-    "Duration_hours"                   => 0.2,
-    "Data_time_step_seconds"           => 2,
+    "duration_hours"                   => 0.2,
+    "time_step_s"           => 2,
     "init_epoch"                       => "2000-01-01T11:59:28",
     "navigation_error_flag"            => true,
     "navigation_error_type"            => "propagated",  # error inicial que se propaga; "gnss": en cada instante
@@ -54,7 +54,7 @@ const DEFAULT_TEMPLATE = Dict{String,Any}(
     "ignore_fov_for_measurements_flag" => false,
     "star_csv_flag"                    => false,
     "camera_config" => Dict{String,Any}(
-        "Vmag_lim"          => 10.0,
+        "vmag_limit"          => 10.0,
         "resolution_x"      => 1024,
         "resolution_y"      => 1024,
         "fx_px"             => 2132.6334822862937,   # = 512/tan(13.5°): FOV de 27°, como el antiguo fov_deg
@@ -68,7 +68,7 @@ const DEFAULT_TEMPLATE = Dict{String,Any}(
         "flux0"             => 20000.0,
         "fwhm_deg"          => 0.0659,
         "background_level"  => 500,
-        "sigma_read_noise"  => 100.0,
+        "read_noise_sigma"  => 100.0,
         "upper_percentile"  => 99.9,
         "lower_percentage"  => 0.0,
         "los_sigma_arcsec"  => 42.43,
@@ -90,7 +90,7 @@ const DEFAULT_MEMBER_FIELDS = Dict{String,Any}(
 )
 
 # Claves admitidas en el nivel superior de una spec
-const SPEC_KEYS = ("template", "seed", "scenario", "member_fields", "objectives", "observers")
+const SPEC_KEYS = ("template", "seed", "scenario", "member_fields", "targets", "observers")
 
 # Bloques de DEFAULT_TEMPLATE cuyas claves son nombres libres (no se comprueban)
 const FREE_KEY_BLOCKS = ("stations_llh",)
@@ -101,19 +101,19 @@ const FREE_KEY_BLOCKS = ("stations_llh",)
 
 # Orden de claves del JSON de salida (el simulador no lo exige, pero queda legible)
 const KEY_ORDER = [
-    "Duration_hours", "Data_time_step_seconds", "init_epoch",
+    "duration_hours", "time_step_s", "init_epoch",
     "navigation_error_flag", "navigation_error_type", "graphic_display_flag", "image_generation_flag",
     "ignore_fov_for_measurements_flag", "star_csv_flag",
-    "noise_seed", "camera_config", "photometry_config", "objectives", "observers", "stations_llh",
-    "Vmag_lim", "resolution_x", "resolution_y", "fx_px", "fy_px", "u0_px", "v0_px", "skew_px",
+    "noise_seed", "camera_config", "photometry_config", "targets", "observers", "stations_llh",
+    "vmag_limit", "resolution_x", "resolution_y", "fx_px", "fy_px", "u0_px", "v0_px", "skew_px",
     "distortion", "k1", "k2", "k3", "p1", "p2",
     "mag0", "flux0", "fwhm_deg",
-    "background_level", "sigma_read_noise", "upper_percentile", "lower_percentage", "los_sigma_arcsec",
+    "background_level", "read_noise_sigma", "upper_percentile", "lower_percentage", "los_sigma_arcsec",
     "sun_exclusion_deg", "phi_sun", "Vref_phong", "Fref_phong",
     "SMA", "ECC", "INC", "RAAN", "AOP", "TA",
     "attitude", "camera_mount", "shape", "position_sigma_km", "velocity_sigma_km_s",
     # Dentro de los bloques "attitude", "camera_mount" y "shape": primero el tipo y luego sus parámetros
-    "type", "class", "objective", "w_deg_s", "w_dir", "boresight", "up",
+    "type", "class", "target", "w_deg_s", "w_dir", "boresight", "up",
     "x_m", "y_m", "z_m", "thickness_m", "radius_m", "top_radius_m", "height_m", "lc_m",
     "seed", "frame", "q", "euler_deg", "sequence",
     "primary", "secondary", "roll", "body_axis", "direction"
@@ -315,7 +315,7 @@ end
 # -----------------------------------------------------------------------------
 
 """
-    resolve_attitude(group, name, ctx; role="Objective", camera_mount=nothing) -> Dict{String,Any}
+    resolve_attitude(group, name, ctx; role="Target", camera_mount=nothing) -> Dict{String,Any}
 
 Obtiene el bloque `attitude` de un objetivo u observador a partir de su grupo de la
 spec y lo valida con el mismo código que usa el simulador (`Attitude.parse_attitude`
@@ -327,14 +327,14 @@ Reglas:
 - Modo `random`: cada miembro recibe su propia semilla, sacada de un flujo
   aleatorio de la spec separado del de las órbitas (cambiar la actitud no altera
   las órbitas aleatorias). Por eso la spec no admite `seed` dentro del bloque.
-- Modo `tracking` (solo observadores): el objetivo debe existir en `ctx.objectives` y
+- Modo `tracking` (solo observadores): el objetivo debe existir en `ctx.targets` y
   `roll.body_axis` no puede ser paralelo al boresight de la cámara.
 
 # Argumentos
 - `group::AbstractDict`: grupo de la spec al que pertenece el miembro.
 - `name::AbstractString`: nombre del miembro, para los mensajes de error.
-- `ctx`: contexto del Builder (usa `ctx.rng_attitude` y, si existe, `ctx.objectives`).
-- `role::AbstractString`: `"Objective"` u `"Observer"`.
+- `ctx`: contexto del Builder (usa `ctx.rng_attitude` y, si existe, `ctx.targets`).
+- `role::AbstractString`: `"Target"` u `"Observer"`.
 - `camera_mount`: C_cb del observador (de `Attitude.parse_camera_mount`), o `nothing` en los objetivos.
 
 # Devuelve
@@ -346,14 +346,14 @@ Reglas:
 
 # Ejemplo
 ```julia
-resolve_attitude(Dict("attitude" => Dict("type" => "spin", "w_deg_s" => 0)), "deb", ctx)
+resolve_attitude(Dict("attitude" => Dict("type" => "spin", "w_deg_s" => 0)), "target", ctx)
 # Dict("type" => "spin", "w_deg_s" => 0)
-resolve_attitude(Dict("attitude" => Dict("type" => "random")), "deb1", ctx)
+resolve_attitude(Dict("attitude" => Dict("type" => "random")), "target1", ctx)
 # Dict("type" => "random", "seed" => 2861592718)
 ```
 """
 function resolve_attitude(group::AbstractDict, name::AbstractString, ctx;
-                          role::AbstractString = "Objective", camera_mount = nothing)
+                          role::AbstractString = "Target", camera_mount = nothing)
     # Copia del bloque (el mismo grupo da varios miembros); error si falta
     block = attitude_block(group, name; role = role)
 
@@ -368,8 +368,8 @@ function resolve_attitude(group::AbstractDict, name::AbstractString, ctx;
     # Solo valida; el simulador lo volverá a leer del JSON. bind_attitude comprueba, p. ej.,
     # que el objetivo de "tracking" existe (sin trayectorias: aún no se ha propagado nada)
     spec = parse_attitude(block, name; role = role)
-    names = haskey(ctx, :objectives) ? keys(ctx.objectives) : nothing
-    bind_attitude(spec, (camera_mount = camera_mount, objective_names = names, trajectories = nothing))
+    names = haskey(ctx, :targets) ? keys(ctx.targets) : nothing
+    bind_attitude(spec, (camera_mount = camera_mount, target_names = names, trajectories = nothing))
     return block
 end
 
@@ -436,7 +436,7 @@ Reglas:
 
 # Ejemplo
 ```julia
-resolve_member_shape(Dict("shape" => Dict("type" => "random")), "deb1", ctx)
+resolve_member_shape(Dict("shape" => Dict("type" => "random")), "target1", ctx)
 # Dict("type" => "fragment", "class" => "fragment", "lc_m" => 0.137, "seed" => 3518...)
 ```
 """
@@ -444,12 +444,12 @@ function resolve_member_shape(group::AbstractDict, name::AbstractString, ctx)
     block = shape_block(group, name)
 
     # La clase solo la escribe el generador, cuando sortea la forma
-    haskey(block, "class") && error("Objective '$name': do not put 'class' in the 'shape' block " *
+    haskey(block, "class") && error("Target '$name': do not put 'class' in the 'shape' block " *
         "of a spec; the generator writes it when it draws the shape.")
 
     # Se saca siempre del flujo, para que una semilla dada no cambie la de los demás miembros
     drawn = Int(rand(ctx.rng_shape, UInt32))
-    seed = haskey(block, "seed") ? get_or_draw_seed(block, "Objective '$name' (shape)";
+    seed = haskey(block, "seed") ? get_or_draw_seed(block, "Target '$name' (shape)";
                                                     hint = "to its 'shape' block") : drawn
     out = resolve_shape(block, name; seed = seed)
 
@@ -466,7 +466,7 @@ end
 """
     build_section(groups, ctx, role) -> Dict{String,Any}
 
-Construye la sección `objectives` u `observers` del escenario: expande cada
+Construye la sección `targets` u `observers` del escenario: expande cada
 grupo con su patrón, valida los miembros y añade los campos propios del rol.
 
 # Argumentos
@@ -516,7 +516,7 @@ function build_section(groups::AbstractDict, ctx, role::Symbol)
     return out
 end
 
-# Nombre de un miembro: grupo_etiqueta si el patrón da una (p. ej. NORAD de un TLE: deb_25544);
+# Nombre de un miembro: grupo_etiqueta si el patrón da una (p. ej. NORAD de un TLE: target_25544);
 # si no, el del grupo si es el único miembro, o grupo + índice (cam1, cam2, ...)
 member_name(group_name, el, idx, n) = haskey(el, "_label") ? string(group_name, "_", el["_label"]) :
                                  n == 1 ? String(group_name) : string(group_name, idx)
@@ -537,7 +537,7 @@ grupos y patrones en `build_section`.
 - `name::AbstractString`: nombre del miembro (`member_name`).
 - `el::AbstractDict`: elementos orbitales devueltos por el patrón (ya validados).
 - `ctx`: contexto del generador (`generate_config`).
-- `role::Symbol`: `:objective` u `:observer`.
+- `role::Symbol`: `:target` u `:observer`.
 
 # Devuelve
 - `Dict{String,Any}` con `SMA`…`TA` y los bloques del miembro.
@@ -606,10 +606,10 @@ end
 
 Convierte una spec en el diccionario completo de escenario. Mezcla los
 valores de fábrica, el archivo `template` (opcional) y el bloque `scenario`,
-y construye `objectives` y `observers`.
+y construye `targets` y `observers`.
 
 # Argumentos
-- `spec::AbstractDict`: spec ya leída (`template`, `scenario`, `member_fields`, `seed`, `objectives`, `observers`).
+- `spec::AbstractDict`: spec ya leída (`template`, `scenario`, `member_fields`, `seed`, `targets`, `observers`).
 - `spec_dir::AbstractString`: carpeta de la spec; resuelve rutas relativas de `template`.
 
 # Devuelve
@@ -635,15 +635,15 @@ function generate_config(spec::AbstractDict; spec_dir::AbstractString = pwd())
     seed = get_or_draw_seed(spec, "spec"; hint = "to the spec")
     ctx = generator_context(cfg, member_fields, spec_dir, seed)
 
-    objectives = build_section(get(spec, "objectives", Dict{String,Any}()), ctx, :objective)
-    isempty(objectives) && error("The spec needs at least one objective.")
+    targets = build_section(get(spec, "targets", Dict{String,Any}()), ctx, :target)
+    isempty(targets) && error("The spec needs at least one target.")
 
     # La actitud "tracking" de los observadores necesita conocer los objetivos
-    ctx_obs = merge(ctx, (objectives = objectives,))
+    ctx_obs = merge(ctx, (targets = targets,))
     observers = build_section(get(spec, "observers", Dict{String,Any}()), ctx_obs, :observer)
     isempty(observers) && error("The spec needs at least one observer.")
 
-    cfg["objectives"] = objectives
+    cfg["targets"] = targets
     cfg["observers"]  = observers
     cfg["noise_seed"] = seed + 3                          # ruido de la simulación (seed, +1 y +2: ver generator_context)
 
@@ -679,7 +679,7 @@ function scenario_defaults(spec::AbstractDict, spec_dir::AbstractString)
         isabspath(template_path) || (template_path = normpath(joinpath(spec_dir, template_path)))
         deep_merge!(cfg, read_json(template_path))
         # Del template solo interesa lo común; los miembros los define la spec
-        delete!(cfg, "objectives")
+        delete!(cfg, "targets")
         delete!(cfg, "observers")
         delete!(cfg, "noise_seed")                        # el ruido sale de la semilla de la spec
     end
@@ -752,7 +752,7 @@ function generate_config_file(spec_path::AbstractString, out_path::AbstractStrin
     write_config(out_path, cfg)
 
     println("Config generated: $out_path")
-    println("  objectives: ", join(sort!(collect(keys(cfg["objectives"])); by = sortkey), ", "))
+    println("  targets: ", join(sort!(collect(keys(cfg["targets"])); by = sortkey), ", "))
     println("  observers:  ", join(sort!(collect(keys(cfg["observers"]));  by = sortkey), ", "))
     return out_path
 end

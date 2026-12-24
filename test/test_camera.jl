@@ -193,7 +193,7 @@ const C = CameraSim                    # acceso corto a las funciones internas
                     (:obs, :obj_b) => (is_visible = [true], Vmag = [11.0]))
         r_obs = SVector(7000.0, 0.0, 0.0)
         cat = C.detected_targets_table(names, trajs, phot, :obs, r_obs, 1, 10.0)
-        @test cat.obj_name == [:obj_a] && cat.mag == [9.0]
+        @test cat.target_name == [:obj_a] && cat.mag == [9.0]
         @test nrow(C.detected_targets_table(names, trajs, phot, :obs, r_obs, 1, 12.0)) == 2
     end
 

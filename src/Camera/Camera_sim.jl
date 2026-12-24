@@ -59,7 +59,7 @@ include(joinpath(@__DIR__, "Image.jl"))
 include(joinpath(@__DIR__, "Measurements.jl"))
 
 """
-    camera_sim!(data, los_measurements, photometry_data, C_ci, sun_dir, obs_name, obj_names, output_path, config, noise_rngs)
+    camera_sim!(data, los_measurements, photometry_data, C_ci, sun_dir, observer_name, target_names, output_path, config, noise_rngs)
 
 Simula la cámara de un observador: en cada instante comprueba la exclusión solar
 y, si el Sol no deslumbra la cámara, selecciona las estrellas y los RSOs visibles
@@ -79,9 +79,9 @@ se recalcula en cada imagen.
 - `photometry_data`: magnitud y visibilidad de cada par (observador, objetivo).
 - `C_ci::AbstractVector`: DCM ECI -> cámara de este observador, una por instante.
 - `sun_dir::AbstractVector`: dirección unitaria del Sol en ECI, una por instante.
-- `obs_name::Symbol`: observador.
-- `obj_names::Vector{Symbol}`: objetivos.
-- `output_path`: carpeta de resultados (se crea `output_path/obs_name/`).
+- `observer_name::Symbol`: observador.
+- `target_names::Vector{Symbol}`: objetivos.
+- `output_path`: carpeta de resultados (se crea `output_path/observer_name/`).
 - `config`: `camera_config` con los flags y `sun_exclusion_deg`.
 - `noise_rngs::NoiseRNGs`: generadores aleatorios de este observador (medidas LOS e imagen).
 
@@ -96,15 +96,15 @@ se recalcula en cada imagen.
 - `ErrorException`: si `C_ci` o `sun_dir` no tienen un valor por instante de la trayectoria.
 """
 function camera_sim!(data::Dict{Symbol,TrajectoryData}, los_measurements::Dict{Symbol, Dict{Symbol, Vector{LOSMeasurement}}}, photometry_data::Dict{Tuple{Symbol,Symbol},NamedTuple},
-    C_ci::AbstractVector, sun_dir::AbstractVector, obs_name::Symbol, obj_names::Vector{Symbol}, output_path, config,
+    C_ci::AbstractVector, sun_dir::AbstractVector, observer_name::Symbol, target_names::Vector{Symbol}, output_path, config,
     noise_rngs::NoiseRNGs)
 
-    obs_traj = data[obs_name]
-    obj_trajs = [data[name] for name in obj_names]
-    check_time_steps(obs_name, obs_traj, C_ci, sun_dir)
-    obs_los = los_measurements[obs_name] = Dict{Symbol, Vector{LOSMeasurement}}()
+    observer_traj = data[observer_name]
+    target_trajs = [data[name] for name in target_names]
+    check_time_steps(observer_name, observer_traj, C_ci, sun_dir)
+    observer_measurements = los_measurements[observer_name] = Dict{Symbol, Vector{LOSMeasurement}}()
 
-    outdir = joinpath(output_path, String(obs_name))
+    outdir = joinpath(output_path, String(observer_name))
     mkpath(outdir)
     tables = empty_camera_tables()
     sky = setup_star_field(C_ci, outdir, config)
@@ -112,18 +112,18 @@ function camera_sim!(data::Dict{Symbol,TrajectoryData}, los_measurements::Dict{S
     pixel_rays = nothing                                     # se calculan la primera vez que se pinta la Tierra
 
     # --- Bucle temporal: Sol y Tierra -> estrellas -> RSOs (medidas, píxeles, PSF) -> ruido y PNG ---
-    for i in eachindex(obs_traj.r)
-        C, r_obs, t = C_ci[i], obs_traj.r[i], obs_traj.t[i]
+    for i in eachindex(observer_traj.r)
+        C, r_obs, t = C_ci[i], observer_traj.r[i], observer_traj.t[i]
         image_name = frame_name(t)
         status = frame_conditions(C, r_obs, sun_dir[i], config, coverage_rays)
         push!(tables.frame_status, (image_name = image_name, t_s = Float64(t), status...))
         status.is_sun_blinded && continue          # cámara deslumbrada: sin imagen ni medidas
 
         star_field = frame_star_field!(tables.star_catalog, sky, C, r_obs, image_name, config)
-        debris, debris_fov, render_debris = targets_in_view(obj_names, obj_trajs, photometry_data, obs_name, r_obs, i, C, config)
-        debris_meas = config.ignore_fov_for_measurements_flag ? debris : debris_fov
-        add_los_measurements!(noise_rngs.los, obs_los, debris_meas, t, config.los_sigma_arcsec, config.navigation_error_flag)
-        log_target_pixels!(tables.debris_log, obs_name, debris_fov, render_debris, image_name)
+        detected_targets, targets_in_fov, target_pixels = targets_in_view(target_names, target_trajs, photometry_data, observer_name, r_obs, i, C, config)
+        measured_targets = config.ignore_fov_for_measurements_flag ? detected_targets : targets_in_fov
+        add_los_measurements!(noise_rngs.los, observer_measurements, measured_targets, t, config.los_sigma_arcsec, config.navigation_error_flag)
+        log_target_pixels!(tables.target_pixel_table, observer_name, targets_in_fov, target_pixels, image_name)
 
         config.image_generation_flag || continue
         start_frame!(sky, star_field, config)
@@ -131,7 +131,7 @@ function camera_sim!(data::Dict{Symbol,TrajectoryData}, los_measurements::Dict{S
             pixel_rays === nothing && (pixel_rays = camera_rays(config.intrinsics))
             paint_earth!(sky.img, pixel_rays, C, r_obs, sun_dir[i], config)
         end
-        render_psf_gaussian!(sky.img, render_debris, config.intrinsics, config.fwhm_deg)
+        render_psf_gaussian!(sky.img, target_pixels, config.intrinsics, config.fwhm_deg)
         finish_frame!(noise_rngs.image, sky.img, image_name, outdir, config)
     end
 
@@ -142,16 +142,16 @@ function camera_sim!(data::Dict{Symbol,TrajectoryData}, los_measurements::Dict{S
 end
 
 # Error si no hay una orientación de la cámara y una dirección del Sol por instante de la trayectoria
-function check_time_steps(obs_name::Symbol, obs_traj::TrajectoryData, C_ci::AbstractVector, sun_dir::AbstractVector)
-    n = length(obs_traj.r)
-    length(C_ci) == n || error("camera_sim!: $(length(C_ci)) camera orientations for $n time steps of '$obs_name'.")
-    length(sun_dir) == n || error("camera_sim!: $(length(sun_dir)) Sun directions for $n time steps of '$obs_name'.")
+function check_time_steps(observer_name::Symbol, observer_traj::TrajectoryData, C_ci::AbstractVector, sun_dir::AbstractVector)
+    n = length(observer_traj.r)
+    length(C_ci) == n || error("camera_sim!: $(length(C_ci)) camera orientations for $n time steps of '$observer_name'.")
+    length(sun_dir) == n || error("camera_sim!: $(length(sun_dir)) Sun directions for $n time steps of '$observer_name'.")
     return nothing
 end
 
 # Tablas de salida de la cámara, vacías: una fila por objeto e imagen, por estrella e imagen y por instante
 empty_camera_tables() = (
-    debris_log   = DataFrame(observer_name = String[], debris_name = String[], image_name = String[],
+    target_pixel_table   = DataFrame(observer_name = String[], target_name = String[], image_name = String[],
                              x_pix = Int[], y_pix = Int[], Vmag = String[]),
     star_catalog = DataFrame(image_name = String[], x = Int[], y = Int[], Vmag = Float64[]),
     frame_status = DataFrame(image_name = String[], t_s = Float64[], sun_angle_deg = Float64[], is_sun_blinded = Bool[],
@@ -161,7 +161,7 @@ empty_camera_tables() = (
 # la cámara, cuándo y dónde, y en qué instantes observó
 function write_camera_tables(outdir::AbstractString, tables; has_star_table::Bool)
     has_star_table && CSV.write(joinpath(outdir, "observed_star_catalog.csv"), tables.star_catalog)
-    CSV.write(joinpath(outdir, "debris_positions.csv"), tables.debris_log; delim=';')
+    CSV.write(joinpath(outdir, "debris_positions.csv"), tables.target_pixel_table; delim=';')
     CSV.write(joinpath(outdir, "frame_status.csv"), tables.frame_status)
     return nothing
 end

@@ -92,47 +92,47 @@ extents(V) = vec(maximum(V, dims = 1) .- minimum(V, dims = 1))
 
     @testset "Bloque shape: lectura y validación" begin
         valid_block = Dict("type" => "cylinder", "radius_m" => 1.5, "height_m" => 8.0, "seed" => 1)
-        s = parse_shape(valid_block, "deb")
+        s = parse_shape(valid_block, "target")
         @test s.type == "cylinder" && s.seed == 1 && char_length(s) ≈ (6 + 8) / 3
 
-        @test_throws ErrorException shape_block(Dict("SMA" => 7000), "deb")                       # sin shape
-        @test_throws ErrorException parse_shape(Dict("type" => "cube", "x_m" => 1), "deb")         # forma desconocida
-        @test_throws ErrorException parse_shape(Dict("type" => "cylinder", "radius_m" => 1.0), "deb")   # medidas incompletas
-        @test_throws ErrorException parse_shape(merge(valid_block, Dict("height_m" => -1.0)), "deb")        # medida negativa
-        @test_throws ErrorException parse_shape(merge(valid_block, Dict("radio_m" => 1.0)), "deb")          # clave desconocida
+        @test_throws ErrorException shape_block(Dict("SMA" => 7000), "target")                       # sin shape
+        @test_throws ErrorException parse_shape(Dict("type" => "cube", "x_m" => 1), "target")         # forma desconocida
+        @test_throws ErrorException parse_shape(Dict("type" => "cylinder", "radius_m" => 1.0), "target")   # medidas incompletas
+        @test_throws ErrorException parse_shape(merge(valid_block, Dict("height_m" => -1.0)), "target")        # medida negativa
+        @test_throws ErrorException parse_shape(merge(valid_block, Dict("radio_m" => 1.0)), "target")          # clave desconocida
         @test_throws ErrorException parse_shape(Dict("type" => "trunk", "radius_m" => 1.0,
-            "top_radius_m" => 1.0, "height_m" => 1.0, "seed" => 1), "deb")                        # r superior = R
+            "top_radius_m" => 1.0, "height_m" => 1.0, "seed" => 1), "target")                        # r superior = R
         @test_throws ErrorException parse_shape(Dict("type" => "plate", "x_m" => 1.0,
-            "y_m" => 0.5, "thickness_m" => 0.8, "seed" => 1), "deb")                              # espesor no mínimo
-        @test_throws ErrorException resolve_shape(Dict("type" => "cylinder", "radius_m" => 1.0), "deb"; seed = 1)
+            "y_m" => 0.5, "thickness_m" => 0.8, "seed" => 1), "target")                              # espesor no mínimo
+        @test_throws ErrorException resolve_shape(Dict("type" => "cylinder", "radius_m" => 1.0), "target"; seed = 1)
 
         # Medidas concretas por debajo del mínimo: se aceptan con un aviso
         small = Dict("type" => "sphere", "radius_m" => 0.02, "seed" => 1)
-        @test_logs (:warn, r"below SHAPE_LC_MIN_M") parse_shape(small, "deb")
+        @test_logs (:warn, r"below SHAPE_LC_MIN_M") parse_shape(small, "target")
     end
 
     @testset "Sorteo con el modelo de población" begin
         # Reproducible: la misma semilla da el mismo bloque
-        @test resolve_shape(Dict("type" => "random"), "deb"; seed = 9) ==
-              resolve_shape(Dict("type" => "random"), "deb"; seed = 9)
+        @test resolve_shape(Dict("type" => "random"), "target"; seed = 9) ==
+              resolve_shape(Dict("type" => "random"), "target"; seed = 9)
 
         # Forma elegida sin medidas: se sortean todas y respetan las proporciones maestras
         for seed in 1:200
-            b = resolve_shape(Dict("type" => "cylinder"), "deb"; seed = seed)
+            b = resolve_shape(Dict("type" => "cylinder"), "target"; seed = seed)
             hr = b["height_m"] / b["radius_m"]
             @test CYLINDER_HR_RANGE[1] - 1e-4 <= hr <= CYLINDER_HR_RANGE[2] + 1e-4
         end
 
         # Prisma sorteado: z es la arista mayor (dirección longitudinal) y x ≥ y
         for seed in 1:200
-            b = resolve_shape(Dict("type" => "prism"), "deb"; seed = seed)
+            b = resolve_shape(Dict("type" => "prism"), "target"; seed = seed)
             @test b["z_m"] >= b["x_m"] >= b["y_m"]
         end
 
         # 4000 objetivos "random": todos con L_c ≥ L_min y clases en proporción a la tabla 3.1
         N = 4000
-        blocks = [resolve_shape(Dict("type" => "random"), "deb"; seed = s) for s in 1:N]
-        lcs = [char_length(parse_shape(b, "deb")) for b in blocks]
+        blocks = [resolve_shape(Dict("type" => "random"), "target"; seed = s) for s in 1:N]
+        lcs = [char_length(parse_shape(b, "target")) for b in blocks]
         @test all(>=(SHAPE_LC_MIN_M * (1 - 1e-5)), lcs)
         c = SHAPE_CLASS_COUNTS
         p_frag = c.fragment / (c.fragment + c.payload + c.rocket_body + c.mission_related)
@@ -151,7 +151,7 @@ extents(V) = vec(maximum(V, dims = 1) .- minimum(V, dims = 1))
 
     @testset "generate_target_model: todas las formas" begin
         for type in vcat(sort!(collect(keys(G.SHAPES))), "random"), seed in 1:5
-            s = parse_shape(resolve_shape(Dict("type" => type), "deb"; seed = seed), "deb")
+            s = parse_shape(resolve_shape(Dict("type" => type), "target"; seed = seed), "target")
             d = generate_target_model(s)
             @test !any(isnan, d.normals) && d.total_area > 0
             @test size(d.normals, 2) == length(d.areas)

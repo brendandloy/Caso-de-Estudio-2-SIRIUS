@@ -31,7 +31,7 @@ plate(normal) = TargetModel(:plate, Dict{String,Float64}(), 1.0, 0, reshape(coll
                             [AREA_KM2], AREA_KM2, 0.2, C_SPEC, C_DIFF, 1.2)
 
 """
-    magnitude(debris, d; r_obj, dcm) -> NamedTuple
+    magnitude(debris, d; r_target, dcm) -> NamedTuple
 
 Resultado de `compute_apparent_magnitude` en un instante, con el observador a una
 distancia `d` (km) del objetivo en la dirección +x (hacia el Sol).
@@ -42,7 +42,7 @@ distancia, la posición del objetivo o su actitud.
 # Argumentos
 - `debris::TargetModel`: objetivo.
 - `d::Real`: distancia observador-objetivo (km).
-- `r_obj`: posición del objetivo en ECI (km); por defecto, en GEO del lado del Sol.
+- `r_target`: posición del objetivo en ECI (km); por defecto, en GEO del lado del Sol.
 - `dcm`: DCM cuerpo -> ECI del objetivo; por defecto, la identidad.
 
 # Devuelve
@@ -51,10 +51,10 @@ distancia, la posición del objetivo o su actitud.
 # Excepciones
 - Ninguna.
 """
-function magnitude(debris, d; r_obj = SVector(42164.0, 0, 0), dcm = SMatrix{3,3,Float64,9}(I))
+function magnitude(debris, d; r_target = SVector(42164.0, 0, 0), dcm = SMatrix{3,3,Float64,9}(I))
     v0 = [zero(SVector{3,Float64})]                       # velocidades: no intervienen
-    obs = TrajectoryData([r_obj + SVector(d, 0, 0)], v0, [0.0])
-    obj = TrajectoryData([r_obj], v0, [0.0])
+    obs = TrajectoryData([r_target + SVector(d, 0, 0)], v0, [0.0])
+    obj = TrajectoryData([r_target], v0, [0.0])
     return compute_apparent_magnitude(obs, obj, [SUN_X], debris, PHOT_CFG, [dcm])
 end
 
@@ -82,14 +82,14 @@ end
         @test !res.is_visible[1] && isinf(res.Vmag[1])
 
         # Objetivo detrás de la Tierra (en umbra): no se ve
-        res = magnitude(plate((1.0, 0, 0)), 1000.0; r_obj = SVector(-42164.0, 0, 0))
+        res = magnitude(plate((1.0, 0, 0)), 1000.0; r_target = SVector(-42164.0, 0, 0))
         @test res.is_eclipsed[1] && isinf(res.Vmag[1])
 
         # En penumbra, en el borde geométrico de la sombra (y = R⊕): se ve con el flujo × ν,
         # es decir, -2,5 log₁₀ ν más débil que iluminado con la misma geometría
         r_pen = SVector(-42164.0, R_EARTH, 0)
         ν = shadow_function(r_pen, SUN_X)
-        res = magnitude(plate((1.0, 0, 0)), 1000.0; r_obj = r_pen)
+        res = magnitude(plate((1.0, 0, 0)), 1000.0; r_target = r_pen)
         @test 0 < ν < 1 && !res.is_eclipsed[1] && res.shadow_fraction[1] == ν
         @test res.Vmag[1] ≈ magnitude(plate((1.0, 0, 0)), 1000.0).Vmag[1] - 2.5 * log10(ν)
     end

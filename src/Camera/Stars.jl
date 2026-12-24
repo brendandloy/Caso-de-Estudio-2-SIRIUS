@@ -14,7 +14,7 @@
 #   star_catalog_rows  : filas de observed_star_catalog.csv
 # =============================================================================
 
-function load_hipparcos(path::AbstractString, mag_lim::Real)
+function load_hipparcos(path::AbstractString, vmag_limit::Real)
 
     f = FITS(path)
     hdu = f[2] 
@@ -29,7 +29,7 @@ function load_hipparcos(path::AbstractString, mag_lim::Real)
     close(f)
 
     # --- Filtro por magnitud ---
-    mask = (vmag .<= mag_lim) .& isfinite.(Float64.(vmag))
+    mask = (vmag .<= vmag_limit) .& isfinite.(Float64.(vmag))
 
     return DataFrame(
         ra  = ra[mask],
@@ -63,7 +63,7 @@ hace falta recalcularlas en cada instante; con actitud variable se recalculan en
 - Las de lectura del catálogo FITS (`load_hipparcos`).
 """
 function setup_star_field(C_ci::AbstractVector, outdir::AbstractString, config)
-    stars_all = load_hipparcos(joinpath(DATA_DIR, "I_239_vmag10_reduced.fits"), config.Vmag_lim)
+    stars_all = load_hipparcos(joinpath(DATA_DIR, "I_239_vmag10_reduced.fits"), config.vmag_limit)
     is_static = all(C -> C == C_ci[1], C_ci)                   # actitud constante en ECI
     needs_stars = config.image_generation_flag || config.star_csv_flag
 

@@ -23,16 +23,16 @@ using Random
 using StaticArrays
 
 """
-    observer_noise_rngs(seed, obs_keys) -> Dict{Symbol,NoiseRNGs}
+    observer_noise_rngs(seed, observer_keys) -> Dict{Symbol,NoiseRNGs}
 
 Generadores aleatorios del ruido de cada observador: navegación, medidas LOS e imagen.
-Salen todos de `seed` (`noise_seed` del JSON), en el orden de `obs_keys`: misma semilla,
+Salen todos de `seed` (`noise_seed` del JSON), en el orden de `observer_keys`: misma semilla,
 mismo ruido.
 """
-function observer_noise_rngs(seed::Integer, obs_keys::Vector{Symbol})
+function observer_noise_rngs(seed::Integer, observer_keys::Vector{Symbol})
     seeds = Xoshiro(seed)                       # da la semilla de cada generador
     next_rng() = Xoshiro(rand(seeds, UInt64))
-    return Dict(key => NoiseRNGs(next_rng(), next_rng(), next_rng()) for key in obs_keys)
+    return Dict(key => NoiseRNGs(next_rng(), next_rng(), next_rng()) for key in observer_keys)
 end
 
 # Valores admitidos de "navigation_error_type" en el JSON
@@ -46,7 +46,7 @@ function check_navigation_error_type(type)
 end
 
 """
-    add_propagated_nav_error!(objects, obs_keys, obs_pos_sigma, obs_vel_sigma, noise_rngs) -> Nothing
+    add_propagated_nav_error!(objects, observer_keys, observer_position_sigma, observer_velocity_sigma, noise_rngs) -> Nothing
 
 Error de navegación `"propagated"`: añade a `objects`, por cada observador, el objeto
 `nav_<observador>`, cuyo estado inicial es el verdadero más un error gaussiano.
@@ -56,8 +56,8 @@ observador que solo conoce su órbita en el instante inicial.
 
 # Argumentos
 - `objects::Dict{Symbol,State}`: estados iniciales (ECI, km y km/s); se modifica.
-- `obs_keys::Vector{Symbol}`: observadores.
-- `obs_pos_sigma`, `obs_vel_sigma`: σ por eje ECI de cada observador (km y km/s).
+- `observer_keys::Vector{Symbol}`: observadores.
+- `observer_position_sigma`, `observer_velocity_sigma`: σ por eje ECI de cada observador (km y km/s).
 - `noise_rngs`: generadores aleatorios de cada observador (`observer_noise_rngs`).
 
 # Devuelve
@@ -66,21 +66,21 @@ observador que solo conoce su órbita en el instante inicial.
 # Excepciones
 - `KeyError`: si falta el estado o la σ de algún observador.
 """
-function add_propagated_nav_error!(objects::Dict{Symbol,State}, obs_keys::Vector{Symbol},
-                  obs_pos_sigma::Dict{Symbol,SVector{3,Float64}}, obs_vel_sigma::Dict{Symbol,SVector{3,Float64}},
+function add_propagated_nav_error!(objects::Dict{Symbol,State}, observer_keys::Vector{Symbol},
+                  observer_position_sigma::Dict{Symbol,SVector{3,Float64}}, observer_velocity_sigma::Dict{Symbol,SVector{3,Float64}},
                   noise_rngs::Dict{Symbol,NoiseRNGs})
 
-    for obs_key in obs_keys
-        st = objects[obs_key]
+    for observer_key in observer_keys
+        st = objects[observer_key]
 
-        σr = obs_pos_sigma[obs_key]
-        σv = obs_vel_sigma[obs_key]
+        σr = observer_position_sigma[observer_key]
+        σv = observer_velocity_sigma[observer_key]
 
-        rng = noise_rngs[obs_key].navigation
+        rng = noise_rngs[observer_key].navigation
         δr = σr .* randn(rng, SVector{3,Float64})
         δv = σv .* randn(rng, SVector{3,Float64})
 
-        nav_name = Symbol("nav_", String(obs_key))
+        nav_name = Symbol("nav_", String(observer_key))
 
         objects[nav_name] = State(
             st.r + δr,
@@ -92,7 +92,7 @@ function add_propagated_nav_error!(objects::Dict{Symbol,State}, obs_keys::Vector
 end
 
 """
-    add_gnss_nav_error!(data, obs_keys, obs_pos_sigma, obs_vel_sigma, noise_rngs) -> Nothing
+    add_gnss_nav_error!(data, observer_keys, observer_position_sigma, observer_velocity_sigma, noise_rngs) -> Nothing
 
 Error de navegación `"gnss"`: añade a `data`, por cada observador, la trayectoria
 `nav_<observador>`, que es la verdadera más un error gaussiano nuevo en cada instante.
@@ -103,8 +103,8 @@ independientes (en un receptor real, los de instantes cercanos se parecen).
 
 # Argumentos
 - `data::Dict{Symbol,TrajectoryData}`: trayectorias ya propagadas (ECI, km y km/s); se modifica.
-- `obs_keys::Vector{Symbol}`: observadores.
-- `obs_pos_sigma`, `obs_vel_sigma`: σ por eje ECI de cada observador (km y km/s).
+- `observer_keys::Vector{Symbol}`: observadores.
+- `observer_position_sigma`, `observer_velocity_sigma`: σ por eje ECI de cada observador (km y km/s).
 - `noise_rngs`: generadores aleatorios de cada observador (`observer_noise_rngs`).
 
 # Devuelve
@@ -113,14 +113,14 @@ independientes (en un receptor real, los de instantes cercanos se parecen).
 # Excepciones
 - `KeyError`: si falta la trayectoria o la σ de algún observador.
 """
-function add_gnss_nav_error!(data::Dict{Symbol,TrajectoryData}, obs_keys::Vector{Symbol},
-                       obs_pos_sigma::Dict{Symbol,SVector{3,Float64}}, obs_vel_sigma::Dict{Symbol,SVector{3,Float64}},
+function add_gnss_nav_error!(data::Dict{Symbol,TrajectoryData}, observer_keys::Vector{Symbol},
+                       observer_position_sigma::Dict{Symbol,SVector{3,Float64}}, observer_velocity_sigma::Dict{Symbol,SVector{3,Float64}},
                        noise_rngs::Dict{Symbol,NoiseRNGs})
-    for obs_key in obs_keys
-        rng = noise_rngs[obs_key].navigation
-        traj = data[obs_key]
-        σr, σv = obs_pos_sigma[obs_key], obs_vel_sigma[obs_key]
-        data[Symbol("nav_", obs_key)] = TrajectoryData(
+    for observer_key in observer_keys
+        rng = noise_rngs[observer_key].navigation
+        traj = data[observer_key]
+        σr, σv = observer_position_sigma[observer_key], observer_velocity_sigma[observer_key]
+        data[Symbol("nav_", observer_key)] = TrajectoryData(
             [r + σr .* randn(rng, SVector{3,Float64}) for r in traj.r],
             [v + σv .* randn(rng, SVector{3,Float64}) for v in traj.v],
             traj.t)

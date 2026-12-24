@@ -41,7 +41,7 @@ function triangulate_target_position(inputs::KalmanInputs, measurements, t::Floa
     d = zeros(3 * n_lines)
 
     for (i, m) in enumerate(measurements)
-        r_obs = get_observer_position_at_time(inputs, m.obs_name, t)
+        r_obs = get_observer_position_at_time(inputs, m.observer_name, t)
         u = m.rho
 
         row = 3 * (i - 1)

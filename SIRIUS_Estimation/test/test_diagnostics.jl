@@ -47,7 +47,7 @@ track(t, r, v) = StateTrack(t, SVector{3,Float64}.(r), SVector{3,Float64}.(v))
                    :obs_b => StateTrack([0.0], [SVector(0.0, -d, 0.0)], [ZERO3]),
                    :obs_c => StateTrack([0.0], [SVector(-2d, 0.0, 0.0)], [ZERO3]))
         inputs = KalmanInputs(obs, Dict{Tuple{Symbol,Symbol},LosTrack}(), Dict{Float64,Vector{LosDatum}}())
-        los(o) = LosDatum(0.0, o, :obj_deb, SVector(1.0, 0.0, 0.0), 8.0)  # la dirección medida no interviene
+        los(o) = LosDatum(0.0, o, :obj_target, SVector(1.0, 0.0, 0.0), 8.0)  # la dirección medida no interviene
 
         @test compute_dop(inputs, [los(:obs_a), los(:obs_b)], 0.0, ZERO3, σ) ≈ σ * d * sqrt(2.5) rtol = 1e-9
         @test isnan(compute_dop(inputs, [los(:obs_a)], 0.0, ZERO3, σ))                 # una sola LOS

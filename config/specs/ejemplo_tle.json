@@ -1,13 +1,13 @@
 {
   "scenario": {
     "init_epoch": "2023-03-24T18:00:00",
-    "Duration_hours": 0.2,
-    "Data_time_step_seconds": 2,
+    "duration_hours": 0.2,
+    "time_step_s": 2,
     "graphic_display_flag": false
   },
 
-  "objectives": {
-    "deb": {
+  "targets": {
+    "target": {
       "pattern": "tle",
       "file": "../tle/ejemplo.tle",
       "select": {"norad_ids": [47699]},
