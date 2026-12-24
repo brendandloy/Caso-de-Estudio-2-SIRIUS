@@ -172,7 +172,7 @@ const KEY_ORDER = [
     "Duration_hours", "Data_time_step_seconds", "init_epoch",
     "navigation_error_flag", "navigation_error_type", "graphic_display_flag", "image_generation_flag",
     "ignore_fov_for_measurements_flag", "star_csv_flag",
-    "camera_config", "photometry_config", "objectives", "observers", "stations_llh",
+    "noise_seed", "camera_config", "photometry_config", "objectives", "observers", "stations_llh",
     "Vmag_lim", "resolution_x", "resolution_y", "fx_px", "fy_px", "u0_px", "v0_px", "skew_px",
     "distortion", "k1", "k2", "k3", "p1", "p2",
     "mag0", "flux0", "fwhm_deg",
@@ -713,6 +713,7 @@ function generate_config(spec::AbstractDict; spec_dir::AbstractString = pwd())
 
     cfg["objectives"] = objectives
     cfg["observers"]  = observers
+    cfg["noise_seed"] = seed + 3                          # ruido de la simulación (seed, +1 y +2: ver generator_context)
 
     return cfg
 end
@@ -748,6 +749,7 @@ function scenario_defaults(spec::AbstractDict, spec_dir::AbstractString)
         # Del template solo interesa lo común; los miembros los define la spec
         delete!(cfg, "objectives")
         delete!(cfg, "observers")
+        delete!(cfg, "noise_seed")                        # el ruido sale de la semilla de la spec
     end
 
     haskey(spec, "scenario") && deep_merge!(cfg, spec["scenario"])

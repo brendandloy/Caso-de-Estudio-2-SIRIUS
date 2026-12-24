@@ -1,6 +1,6 @@
 module Environment
 
-export load_config, parse_arguments, nav_err!, gnss_nav_err!, load_kernels, gs_positions, sun_dir_eci, export_data_csvs!
+export load_config, parse_arguments, observer_noise_rngs, nav_err!, gnss_nav_err!, load_kernels, gs_positions, sun_dir_eci, export_data_csvs!
 
 using ..Types
 using ..Transformations
@@ -15,6 +15,7 @@ using StaticArrays
 using SPICE
 using Dates
 using LinearAlgebra
+using Random
 using JSON3
 using CSV
 using DataFrames
@@ -88,8 +89,8 @@ módulos trabaja con los tipos ya validados.
 - `NamedTuple` con los tiempos (`Duration_hours`, `Data_time_step_seconds`,
   `init_epoch`), los flags, `navigation_error_type`, `camera_config`, `photometry_config`, `objects`
   (estado inicial de cada miembro), `obj_keys`, `obj_attitude`, `obj_shape`,
-  `obs_keys`, `obs_attitude`, `obs_mount`, `obs_pos_sigma`, `obs_vel_sigma` y
-  `stations_llh`.
+  `obs_keys`, `obs_attitude`, `obs_mount`, `obs_pos_sigma`, `obs_vel_sigma`,
+  `noise_rngs` (`observer_noise_rngs`) y `stations_llh`.
 
 # Excepciones
 - Las de JSON3 (JSON mal formado) y las de validación de cada bloque
@@ -123,6 +124,7 @@ function load_config(path::AbstractString)
         obs_pos_sigma          = observers.pos_sigma,
         obs_vel_sigma          = observers.vel_sigma,
         obs_keys               = observers.keys,
+        noise_rngs             = observer_noise_rngs(cfg.noise_seed, observers.keys),
         obj_keys               = objectives.keys,
         obj_attitude           = objectives.attitude,
         obj_shape              = objectives.shape,
@@ -228,6 +230,19 @@ print_config_summary(env) = println("""
     - Stations: $(keys(env.stations_llh))
     """)
 
+"""
+    observer_noise_rngs(seed, obs_keys) -> Dict{Symbol,NoiseRNGs}
+
+Generadores aleatorios del ruido de cada observador: navegación, medidas LOS e imagen.
+Salen todos de `seed` (`noise_seed` del JSON), en el orden de `obs_keys`: misma semilla,
+mismo ruido.
+"""
+function observer_noise_rngs(seed::Integer, obs_keys::Vector{Symbol})
+    seeds = Xoshiro(seed)                       # da la semilla de cada generador
+    next_rng() = Xoshiro(rand(seeds, UInt64))
+    return Dict(key => NoiseRNGs(next_rng(), next_rng(), next_rng()) for key in obs_keys)
+end
+
 # Valores admitidos de "navigation_error_type" en el JSON
 const NAVIGATION_ERROR_TYPES = ("propagated", "gnss")
 
@@ -239,7 +254,7 @@ function check_navigation_error_type(type)
 end
 
 """
-    nav_err!(objects, obs_keys, obs_pos_sigma, obs_vel_sigma) -> Nothing
+    nav_err!(objects, obs_keys, obs_pos_sigma, obs_vel_sigma, noise_rngs) -> Nothing
 
 Error de navegación `"propagated"`: añade a `objects`, por cada observador, el objeto
 `nav_<observador>`, cuyo estado inicial es el verdadero más un error gaussiano.
@@ -251,6 +266,7 @@ observador que solo conoce su órbita en el instante inicial.
 - `objects::Dict{Symbol,State}`: estados iniciales (ECI, km y km/s); se modifica.
 - `obs_keys::Vector{Symbol}`: observadores.
 - `obs_pos_sigma`, `obs_vel_sigma`: σ por eje ECI de cada observador (km y km/s).
+- `noise_rngs`: generadores aleatorios de cada observador (`observer_noise_rngs`).
 
 # Devuelve
 - `nothing`.
@@ -259,7 +275,8 @@ observador que solo conoce su órbita en el instante inicial.
 - `KeyError`: si falta el estado o la σ de algún observador.
 """
 function nav_err!(objects::Dict{Symbol,State}, obs_keys::Vector{Symbol},
-                  obs_pos_sigma::Dict{Symbol,SVector{3,Float64}}, obs_vel_sigma::Dict{Symbol,SVector{3,Float64}})
+                  obs_pos_sigma::Dict{Symbol,SVector{3,Float64}}, obs_vel_sigma::Dict{Symbol,SVector{3,Float64}},
+                  noise_rngs::Dict{Symbol,NoiseRNGs})
 
     for obs_key in obs_keys
         st = objects[obs_key]
@@ -267,8 +284,9 @@ function nav_err!(objects::Dict{Symbol,State}, obs_keys::Vector{Symbol},
         σr = obs_pos_sigma[obs_key]
         σv = obs_vel_sigma[obs_key]
 
-        δr = σr .* SVector{3,Float64}(randn(3))
-        δv = σv .* SVector{3,Float64}(randn(3))
+        rng = noise_rngs[obs_key].navigation
+        δr = σr .* randn(rng, SVector{3,Float64})
+        δv = σv .* randn(rng, SVector{3,Float64})
 
         nav_name = Symbol("nav_", String(obs_key))
 
@@ -282,7 +300,7 @@ function nav_err!(objects::Dict{Symbol,State}, obs_keys::Vector{Symbol},
 end
 
 """
-    gnss_nav_err!(data, obs_keys, obs_pos_sigma, obs_vel_sigma) -> Nothing
+    gnss_nav_err!(data, obs_keys, obs_pos_sigma, obs_vel_sigma, noise_rngs) -> Nothing
 
 Error de navegación `"gnss"`: añade a `data`, por cada observador, la trayectoria
 `nav_<observador>`, que es la verdadera más un error gaussiano nuevo en cada instante.
@@ -295,6 +313,7 @@ independientes (en un receptor real, los de instantes cercanos se parecen).
 - `data::Dict{Symbol,TrajectoryData}`: trayectorias ya propagadas (ECI, km y km/s); se modifica.
 - `obs_keys::Vector{Symbol}`: observadores.
 - `obs_pos_sigma`, `obs_vel_sigma`: σ por eje ECI de cada observador (km y km/s).
+- `noise_rngs`: generadores aleatorios de cada observador (`observer_noise_rngs`).
 
 # Devuelve
 - `nothing`.
@@ -303,13 +322,15 @@ independientes (en un receptor real, los de instantes cercanos se parecen).
 - `KeyError`: si falta la trayectoria o la σ de algún observador.
 """
 function gnss_nav_err!(data::Dict{Symbol,TrajectoryData}, obs_keys::Vector{Symbol},
-                       obs_pos_sigma::Dict{Symbol,SVector{3,Float64}}, obs_vel_sigma::Dict{Symbol,SVector{3,Float64}})
+                       obs_pos_sigma::Dict{Symbol,SVector{3,Float64}}, obs_vel_sigma::Dict{Symbol,SVector{3,Float64}},
+                       noise_rngs::Dict{Symbol,NoiseRNGs})
     for obs_key in obs_keys
+        rng = noise_rngs[obs_key].navigation
         traj = data[obs_key]
         σr, σv = obs_pos_sigma[obs_key], obs_vel_sigma[obs_key]
         data[Symbol("nav_", obs_key)] = TrajectoryData(
-            [r + σr .* randn(SVector{3,Float64}) for r in traj.r],
-            [v + σv .* randn(SVector{3,Float64}) for v in traj.v],
+            [r + σr .* randn(rng, SVector{3,Float64}) for r in traj.r],
+            [v + σv .* randn(rng, SVector{3,Float64}) for v in traj.v],
             traj.t)
     end
     return nothing

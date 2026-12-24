@@ -762,7 +762,7 @@ end
 end
 
 
-function add_poisson_noise!(img::Matrix{Float64}; rng::AbstractRNG = Random.default_rng())
+function add_poisson_noise!(rng::AbstractRNG, img::Matrix{Float64})
 
     @inbounds for idx in eachindex(img)
         λ = img[idx]
@@ -773,8 +773,7 @@ function add_poisson_noise!(img::Matrix{Float64}; rng::AbstractRNG = Random.defa
 end
 
 
-function add_read_noise!(img::Matrix{Float64}, sigma::Real;
-                         rng::AbstractRNG = Random.default_rng(),
+function add_read_noise!(rng::AbstractRNG, img::Matrix{Float64}, sigma::Real;
                          clamp_to_zero::Bool = false)
 
     σ = Float64(sigma)
@@ -843,7 +842,7 @@ function build_debris_catalog(obj_names::Vector{Symbol}, obj_trajs::Vector{Traje
 end
 
 
-function perturb_los(u::SVector{3,Float64}, σ_rad::Real)
+function perturb_los(rng::AbstractRNG, u::SVector{3,Float64}, σ_rad::Real)
     σ = Float64(σ_rad)
 
     if σ <= 0.0
@@ -856,13 +855,14 @@ function perturb_los(u::SVector{3,Float64}, σ_rad::Real)
     e1 = normalize(cross(u, ref))
     e2 = normalize(cross(u, e1))
 
-    du = σ * randn() * e1 + σ * randn() * e2
+    du = σ * randn(rng) * e1 + σ * randn(rng) * e2
 
     return normalize(u + du)
 end
 
 
-function err_meas!(obs_measurements::Dict{Symbol,Vector{LOSMeasurement}}, debris::DataFrame, t::Float64, los_sigma_arcsec::Real, has_meas_error::Bool)
+function err_meas!(rng::AbstractRNG, obs_measurements::Dict{Symbol,Vector{LOSMeasurement}}, debris::DataFrame, t::Float64,
+                   los_sigma_arcsec::Real, has_meas_error::Bool)
 
     σ_los = deg2rad(Float64(los_sigma_arcsec) / 3600.0)
 
@@ -871,7 +871,7 @@ function err_meas!(obs_measurements::Dict{Symbol,Vector{LOSMeasurement}}, debris
         obj_name = debris.obj_name[k]
 
         u_true = radec_to_vec(debris.ra[k], debris.dec[k])
-        u_meas = has_meas_error ? perturb_los(u_true, σ_los) : SVector{3,Float64}(NaN, NaN, NaN)
+        u_meas = has_meas_error ? perturb_los(rng, u_true, σ_los) : SVector{3,Float64}(NaN, NaN, NaN)
 
         obj_measurements = get!(obs_measurements, obj_name) do
             LOSMeasurement[]
@@ -947,7 +947,7 @@ function star_frame(stars_all::DataFrame, C_ci::AbstractMatrix, config)
 end
 
 """
-    camera_sim!(data, los_measurements, photometry_data, C_ci, sun_dir, obs_name, obj_names, output_path, config)
+    camera_sim!(data, los_measurements, photometry_data, C_ci, sun_dir, obs_name, obj_names, output_path, config, noise_rngs)
 
 Simula la cámara de un observador: en cada instante comprueba la exclusión solar
 y, si el Sol no deslumbra la cámara, selecciona las estrellas y los RSOs visibles
@@ -971,6 +971,7 @@ se recalcula en cada imagen.
 - `obj_names::Vector{Symbol}`: objetivos.
 - `output_path`: carpeta de resultados (se crea `output_path/obs_name/`).
 - `config`: `camera_config` con los flags y `sun_exclusion_deg`.
+- `noise_rngs::NoiseRNGs`: generadores aleatorios de este observador (medidas LOS e imagen).
 
 # Devuelve
 - `nothing`. Escribe `debris_positions.csv`, `frame_status.csv` (en cada instante: ángulo
@@ -983,7 +984,8 @@ se recalcula en cada imagen.
 - `ErrorException`: si `C_ci` o `sun_dir` no tienen un valor por instante de la trayectoria.
 """
 function camera_sim!(data::Dict{Symbol,TrajectoryData}, los_measurements::Dict{Symbol, Dict{Symbol, Vector{LOSMeasurement}}}, photometry_data::Dict{Tuple{Symbol,Symbol},NamedTuple},
-    C_ci::AbstractVector, sun_dir::AbstractVector, obs_name::Symbol, obj_names::Vector{Symbol}, output_path, config)
+    C_ci::AbstractVector, sun_dir::AbstractVector, obs_name::Symbol, obj_names::Vector{Symbol}, output_path, config,
+    noise_rngs::NoiseRNGs)
 
     outdir = joinpath(output_path, String(obs_name))
     mkpath(outdir)
@@ -1025,13 +1027,13 @@ function camera_sim!(data::Dict{Symbol,TrajectoryData}, los_measurements::Dict{S
         debris, debris_fov, render_debris = debris_in_view(obj_names, obj_trajs, photometry_data, obs_name, obs_traj.r[i], i, C, config)
         debris_meas = config.ignore_fov_for_measurements_flag ? debris : debris_fov
         nrow(debris_meas) > 0 &&
-            err_meas!(obs_los, debris_meas, obs_traj.t[i], config.los_sigma_arcsec, config.navigation_error_flag)
+            err_meas!(noise_rngs.los, obs_los, debris_meas, obs_traj.t[i], config.los_sigma_arcsec, config.navigation_error_flag)
         if nrow(debris_fov) > 0
             log_debris!(debris_log, obs_name, debris_fov, render_debris, image_name)
             config.image_generation_flag && render_psf_gaussian!(sky.img, render_debris, config.intrinsics, config.fwhm_deg)
         end
 
-        config.image_generation_flag && finish_frame!(sky.img, image_name, outdir, config)
+        config.image_generation_flag && finish_frame!(noise_rngs.image, sky.img, image_name, outdir, config)
     end
 
     # Con actitud variable, un único CSV con las estrellas de cada imagen
@@ -1535,7 +1537,7 @@ function log_debris!(debris_log::DataFrame, obs_name::Symbol, debris_fov::DataFr
 end
 
 """
-    finish_frame!(img, image_name, outdir, config) -> Nothing
+    finish_frame!(rng, img, image_name, outdir, config) -> Nothing
 
 Termina la imagen de un instante: le añade ruido de Poisson (fotones) y de lectura
 del sensor y la guarda como PNG en `outdir`.
@@ -1544,6 +1546,7 @@ Por qué existe: es el último paso de cada imagen en `camera_sim!`, después de
 estrellas y RSOs.
 
 # Argumentos
+- `rng::AbstractRNG`: generador aleatorio del ruido de imagen de este observador.
 - `img::Matrix{Float64}`: imagen sin ruido; se modifica.
 - `image_name::AbstractString`: nombre del PNG (instante).
 - `outdir::AbstractString`: carpeta del observador.
@@ -1555,9 +1558,9 @@ estrellas y RSOs.
 # Excepciones
 - Las de escritura del PNG (carpeta sin permisos, disco lleno).
 """
-function finish_frame!(img::Matrix{Float64}, image_name::AbstractString, outdir::AbstractString, config)
-    add_poisson_noise!(img)
-    add_read_noise!(img, config.sigma_read_noise)
+function finish_frame!(rng::AbstractRNG, img::Matrix{Float64}, image_name::AbstractString, outdir::AbstractString, config)
+    add_poisson_noise!(rng, img)
+    add_read_noise!(rng, img, config.sigma_read_noise)
     save_frame(img, image_name, outdir, config)
     return nothing
 end

@@ -23,6 +23,8 @@
 
 using Test
 using LinearAlgebra
+using Random: Xoshiro
+using Statistics: mean, var
 using StaticArrays
 using DataFrames
 
@@ -270,6 +272,24 @@ const C = CameraSim                    # acceso corto a las funciones internas
         hidden = C.hide_stars_behind_earth(field, r_leo, C_nadir, cam)
         @test nrow(hidden.stars) == 0 && isempty(hidden.render.x)
         @test C.hide_stars_behind_earth(field, SVector(0.0, 0, -7000.0), C_nadir, cam) === field
+    end
+
+    @testset "Ruido con semilla" begin
+        u = SVector(0.0, 0, 1)
+        @test C.perturb_los(Xoshiro(1), u, 1e-4) == C.perturb_los(Xoshiro(1), u, 1e-4) != u
+        @test C.perturb_los(Xoshiro(1), u, 0.0) == u                 # σ = 0: sin error
+
+        # Misma semilla, misma imagen; otra semilla, otra. Media 100 y varianza 100 + 5² = 125
+        function noisy_image(seed)
+            rng, noisy = Xoshiro(seed), fill(100.0, 200, 200)
+            C.add_poisson_noise!(rng, noisy)
+            C.add_read_noise!(rng, noisy, 5.0)
+            return noisy
+        end
+        img = noisy_image(1)
+        @test noisy_image(1) == img && noisy_image(2) != img
+        @test mean(img) ≈ 100 rtol = 0.01
+        @test var(img) ≈ 125 rtol = 0.05
     end
 
     @testset "Brillo de la Tierra" begin

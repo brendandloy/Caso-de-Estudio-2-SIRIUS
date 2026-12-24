@@ -64,7 +64,7 @@ Simulador de imágenes de objetos residentes en el espacio (RSOs) captados por c
 - Cambios mínimos y localizados; nada de reescrituras completas sin pedirlo. Lee siempre la versión actual de un archivo antes de editarlo.
 - Conserva los finales de línea de cada archivo (la mayoría usan CRLF de Windows).
 - Trabajo en ramas (`nombre_tarea`), nunca directamente en `main`, y por tandas: una tanda = un cambio que se resume en una frase = un commit.
-- Cada tanda se verifica antes del commit: `runtests.jl` completo y, si el cambio no debe alterar resultados, comparación de `output/ejemplo_actitud/` antes y después (`rso_states.csv`, `debris_positions.csv` y columnas verdaderas de `state_measurements.csv` y `los_measurements.csv`; las columnas `*_meas` llevan ruido).
+- Cada tanda se verifica antes del commit: `runtests.jl` completo y, si el cambio no debe alterar resultados, comparación de `output/ejemplo_actitud/` antes y después (todos los CSV y PNG: con la misma `seed` son idénticos).
 - `output/` y `config/generated/` no se suben a git: los crea cada ejecución.
 
 ## README, docs y CHANGELOG

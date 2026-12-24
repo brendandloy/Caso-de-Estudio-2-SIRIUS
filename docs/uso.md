@@ -10,7 +10,7 @@ Cómo ejecutar el simulador, qué archivos escribe y cómo pasar las pruebas. Pa
 | VS Code | Cambiar `spec` (y, si se quiere, `output`) en `scripts/run_simulation_vscode.jl` y usar *Julia: Execute active File in REPL* | Varias seguidas: solo la primera carga los paquetes |
 | REPL | `include("scripts/main.jl")` una vez y después `run_spec("config/specs/ejemplo_leo.json")` | Igual que VS Code |
 
-`main.jl` genera primero el JSON completo en `config/generated/<spec>.json` (lo sobrescribe si existe) y simula con él. Sin carpeta de resultados, usa `output/<spec>/`. El JSON generado guarda las semillas del escenario.
+`main.jl` genera primero el JSON completo en `config/generated/<spec>.json` (lo sobrescribe si existe) y simula con él. Sin carpeta de resultados, usa `output/<spec>/`. El JSON generado guarda las semillas del escenario y del ruido: al simularlo otra vez se obtienen los mismos resultados.
 
 > **Aviso:** un REPL abierto sigue usando el código de `src/` que cargó al principio. Si se modifica `src/`, hay que cerrarlo y abrir uno nuevo.
 

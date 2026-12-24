@@ -11,7 +11,11 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 #### Cambiado
 - `config/generated/` ya no se sube a git: 12 de sus 13 JSON eran de versiones anteriores y daban error al simularlos directamente. `main.jl` los sigue creando en cada ejecución.
 - Simulaciones largas mucho más rápidas, con los mismos resultados: las direcciones de los píxeles con las que se busca la Tierra en la imagen se calculan una vez por cámara y no en cada instante (`?earth_coverage_rays`).
+- El Monte Carlo fija el ruido de cada repetición con `noise_seed`, en lugar de con la semilla global de Julia. Las cifras de un Monte Carlo con la misma `base_seed` no coinciden con las de versiones anteriores, porque los números aleatorios son otros.
 - `SIRIUS_Estimation/Manifest.toml` al día con las dependencias: desaparece el aviso de Julia al arrancar.
+
+#### Corregido
+- La misma spec con la misma `seed` da ahora las mismas imágenes y medidas. Antes, el error de navegación, el de las medidas LOS y el ruido de la imagen cambiaban en cada ejecución. Su semilla, `noise_seed`, sale de la de la spec y se guarda en el JSON completo; cada observador tiene una serie aleatoria propia para cada tipo de ruido (`?observer_noise_rngs`). Los valores verdaderos no cambian.
 
 ### 2026-12-24 (documentación)
 #### Añadido

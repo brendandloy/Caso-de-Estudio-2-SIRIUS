@@ -18,7 +18,6 @@
 
 using Test
 using LinearAlgebra
-using Random
 using Statistics
 using StaticArrays
 using DataFrames
@@ -88,21 +87,30 @@ const C_Y = @SMatrix [1.0 0 0; 0 0 -1; 0 1 0]          # cámara con el eje ópt
         @test_throws ErrorException E.time_index([0.0, 120.0], 60.0)
     end
 
+    @testset "Semilla del ruido" begin
+        draws(rngs, key) = [rand(getfield(rngs[key], f)) for f in fieldnames(typeof(rngs[key]))]
+        first_draws = draws(E.observer_noise_rngs(7, [:a, :b]), :a)
+        @test draws(E.observer_noise_rngs(7, [:a, :b]), :a) == first_draws     # misma semilla: mismo ruido
+        @test draws(E.observer_noise_rngs(8, [:a, :b]), :a) != first_draws     # otra semilla: otro ruido
+        # Navegación, LOS e imagen de dos cámaras: seis series distintas
+        rngs = E.observer_noise_rngs(7, [:a, :b])
+        @test allunique(vcat(draws(rngs, :a), draws(rngs, :b)))
+    end
+
     @testset "Error de navegación" begin
         σr, σv = Dict(:obs => SVector(0.015, 0, 0.03)), Dict(:obs => SVector(2e-5, 0, 0))
         r0, v0 = SVector(7000.0, 0, 0), SVector(0.0, 7.5, 0)
 
         # "propagated": un solo error, en el estado inicial; el estado verdadero no cambia
         objects = Dict(:obs => State(r0, v0))
-        E.nav_err!(objects, [:obs], σr, σv)
+        E.nav_err!(objects, [:obs], σr, σv, E.observer_noise_rngs(1, [:obs]))
         @test objects[:obs].r == r0 && objects[:obs].v == v0
         @test objects[:nav_obs].r != r0 && objects[:nav_obs].r[2] == 0    # σ = 0 en y: sin error
 
         # "gnss": un error nuevo en cada instante, con la σ de cada eje y sin crecer
         n = 20_000
         data = Dict(:obs => TrajectoryData(fill(r0, n), fill(v0, n), collect(0.0:n-1)))
-        Random.seed!(1)
-        E.gnss_nav_err!(data, [:obs], σr, σv)
+        E.gnss_nav_err!(data, [:obs], σr, σv, E.observer_noise_rngs(1, [:obs]))
         nav = data[:nav_obs]
         x_error = [r[1] - r0[1] for r in nav.r]
         @test all(==(r0), data[:obs].r) && nav.t == data[:obs].t
@@ -115,8 +123,7 @@ const C_Y = @SMatrix [1.0 0 0; 0 0 -1; 0 1 0]          # cámara con el eje ópt
         @test abs(cor(x_error[1:end-1], x_error[2:end])) < 5 / sqrt(n)    # independiente del instante anterior
 
         # Misma semilla, mismo error
-        Random.seed!(1)
-        E.gnss_nav_err!(data, [:obs], σr, σv)
+        E.gnss_nav_err!(data, [:obs], σr, σv, E.observer_noise_rngs(1, [:obs]))
         @test data[:nav_obs].r == nav.r
 
         # Solo se admiten los dos tipos
