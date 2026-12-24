@@ -3,7 +3,7 @@
 #
 # Helpers de movimiento relativo para las disposiciones basadas en las
 # ecuaciones de Clohessy-Wiltshire (CW). Se incluyen desde Scenario.jl, por lo
-# que comparten su espacio de nombres (ven elements_to_rv, cartesian_to_kepler...).
+# que comparten su espacio de nombres (ven kepler_to_cartesian, cartesian_to_kepler...).
 #
 # Sistema local (LVLH / Hill) del chief:
 #   x : radial (hacia afuera)    y : a lo largo de la traza    z : normal al plano orbital
@@ -49,7 +49,8 @@ lvlh_to_elements(chief, [0.0, 1.0, 0.0], [0.0, 0.0, 0.0], ctx)      # 1 km por d
 ```
 """
 function lvlh_to_elements(chief::AbstractDict, rho::AbstractVector, rho_dot::AbstractVector, ctx)
-    r_c, v_c = elements_to_rv(chief, ctx.mu)
+    chief_state = kepler_to_cartesian(chief)
+    r_c, v_c = chief_state.r, chief_state.v
     h = cross(r_c, v_c)
 
     # Base LVLH expresada en el sistema inercial (columnas x̂, ŷ, ẑ)

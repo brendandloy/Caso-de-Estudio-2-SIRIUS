@@ -4,8 +4,7 @@
 # Pruebas del generador de escenarios (módulo Scenario): reproducibilidad (misma
 # spec y semilla -> mismo JSON; otra semilla -> otro escenario), semilla de la
 # forma escrita en la spec, ida y vuelta
-# elementos -> r, v -> elementos, misma convención que el simulador
-# (kepler_to_cartesian) e inclinación de una órbita heliosíncrona.
+# elementos -> r, v (kepler_to_cartesian) -> elementos e inclinación de una órbita heliosíncrona.
 #
 # Uso (desde la raíz del repositorio):
 #   julia --project=. test/test_scenario.jl
@@ -70,15 +69,14 @@ end
     @testset "Elementos <-> r, v" begin
         el = Dict{String,Any}("SMA" => 12000.0, "ECC" => 0.25, "INC" => 63.4,
                               "RAAN" => 40.0, "AOP" => 270.0, "TA" => 123.0)
-        r, v = S.elements_to_rv(el, MU_EARTH)
-        back = S.cartesian_to_kepler(r, v, MU_EARTH)
+        s = kepler_to_cartesian(el)
+        back = S.cartesian_to_kepler(s.r, s.v, MU_EARTH)
         for k in keys(el)
             @test back[k] ≈ el[k]
         end
 
-        # Misma convención que el simulador: el generador y kepler_to_cartesian dan el mismo estado
-        s = kepler_to_cartesian((SMA = 12000.0, ECC = 0.25, INC = 63.4, RAAN = 40.0, AOP = 270.0, TA = 123.0))
-        @test s.r ≈ r && s.v ≈ v
+        # Mismo estado con los elementos en un NamedTuple (como los bloques del JSON)
+        @test kepler_to_cartesian((SMA = 12000.0, ECC = 0.25, INC = 63.4, RAAN = 40.0, AOP = 270.0, TA = 123.0)) == s
     end
 
     @testset "Órbita heliosíncrona" begin

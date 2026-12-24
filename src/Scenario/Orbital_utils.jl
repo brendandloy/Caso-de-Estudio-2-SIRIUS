@@ -15,7 +15,6 @@
 #   era_deg                 : ángulo de rotación terrestre (ERA) del simulador.
 #   true_to_mean_anomaly_deg: anomalía verdadera -> media (para desplazar miembros).
 #   mean_to_true_anomaly_deg: anomalía media -> verdadera (resuelve Kepler por Newton).
-#   elements_to_rv          : elementos keplerianos -> posición y velocidad inerciales.
 #   cartesian_to_kepler     : posición y velocidad inerciales -> elementos keplerianos.
 #   sso_inclination_deg     : inclinación de una órbita heliosíncrona.
 #   raan_from_ltan          : RAAN que corresponde a una LTAN dada.
@@ -287,59 +286,12 @@ function mean_to_true_anomaly_deg(m_deg::Real, ecc::Real)::Float64
 end
 
 """
-    elements_to_rv(el, mu) -> Tuple{Vector{Float64},Vector{Float64}}
-
-Convierte elementos keplerianos en posición y velocidad inerciales (km, km/s).
-Usa la misma convención que `Transformations.kepler_to_cartesian` del simulador
-(perifocal y rotaciones `Rz(Ω)·Rx(i)·Rz(ω)`), pero con vectores simples.
-
-Por qué existe: el generador necesita pasar de elementos a estado cartesiano
-para construir formaciones relativas. Se reimplementa aquí para que Scenario no
-dependa de los tipos del simulador (`State`, `StaticArrays`).
-
-# Argumentos
-- `el::AbstractDict`: elementos con claves `SMA, ECC, INC, RAAN, AOP, TA` (km y grados).
-- `mu::Real`: parámetro gravitacional (km³/s²).
-
-# Devuelve
-- `(r, v)`: dos `Vector{Float64}` de 3 componentes, en el sistema inercial.
-
-# Excepciones
-- `KeyError`: si falta alguno de los seis elementos.
-
-# Ejemplo
-```julia
-el = Dict("SMA" => 7000.0, "ECC" => 0.0, "INC" => 90.0, "RAAN" => 0.0, "AOP" => 0.0, "TA" => 0.0)
-r, v = elements_to_rv(el, 398600.4415)      # r = [7000, 0, 0], v ≈ [0, 0, 7.546]
-```
-"""
-function elements_to_rv(el::AbstractDict, mu::Real)
-    a, e = Float64(el["SMA"]), Float64(el["ECC"])
-    i, Ω, ω, ν = (deg2rad(Float64(el[k])) for k in ("INC", "RAAN", "AOP", "TA"))
-
-    p  = a * (1 - e^2)
-    rm = p / (1 + e * cos(ν))                                   # módulo de la posición
-
-    # Estado en el sistema perifocal
-    r_pf = [rm * cos(ν), rm * sin(ν), 0.0]
-    v_pf = sqrt(mu / p) .* [-sin(ν), e + cos(ν), 0.0]
-
-    # Rotación perifocal -> inercial
-    R3Ω = [cos(Ω) -sin(Ω) 0.0; sin(Ω) cos(Ω) 0.0; 0.0 0.0 1.0]
-    R1i = [1.0 0.0 0.0; 0.0 cos(i) -sin(i); 0.0 sin(i) cos(i)]
-    R3ω = [cos(ω) -sin(ω) 0.0; sin(ω) cos(ω) 0.0; 0.0 0.0 1.0]
-    Q = R3Ω * R1i * R3ω
-
-    return Q * r_pf, Q * v_pf
-end
-
-"""
     cartesian_to_kepler(r, v, mu) -> Dict{String,Any}
 
 Convierte posición y velocidad inerciales en elementos keplerianos (km y grados).
-Es la inversa de `elements_to_rv`.
+Es la inversa de `Transformations.kepler_to_cartesian`.
 
-Casos singulares (se resuelven con las mismas convenciones que `elements_to_rv`):
+Casos singulares (se resuelven con las mismas convenciones que `kepler_to_cartesian`):
 - órbita circular (`ECC < 1e-10`): `AOP = 0` y `TA` es el argumento de latitud.
 - órbita ecuatorial: `RAAN = 0` y los ángulos se miden desde el eje x inercial.
 
@@ -357,7 +309,7 @@ Casos singulares (se resuelven con las mismas convenciones que `elements_to_rv`)
 
 # Ejemplo
 ```julia
-r, v = elements_to_rv(el, 398600.4415)
+s = kepler_to_cartesian(el)
 cartesian_to_kepler(r, v, 398600.4415)      # recupera `el` (error numérico ~1e-12)
 ```
 """

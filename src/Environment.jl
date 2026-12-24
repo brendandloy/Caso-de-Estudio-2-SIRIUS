@@ -530,7 +530,7 @@ function relative_geometry(r_obs::AbstractVector, r_obj::AbstractVector, C_ci::A
     ρ = SVector{3,Float64}(r_obj - r_obs)
     d = norm(ρ)
     return (rho_eci = ρ, rho_cam = SVector{3,Float64}(C_ci * ρ), range_km = d,
-            phase_angle_deg = acosd(clamp(dot(u_sun, -ρ / d), -1.0, 1.0)),
+            phase_angle_deg = angle_between_deg(u_sun, -ρ / d),
             q_bi = dcm_to_quat(C_ib_obj'), q_ci = dcm_to_quat(C_ci))
 end
 

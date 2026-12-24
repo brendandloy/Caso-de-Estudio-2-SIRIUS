@@ -41,8 +41,8 @@
 # frame_name y star_catalog_rows.
 #
 # Dependencias: Types, Constants (DATA_DIR, SUN_VMAG), Parameters (FOV_PREFILTER_MARGIN,
-# EARTH_COVERAGE_GRID_SIZE, EARTH_ALBEDO), JSONUtils (lectura de camera_config) y Visibility
-# (ángulo Sol-boresight y geometría de la Tierra), que deben estar cargados antes.
+# EARTH_COVERAGE_GRID_SIZE, EARTH_ALBEDO), JSONUtils (lectura de camera_config), Transformations
+# (eje óptico en ECI, ángulo entre vectores) y Visibility (ángulo Sol-boresight y geometría de la Tierra), que deben estar cargados antes.
 # =============================================================================
 
 module CameraSim
@@ -62,6 +62,7 @@ using ..Types
 using ..Constants: DATA_DIR, SUN_VMAG     # carpeta data/ (catálogo Hipparcos); magnitud del Sol
 using ..Parameters: FOV_PREFILTER_MARGIN, EARTH_COVERAGE_GRID_SIZE, EARTH_ALBEDO   # parámetros maestros de la cámara
 using ..JSONUtils: todict, getnum, check_keys   # lectura y validación de camera_config
+using ..Transformations: boresight_eci, angle_between_deg
 using ..Visibility: sun_boresight_angle_deg, earth_angular_radius_deg, earth_ray_hit, is_earth_occulted
 
 # -----------------------------------------------------------------------------
@@ -395,26 +396,9 @@ Fuentes a menos de `cone_deg/2` del boresight (separación angular).
 - Ninguna.
 """
 function filter_cone(stars, boresight_vec, cone_deg::Real)
-
-    bx, by, bz = boresight_vec
-    cos_fov = cos(deg2rad(cone_deg / 2))
-
-    is_in_cone = BitVector(undef, nrow(stars))
-
-    for i in 1:nrow(stars)
-        # Convert RA/Dec to a unit vector (ICRS)
-        α = deg2rad(stars.ra[i])
-        δ = deg2rad(stars.dec[i])
-        cδ = cos(δ)
-
-        sx = cδ * cos(α)
-        sy = cδ * sin(α)
-        sz = sin(δ)
-
-        # Keep star if angular separation <= radius
-        is_in_cone[i] = (sx*bx + sy*by + sz*bz) >= cos_fov
-    end
-
+    b = SVector{3,Float64}(boresight_vec)
+    cos_half = cos(deg2rad(cone_deg / 2))
+    is_in_cone = [dot(radec_to_vec(ra, dec), b) >= cos_half for (ra, dec) in zip(stars.ra, stars.dec)]
     return stars[is_in_cone, :]
 end
 
@@ -861,9 +845,6 @@ end
 
 ##################### MAIN ###############################
 
-# Boresight de la cámara en ECI: fila 3 de C_ci (T6: las filas de una DCM son los ejes de llegada)
-boresight_eci(C_ci::AbstractMatrix) = SVector{3,Float64}(C_ci[3, 1], C_ci[3, 2], C_ci[3, 3])
-
 """
     camera_sim!(data, los_measurements, photometry_data, C_ci, sun_dir, obs_name, obj_names, output_path, config, noise_rngs)
 
@@ -1044,8 +1025,7 @@ end
 # ¿Toca el disco de la Tierra el cono de prefiltro? Ángulo eje óptico-nadir γ menos el
 # semiángulo de la Tierra ρ⊕, frente al semiángulo del cono (prefiltro rápido)
 function is_earth_near_view(C_ci::AbstractMatrix, r_obs::SVector{3,Float64}, cam::CameraIntrinsics)
-    nadir = -r_obs / norm(r_obs)
-    γ = acosd(clamp(dot(boresight_eci(C_ci), nadir), -1.0, 1.0))
+    γ = angle_between_deg(boresight_eci(C_ci), -r_obs / norm(r_obs))
     return γ - earth_angular_radius_deg(r_obs) <= prefilter_cone_deg(cam) / 2
 end
 

@@ -9,7 +9,7 @@
 # Trasladado de scripts/MonteCarlo.jl de SIRIUS sin cambiar el proceso.
 #
 # Funciones:
-#   load_json_dict, save_json, deep_merge!, resolve_path : utilidades de JSON y rutas
+#   save_json, resolve_path : utilidades de JSON y rutas
 #   with_log                 : ejecuta una función con la salida a un archivo
 #   reset_mc_directory       : vacía y crea la carpeta del Monte Carlo
 #   validate_observer_cases  : comprueba que los observadores de los casos existen
@@ -26,54 +26,25 @@
 
 module MonteCarloRun
 
-export load_json_dict, save_json, deep_merge!, resolve_path, with_log, reset_mc_directory
+export save_json, resolve_path, with_log, reset_mc_directory
 export validate_observer_cases, run_simulation_case, run_kalman_case, run_montecarlo
 
 using CSV
 using DataFrames
 using JSON3
 using Printf
-using SIRIUS.Scenario: generate_config, write_config, read_json
+using SIRIUS.JSONUtils: read_json, deep_merge!
+using SIRIUS.Scenario: generate_config, write_config
 using SIRIUS.Simulation: run_simulation
 using ..KalmanRun
 using ..MonteCarloStats
 using ..MonteCarloFigures
-
-"""
-    load_json_dict(path) -> Dict{String,Any}
-
-Lee un JSON como `Dict` modificable.
-
-# Excepciones
-- `ErrorException`: si el archivo no existe.
-"""
-function load_json_dict(path::AbstractString)
-    isfile(path) || error("Config file not found: $path")
-    return JSON3.read(read(path, String), Dict{String,Any})
-end
 
 # Escribe `data` como JSON en `path`, creando la carpeta
 function save_json(path::AbstractString, data)
     mkpath(dirname(path))
     open(io -> write(io, JSON3.write(data)), path, "w")
     return nothing
-end
-
-"""
-    deep_merge!(base, overrides) -> base
-
-Copia en `base` las claves de `overrides`, entrando en los diccionarios anidados
-que existen en los dos; el resto de valores se sustituyen.
-"""
-function deep_merge!(base::Dict{String,Any}, overrides::Dict{String,Any})
-    for (key, value) in overrides
-        if value isa Dict{String,Any} && haskey(base, key) && base[key] isa Dict{String,Any}
-            deep_merge!(base[key], value)
-        else
-            base[key] = deepcopy(value)
-        end
-    end
-    return base
 end
 
 # Ruta absoluta de `path`, relativa a `base_dir` si no lo es ya
@@ -178,7 +149,7 @@ end
 
 # Lee mc_config.json y prepara lo que no cambia entre ejecuciones
 function load_mc_setup(config_path::AbstractString)
-    mc_cfg = load_json_dict(config_path)
+    mc_cfg = read_json(config_path)
     cfg_dir = dirname(config_path)
 
     n_runs = Int(mc_cfg["n_runs"])
@@ -193,7 +164,7 @@ function load_mc_setup(config_path::AbstractString)
     sim_overrides = Dict{String,Any}(get(mc_cfg, "sim_overrides", Dict{String,Any}()))
 
     ukf_base_config_path = resolve_path(String(mc_cfg["ukf_base_config"]), cfg_dir)
-    ukf_base_cfg = deep_merge!(load_json_dict(ukf_base_config_path),
+    ukf_base_cfg = deep_merge!(read_json(ukf_base_config_path),
                                Dict{String,Any}(get(mc_cfg, "ukf_overrides", Dict{String,Any}())))
 
     return (n_runs = n_runs, base_seed = Int(mc_cfg["base_seed"]), observer_cases = observer_cases,

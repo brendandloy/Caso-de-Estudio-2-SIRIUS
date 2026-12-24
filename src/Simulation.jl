@@ -38,7 +38,8 @@ using ..Geometry: generate_debris
 using ..Photometry: compute_apparent_magnitude
 using ..CameraSim: camera_sim!
 using ..Visualization: setup_scene, add_orbit!
-using ..Scenario: generate_config_file, read_json
+using ..JSONUtils: read_json
+using ..Scenario: generate_config_file
 
 using SPICE: utc2et
 using StaticArrays

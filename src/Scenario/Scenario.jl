@@ -46,8 +46,8 @@ export register_orbit!, register_pattern!, register_layout!
 
 using ..Constants          # MU_EARTH, R_EARTH (km), J2_EARTH, OMEGA_EARTH (rad/s), TROPICAL_YEAR_DAYS
 using ..Parameters: RANDOM_LEO_ALTITUDE_RANGE_KM, CW_MAX_ECC, CW_MAX_RATIO, TLE_MAX_DAYS   # parámetros maestros
-using ..JSONUtils: check_keys, get_or_draw_seed   # validación de claves y semillas, común a todos los módulos
-using ..Transformations: theta0_from_utc   # misma rotación terrestre (ERA) que el simulador
+using ..JSONUtils: check_keys, get_or_draw_seed, read_json, deep_merge!   # validación de claves y semillas, común a todos los módulos
+using ..Transformations: theta0_from_utc, kepler_to_cartesian   # misma rotación terrestre (ERA) que el simulador
 using ..Attitude: parse_attitude, attitude_block, bind_attitude   # bloque "attitude" de objetivos y observadores
 using ..Attitude: camera_mount_block, parse_camera_mount          # bloque "camera_mount" de los observadores
 using ..Geometry: shape_block, resolve_shape, char_length, parse_shape   # bloque "shape" de los objetivos

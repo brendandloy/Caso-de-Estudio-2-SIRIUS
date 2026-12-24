@@ -1,7 +1,7 @@
 # =============================================================================
 # test_montecarlo.jl
 #
-# Pruebas del Monte Carlo sin simular: utilidades de JSON y rutas, validación
+# Pruebas del Monte Carlo sin simular: escritura de JSON y rutas, validación
 # de los casos de observadores, fila de mc_summary.csv leída de un summary.csv
 # escrito a mano, estadísticas por número de observadores calculadas a mano y
 # escritura de las tres gráficas.
@@ -14,6 +14,7 @@ using Statistics
 using SIRIUS_Estimation.MonteCarloStats
 using SIRIUS_Estimation.MonteCarloFigures
 using SIRIUS_Estimation.MonteCarloRun
+using SIRIUS.JSONUtils: read_json
 
 const SUMMARY_CSV = """
 metric;threshold;threshold_unit;convergence_time_s;convergence_time_min;post_convergence_mean;post_convergence_std;post_convergence_rms;error_unit;converged_within_5_min;mean_dop_km
@@ -34,10 +35,6 @@ end
 
 @testset "Monte Carlo" begin
     @testset "Utilidades" begin
-        base = Dict{String,Any}("a" => 1, "nested" => Dict{String,Any}("x" => 1, "y" => 2))
-        deep_merge!(base, Dict{String,Any}("b" => 3, "nested" => Dict{String,Any}("y" => 5)))
-        @test base == Dict{String,Any}("a" => 1, "b" => 3, "nested" => Dict{String,Any}("x" => 1, "y" => 5))
-
         @test resolve_path("specs/a.json", joinpath("C", "config")) == normpath(joinpath("C", "config", "specs", "a.json"))
         @test resolve_path(abspath("x.json"), "otra") == abspath("x.json")
 
@@ -48,7 +45,7 @@ end
         mktempdir() do dir
             path = joinpath(dir, "sub", "a.json")
             save_json(path, Dict("n" => 2, "v" => [1, 2]))
-            @test load_json_dict(path) == Dict{String,Any}("n" => 2, "v" => [1, 2])
+            @test read_json(path) == Dict{String,Any}("n" => 2, "v" => [1, 2])
 
             mc_dir = reset_mc_directory(dir, "spec")
             touch(joinpath(mc_dir, "resto.csv"))

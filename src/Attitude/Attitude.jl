@@ -49,7 +49,7 @@ module Attitude
 #   No hay que tocar nada más: este módulo incluye todos los .jl de modes/.
 #
 # Dependencias: Types (AttitudeData, TrajectoryData), Parameters (RANDOM_W_RANGE_DEG_S,
-# ATTITUDE_MAX_STEP_DEG), Integrators (runge_kutta_4) y JSONUtils (lectores de bloques),
+# ATTITUDE_MAX_STEP_DEG), Transformations (elementary_dcm), Integrators (runge_kutta_4) y JSONUtils (lectores de bloques),
 # que deben estar cargados antes.
 # =============================================================================
 
@@ -61,6 +61,7 @@ export dcm_to_quat                      # DCM -> cuaternión para las salidas (r
 using ..Types: AttitudeData, TrajectoryData
 using ..Parameters: RANDOM_W_RANGE_DEG_S         # rango de |ω| del modo "random" (parámetro maestro)
 using ..Parameters: ATTITUDE_MAX_STEP_DEG        # ángulo máximo por subpaso del RK4 (parámetro maestro)
+using ..Transformations: elementary_dcm           # matrices elementales C_x, C_y, C_z
 using ..Integrators: runge_kutta_4                # paso de la cinemática del cuaternión
 using ..JSONUtils     # lectores de bloques: todict, check_keys, getnum, getvec, getunit, get_or_draw_seed
 

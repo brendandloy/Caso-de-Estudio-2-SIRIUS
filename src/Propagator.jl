@@ -87,7 +87,7 @@ function accel_earth_perturbations(r_eci::SVector{3,Float64},
 
     # --- Rotar ECI → ECEF ---
 
-    U = Rz(θ_g(θ₀, t))
+    U = elementary_dcm(3, θ_g(θ₀, t))
     r_ecef = U * r_eci
 
     x, y, z = r_ecef

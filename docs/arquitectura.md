@@ -94,7 +94,7 @@ No hay dependencias circulares: `src/SIRIUS.jl` incluye los módulos en orden y 
 | `Visualization` | [`Visualization.jl`](../src/Visualization.jl) | Órbitas en 3D | `setup_scene`, `add_orbit!` |
 | `Transformations` | [`Transformations.jl`](../src/Transformations.jl) | Cambios de sistema de referencia y elementos orbitales | `kepler_to_cartesian` |
 | `Integrators` | [`Integrators.jl`](../src/Integrators.jl) | Integrador de paso fijo | `runge_kutta_4` |
-| `JSONUtils` | [`JSON_utils.jl`](../src/JSON_utils.jl) | Lectura y comprobación de bloques del JSON | `check_keys`, `get_or_draw_seed` |
+| `JSONUtils` | [`JSON_utils.jl`](../src/JSON_utils.jl) | Lectura de archivos JSON y comprobación de sus bloques | `read_json`, `check_keys`, `get_or_draw_seed` |
 | `Types`, `Constants`, `Parameters` | [`src/`](../src) | Tipos de datos, constantes físicas y parámetros del programa | – |
 
 `Scenario`, `Attitude` y `Geometry` se amplían añadiendo un archivo, sin tocar el resto: ver [Añadir un tipo nuevo](configuracion.md#añadir-un-tipo-nuevo).

@@ -7,9 +7,11 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 ### 2026-12-24 (limpieza del código, bloque 2)
 #### Cambiado
 - Las pruebas y `scripts/generate_config.jl` cargan el paquete entero con `using SIRIUS`, en lugar de incluir a mano los archivos de `src/` que necesitaban. Se ejecutan igual que antes.
+- Funciones repetidas en varios módulos, ahora escritas una sola vez: `read_json` y `deep_merge!` en `JSONUtils` (las usan el generador y el Monte Carlo), `elementary_dcm`, `angle_between_deg` y `boresight_eci` en `Transformations`, y `kepler_to_cartesian`, que admite también los elementos en un diccionario. En las formaciones de Clohessy-Wiltshire, los elementos del JSON generado pueden cambiar en la última cifra decimal por el redondeo.
 
 #### Eliminado
 - Código sin uso de la cámara: los límites en ascensión recta del primer filtro de estrellas, el gradiente del fondo del cielo, la opción de recortar a cero el ruido de lectura y `star_frame`, que repetía `sources_in_view`. Los resultados no cambian.
+- `elements_to_rv`, `Rz` y `load_json_dict`, que repetían `kepler_to_cartesian`, `elementary_dcm` y `read_json`.
 
 ### 2026-12-24 (limpieza del código, bloque 1)
 #### Añadido

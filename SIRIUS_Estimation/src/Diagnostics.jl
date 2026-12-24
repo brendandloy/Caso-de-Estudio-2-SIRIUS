@@ -24,6 +24,7 @@ export compute_dop, rotate_dop_geometry, find_convergence_time, CONVERGENCE_WIND
 
 using LinearAlgebra
 using StaticArrays
+using SIRIUS.Transformations: elementary_dcm
 using ..Inputs
 
 # Ventana en la que se busca la convergencia (s); la columna converged_within_5_min
@@ -127,14 +128,7 @@ Por qué existe: el acimut no está definido si algún vector es paralelo al eje
 girar toda la geometría a la vez no cambia el DOP.
 """
 function rotate_dop_geometry(dr_list; angle_deg::Float64 = 0.1)
-    θ = deg2rad(angle_deg)
-
-    Rx = @SMatrix [
-        1.0  0.0      0.0;
-        0.0  cos(θ)  -sin(θ);
-        0.0  sin(θ)   cos(θ)
-    ]
-
+    Rx = elementary_dcm(1, deg2rad(angle_deg))'
     return [Rx * dr for dr in dr_list]
 end
 
