@@ -15,6 +15,8 @@
 #   validate_observer_cases  : comprueba que los observadores de los casos existen
 #   run_simulation_case      : simulación de una ejecución
 #   run_kalman_case          : filtro de un caso de observadores
+#   prepare_mc_directory     : carpeta de resultados, con las configuraciones usadas
+#   run_observer_case!       : filtro de un caso y su fila en mc_summary.csv
 #   run_montecarlo           : todo el proceso a partir de mc_config.json
 #
 # Convenio: las rutas de mc_config.json son relativas a la carpeta del propio
@@ -188,11 +190,7 @@ Ejecuta el Monte Carlo descrito en `mc_config.json` (`n_runs`, `base_seed`,
 function run_montecarlo(config_path::AbstractString)
     config_path = abspath(config_path)
     setup = load_mc_setup(config_path)
-
-    mc_dir = reset_mc_directory(setup.output_root, splitext(basename(setup.sim_spec_path))[1])
-    cp(config_path, joinpath(mc_dir, "mc_config.json"); force = true)
-    write_config(joinpath(mc_dir, "sim_base_config.json"), setup.sim_base_cfg)
-    cp(setup.ukf_base_config_path, joinpath(mc_dir, "kalman_base_config.json"); force = true)
+    mc_dir = prepare_mc_directory(setup, config_path)
 
     summary_df = empty_summary_dataframe()
     summary_path = joinpath(mc_dir, "mc_summary.csv")
@@ -200,43 +198,63 @@ function run_montecarlo(config_path::AbstractString)
                  "Maximum simulated observers: $(length(setup.sim_base_cfg["observers"]))", "Output: $mc_dir")
 
     for run_id in 1:setup.n_runs
-        seed = setup.base_seed + run_id - 1
-        run_tag = @sprintf("run-%03d", run_id)
-        sim_output = joinpath(mc_dir, "runs", run_tag, "sim")
+        run = (id = run_id, seed = setup.base_seed + run_id - 1, tag = @sprintf("run-%03d", run_id),
+               dir = joinpath(mc_dir, "runs", @sprintf("run-%03d", run_id)))
 
-        println("\n[$run_tag] Starting simulator...")
+        println("\n[$(run.tag)] Starting simulator...")
         sim_cfg = deep_merge!(deepcopy(setup.sim_base_cfg), setup.sim_overrides)
-        sim_status = run_simulation_case(sim_cfg, sim_output, seed)
+        sim_status = run_simulation_case(sim_cfg, joinpath(run.dir, "sim"), run.seed)
 
         for case in setup.observer_cases
-            case_tag = String(case["tag"])
-            observers = String.(case["observers"])
-            ukf_output = joinpath(mc_dir, "runs", run_tag, "kalman_" * case_tag)
-
-            ukf_cfg = deepcopy(setup.ukf_base_cfg)
-            ukf_cfg["filter_observers"] = observers
-            ukf_cfg["plot_results"] = run_id == 1   # gráficas del filtro solo en la primera ejecución
-
-            ukf_status = "not_run"
-            if sim_status == "ok"
-                @printf("[%s | %s] Running UKF with %d observers...\n", run_tag, case_tag, length(observers))
-                ukf_status = run_kalman_case(ukf_cfg, sim_output, ukf_output)
-            end
-
-            append_summary_row!(summary_df; run_id = run_id, seed = seed, case_tag = case_tag, observers = observers,
-                                sim_status = sim_status, ukf_status = ukf_status,
-                                summary_csv = joinpath(ukf_output, "summary.csv"))
+            run_observer_case!(summary_df, setup, run, case, sim_status)
             CSV.write(summary_path, summary_df; delim = ';')   # tras cada caso, por si se interrumpe
         end
     end
 
     stats_df = build_mc_statistics(summary_df)
-    CSV.write(joinpath(mc_dir, "mc_statistics.csv"), stats_df; delim = ';')
+    stats_path = joinpath(mc_dir, "mc_statistics.csv")
+    CSV.write(stats_path, stats_df; delim = ';')
     setup.make_plots && save_mc_figures(mc_dir, stats_df)
 
-    print_banner("Monte Carlo batch completed.", "Run summary: $summary_path",
-                 "Statistics: $(joinpath(mc_dir, "mc_statistics.csv"))")
+    print_banner("Monte Carlo batch completed.", "Run summary: $summary_path", "Statistics: $stats_path")
     return stats_df
+end
+
+# Vacía la carpeta de resultados del Monte Carlo, guarda en ella las configuraciones usadas y la devuelve
+function prepare_mc_directory(setup, config_path::AbstractString)
+    mc_dir = reset_mc_directory(setup.output_root, splitext(basename(setup.sim_spec_path))[1])
+    cp(config_path, joinpath(mc_dir, "mc_config.json"); force = true)
+    write_config(joinpath(mc_dir, "sim_base_config.json"), setup.sim_base_cfg)
+    cp(setup.ukf_base_config_path, joinpath(mc_dir, "kalman_base_config.json"); force = true)
+    return mc_dir
+end
+
+"""
+    run_observer_case!(summary_df, setup, run, case, sim_status) -> DataFrame
+
+Ejecuta el filtro con los observadores de `case` sobre la simulación de la repetición `run`
+(`(id, seed, tag, dir)`) y añade su fila a `summary_df`. Si la simulación falló
+(`sim_status` distinto de `"ok"`), el filtro no se ejecuta, pero la fila se añade igual.
+"""
+function run_observer_case!(summary_df::DataFrame, setup, run, case, sim_status::AbstractString)
+    case_tag = String(case["tag"])
+    observers = String.(case["observers"])
+    ukf_output = joinpath(run.dir, "kalman_" * case_tag)
+
+    ukf_cfg = deepcopy(setup.ukf_base_cfg)
+    ukf_cfg["filter_observers"] = observers
+    ukf_cfg["plot_results"] = run.id == 1   # gráficas del filtro solo en la primera ejecución
+
+    ukf_status = "not_run"
+    if sim_status == "ok"
+        @printf("[%s | %s] Running UKF with %d observers...\n", run.tag, case_tag, length(observers))
+        ukf_status = run_kalman_case(ukf_cfg, joinpath(run.dir, "sim"), ukf_output)
+    end
+
+    append_summary_row!(summary_df; run_id = run.id, seed = run.seed, case_tag = case_tag, observers = observers,
+                        sim_status = sim_status, ukf_status = ukf_status,
+                        summary_csv = joinpath(ukf_output, "summary.csv"))
+    return summary_df
 end
 
 # Bloque de líneas entre separadores, para la terminal

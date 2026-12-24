@@ -9,7 +9,7 @@
 #   compute_state_component_errors : error estimado − verdad en los instantes comunes
 #   extract_component_sigmas       : σ = √diag(P) en esos instantes
 #   compute_module                 : módulo del error de posición (km) y velocidad (m/s)
-#   compute_dop                    : DOP de posición (km) de las LOS de un instante
+#   compute_dop, los_information   : DOP de posición (km) de las LOS de un instante
 #   rotate_dop_geometry            : giro pequeño para evitar la singularidad del acimut
 #   find_convergence_time          : instante desde el que el error queda bajo el umbral
 #
@@ -148,66 +148,56 @@ jacobiano de (β, α) respecto a la posición y R = diag(σ²/cos²α, σ²), y 
 """
 function compute_dop(inputs::KalmanInputs, measurements, t::Float64, r_rso, los_sigma_rad::Real)
     measurements === nothing && return NaN
-    length(measurements) >= 2 || return NaN
-
-    dr_list = SVector{3,Float64}[]
-
-    for m in measurements
-        r_obs = get_observer_position_at_time(inputs, m.obs_name, t)
-        dr = r_rso - r_obs
-
-        norm(dr) > 0.0 || continue
-        push!(dr_list, dr)
-    end
-
+    dr_list = SVector{3,Float64}[r_rso - get_observer_position_at_time(inputs, m.obs_name, t) for m in measurements]
+    filter!(dr -> norm(dr) > 0.0, dr_list)
     length(dr_list) >= 2 || return NaN
 
+    # El acimut no está definido para una LOS paralela al eje z: se gira toda la geometría
     if any(dr -> hypot(dr[1], dr[2]) / norm(dr) < 1e-10, dr_list)
         dr_list = rotate_dop_geometry(dr_list)
     end
+    any(dr -> hypot(dr[1], dr[2]) == 0.0, dr_list) && return NaN
 
     J = zeros(3, 3)
-
     for dr in dr_list
-        dx, dy, dz = dr
-
-        ρ² = dx^2 + dy^2
-        ρ  = sqrt(ρ²)
-        r² = ρ² + dz^2
-        r  = sqrt(r²)
-
-        ρ > 0.0 || return NaN
-
-        α = asin(dz / r)   # elevación
-
-        # Columnas: ∂β/∂r y ∂α/∂r (acimut y elevación)
-        H = [
-            -dy / ρ²          -(dx * dz) / (r² * ρ);
-             dx / ρ²          -(dy * dz) / (r² * ρ);
-             0.0               ρ / r²
-        ]
-
-        # Ruido de la LOS isótropo: en acimut crece con 1/cos(α)
-        σ_α = los_sigma_rad
-        σ_β = los_sigma_rad / cos(α)
-
-        R = [
-            σ_β^2  0.0;
-            0.0    σ_α^2
-        ]
-
-        J .+= H * inv(R) * H'
+        J .+= los_information(dr, los_sigma_rad)
     end
 
+    # Con las LOS casi paralelas, J es singular y no hay posición que estimar
     λ = eigvals(Symmetric(J))
-
     λmax = maximum(λ)
-
-    if λmax <= 0.0 || minimum(λ) <= 1e-12 * λmax
-        return NaN
-    end
-
+    (λmax <= 0.0 || minimum(λ) <= 1e-12 * λmax) && return NaN
     return sqrt(sum(1.0 ./ λ))
+end
+
+"""
+    los_information(dr, los_sigma_rad) -> Matrix{Float64}
+
+Información H R⁻¹ Hᵀ (km⁻²) que da una LOS sobre la posición, con `dr` el vector
+observador → RSO (km), H el jacobiano de su acimut β y su elevación α respecto a la
+posición y R = diag(σ²/cos²α, σ²).
+"""
+function los_information(dr::SVector{3,Float64}, los_sigma_rad::Real)
+    dx, dy, dz = dr
+    ρ² = dx^2 + dy^2
+    ρ  = sqrt(ρ²)
+    r² = ρ² + dz^2
+    α  = asin(dz / sqrt(r²))          # elevación
+
+    # Columnas: ∂β/∂r y ∂α/∂r (acimut y elevación)
+    H = [
+        -dy / ρ²          -(dx * dz) / (r² * ρ);
+         dx / ρ²          -(dy * dz) / (r² * ρ);
+         0.0               ρ / r²
+    ]
+
+    # Ruido de la LOS isótropo: en acimut crece con 1/cos(α)
+    σ_β = los_sigma_rad / cos(α)
+    R = [
+        σ_β^2  0.0;
+        0.0    los_sigma_rad^2
+    ]
+    return H * inv(R) * H'
 end
 
 """

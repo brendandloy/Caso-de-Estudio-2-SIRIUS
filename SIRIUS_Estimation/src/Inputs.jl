@@ -253,61 +253,25 @@ la dirección medida normalizada.
 # Excepciones
 - `ErrorException`: si el archivo no existe o le faltan columnas.
 """
-function parse_los_file(
-    path::AbstractString,
-    rso_name::AbstractString,
-    max_vmag::Real
-)
+function parse_los_file(path::AbstractString, rso_name::AbstractString, max_vmag::Real)
     df = read_semicolon_csv(path)
+    require_columns(df, [:t, :obj_name, :dir_x_meas, :dir_y_meas, :dir_z_meas, :Vmag], path)
 
-    required_cols = [
-        :t, :obj_name,
-        :dir_x_meas, :dir_y_meas, :dir_z_meas,
-        :Vmag
-    ]
-
-    require_columns(df, required_cols, path)
-
+    # Medidas del RSO pedido con brillo suficiente
     target_obj_name = "obj_" * strip(rso_name)
-
     df = df[String.(df.obj_name) .== target_obj_name, :]
-
     df.Vmag = parse_float_value.(df.Vmag)
-
-    mask_vmag = isfinite.(df.Vmag) .& (df.Vmag .<= max_vmag)
-    df = df[mask_vmag, :]
-
+    df = df[isfinite.(df.Vmag) .& (df.Vmag .<= max_vmag), :]
     if nrow(df) == 0
-        println(
-            "No LOS measurements found for RSO '$target_obj_name' " *
-            "with Vmag <= $max_vmag in $path. This observer will be skipped."
-        )
-
+        println("No LOS measurements found for RSO '$target_obj_name' with Vmag <= $max_vmag in $path. " *
+                "This observer will be skipped.")
         return Dict{Symbol,LosTrack}()
     end
 
     sort!(df, :t)
-
-    obj_key = Symbol(target_obj_name)
-
-    t = Float64[]
-    rho = SVector{3,Float64}[]
-    Vmag = Float64[]
-
-    for row in eachrow(df)
-        rho_raw = vector3_from_row(
-            row,
-            :dir_x_meas,
-            :dir_y_meas,
-            :dir_z_meas
-        )
-
-        push!(t, parse_float_value(row[:t]))
-        push!(rho, normalize_los(rho_raw))
-        push!(Vmag, row[:Vmag])
-    end
-
-    return Dict(obj_key => LosTrack(t, rho, Vmag))
+    t = Float64[parse_float_value(value) for value in df.t]
+    rho = SVector{3,Float64}[normalize_los(vector3_from_row(row, :dir_x_meas, :dir_y_meas, :dir_z_meas)) for row in eachrow(df)]
+    return Dict(Symbol(target_obj_name) => LosTrack(t, rho, Float64.(df.Vmag)))
 end
 
 """
