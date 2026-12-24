@@ -1,6 +1,6 @@
 # CLAUDE.md — SIRIUS (Caso de Estudio 2)
 
-Simulador de imágenes de objetos residentes en el espacio (RSOs) captados por cámaras, en Julia. Esta iteración añade dinámica de actitud, mejores escenarios y más realismo en la magnitud de los objetos. Contexto completo, modelos físicos y estructura: `README.md`.
+Simulador de imágenes de objetos residentes en el espacio (RSOs) captados por cámaras, en Julia. Esta iteración añade dinámica de actitud, mejores escenarios y más realismo en la magnitud de los objetos. Contexto y estructura: `README.md`; modelos físicos: `docs/modelos.md`.
 
 - Julia 1.13 (versiones fijadas en `Manifest.toml`). Paquete `SIRIUS` (`src/SIRIUS.jl`).
 - Unidades del código: km, km/s, s, rad (grados solo en el JSON y donde el nombre lo indica, p. ej. `_deg`). Sistema de referencia: ECI (J2000) salvo que se indique.
@@ -49,7 +49,7 @@ Simulador de imágenes de objetos residentes en el espacio (RSOs) captados por c
   2. `Por qué existe`: para qué se usa y por qué es una función aparte (una o dos líneas; se omite si es evidente).
   3. `# Argumentos` (tipo, unidades, sistema de referencia), `# Devuelve`, `# Excepciones`.
   4. `# Ejemplo` solo en funciones públicas o con convenios que se puedan confundir (cuaterniones, DCM, signos); máximo 2–3 líneas.
-  5. Si aplica: ecuación del modelo y su referencia (p. ej. M&G (2000) ec. 3.29; T6, diap. 49).
+  5. Si aplica: ecuación del modelo y su referencia (p. ej. M&G (2000) ec. 3.29; Porras, *Attitude Kinematics*, diap. 49).
 - Sintaxis compacta (`f(x) = ...`): comentario de una o dos líneas si es un helper interno y obvio; docstring corto (firma, una o dos frases, unidades) si se usa desde otro archivo o lleva un convenio.
 - Comentarios de una o dos líneas que expliquen el porqué, las unidades y los convenios; no repitan lo que el código ya dice.
 
@@ -66,11 +66,23 @@ Simulador de imágenes de objetos residentes en el espacio (RSOs) captados por c
 - Trabajo en ramas (`nombre_tarea`), nunca directamente en `main`, y por tandas: una tanda = un cambio que se resume en una frase = un commit.
 - Cada tanda se verifica antes del commit: `runtests.jl` completo y, si el cambio no debe alterar resultados, comparación de `output/ejemplo_actitud/` antes y después (`rso_states.csv`, `debris_positions.csv` y columnas verdaderas de `state_measurements.csv` y `los_measurements.csv`; las columnas `*_meas` llevan ruido).
 - No incluir en los commits `output/` ni los `config/generated/` de specs sin semilla (cambian en cada ejecución).
-## README y CHANGELOG
+
+## README, docs y CHANGELOG
 
 - Se actualizan en la misma tanda en que se crea, renombra o elimina un módulo, script, plugin o función pública; cambia un modelo físico o un supuesto; cambian dependencias, instalación o forma de ejecutar; o se obtiene un resultado o validación. Si me dices que has hecho commits por tu cuenta, revisa el historial posterior a la última entrada del CHANGELOG y documenta lo que falte.
 - Cambios mínimos en las secciones afectadas; no copiar docstrings (resumir y remitir a `?nombre_funcion`); unidades y sistemas de referencia explícitos; no inventar resultados ni funcionalidades; lo que falte, `[PENDIENTE]`.
-- README (español): 1) título, descripción en 2–3 líneas y estado; 2) contexto: casos de estudio anteriores y objetivos de esta iteración con su estado (En curso / Completado / No iniciado); 3) requisitos e instalación; 4) uso rápido con ejemplo ejecutable; 5) estructura del repositorio (árbol comentado, una línea por archivo o módulo); 6) modelos físicos: supuestos, sistemas de referencia y unidades; 7) validación y resultados; 8) créditos: autor (Brendan de la Oliva Yanguas), autores anteriores (Ignacio Ricardo Ferrando Magdalena, Alejandro Ortiz Tello), tutor (Ángel Luis Porras Hermoso), MUSE – ETSIAE – UPM. Sin imágenes, licencia, limitaciones ni rama de trabajo.
+- La documentación se reparte por temas; cada dato va en un solo sitio y los demás enlazan a él:
+  - `README.md`: puerta de entrada, ≤ ~150 líneas. 1) título, descripción en 2–3 líneas y estado; 2) contexto: casos de estudio anteriores y objetivos de esta iteración con su estado (En curso / Completado / No iniciado) y qué falta; 3) requisitos e instalación; 4) uso rápido con un ejemplo ejecutable; 5) tabla de enlaces a la documentación; 6) estructura: esquema del flujo y tabla de carpetas (no archivo a archivo); 7) créditos: autor (Brendan de la Oliva Yanguas), autores anteriores (Ignacio Ricardo Ferrando Magdalena, Alejandro Ortiz Tello), tutor (Ángel Luis Porras Hermoso), MUSE – ETSIAE – UPM. Una sola imagen simulada, al principio. Sin licencia, limitaciones ni rama de trabajo.
+  - `docs/uso.md`: formas de ejecutar, archivos de salida, pruebas y rendimiento.
+  - `docs/configuracion.md`: bloques y claves de la spec, y cómo añadir tipos nuevos.
+  - `docs/arquitectura.md`: pasos de una simulación, conexiones entre módulos y funciones principales. Se actualiza si cambia una función de `Simulation.jl` o un `using` entre módulos.
+  - `docs/modelos.md`: modelos físicos, con supuestos, ecuaciones, referencias, sistemas de referencia y unidades.
+  - `docs/validacion.md`: resultados del simulador. Cada resultado dice qué se comprueba, cómo y qué significa, mejor con una gráfica que con una lista de cifras. De cada archivo de pruebas, una línea; los casos concretos se leen en `test/`.
+  - `SIRIUS_Estimation/README.md`: todo lo del filtro de Kalman y el Monte Carlo (uso, configuración, modelo y resultados).
+  - `docs/referencias.md`: todas las fuentes, con la forma de citarlas. Una fuente nueva se añade aquí.
+- Citas, en código y documentación: autor y año (`Montenbruck y Gill, 2000, ec. 3.137`). Los apuntes de la asignatura, por su título y nunca por su número de tema, que puede cambiar: `Porras, Attitude Kinematics, diap. 36`. Los PDF no se suben al repositorio.
+- Imágenes en `docs/images/`: PNG con fondo blanco, menos de 200 KB, con texto alternativo y pie. Salen del script de figuras del documento técnico en PDF; si allí cambia una, se vuelve a exportar. Los esquemas del código se escriben en Mermaid dentro del `.md`, no como imagen, con un color por tipo de caja y su leyenda debajo.
+- En `docs/` se describe el estado actual; cómo era antes va en el CHANGELOG.
 - CHANGELOG: formato Keep a Changelog, una sección por fecha (lo más reciente arriba) con Añadido / Cambiado / Corregido / Eliminado. Solo lo que note quien usa o continúa la herramienta, no cada commit.
 
 ## Commits
@@ -100,7 +112,7 @@ Verificación:
 - <runtests.jl: número de comprobaciones>.
 - <comparación de resultados, simulaciones o specs probadas>.
 
-README y CHANGELOG actualizados.
+README, docs y CHANGELOG actualizados.
 ```
 
 - Solo las secciones que apliquen, en ese orden; líneas de ~72 caracteres. `Verificación:` va siempre: qué se ha comprobado y con qué resultado.

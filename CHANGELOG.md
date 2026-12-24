@@ -4,6 +4,18 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 
 ## [Sin publicar]
 
+### 2026-12-24 (documentación)
+#### Añadido
+- Carpeta `docs/`, con la documentación que antes estaba en el README, por temas: `uso.md`, `configuracion.md`, `arquitectura.md` (esquemas de los pasos de una simulación y de las conexiones entre módulos), `modelos.md` y `validacion.md`, con figuras en `docs/images/`.
+- `docs/referencias.md`: fuentes de los modelos, con enlaces. Los apuntes de la asignatura se citan por su título y no por su número de tema.
+- `SIRIUS_Estimation/README.md`: uso, configuración, modelo y resultados del filtro de Kalman y del Monte Carlo.
+
+#### Cambiado
+- El README queda como puerta de entrada: contexto, objetivos con lo que falta de cada uno, instalación, un ejemplo, enlaces, y esquema y estructura por carpetas. Las entradas anteriores de este archivo que remiten al README se refieren a su versión de entonces.
+
+#### Eliminado
+- La lista de casos de cada archivo de pruebas (están en `test/`) y las comparaciones con versiones anteriores del código que repetían este archivo.
+
 ### 2026-12-23 (error de navegación)
 #### Añadido
 - Clave `navigation_error_type` en el bloque `scenario` de las specs: tipo de error de navegación de los observadores, `"propagated"` (el valor por defecto y el comportamiento de siempre: un error inicial que se propaga y crece) o `"gnss"` (un error independiente en cada instante, que no crece, como con un receptor GNSS; `gnss_nav_err!`). Solo se aplica con `navigation_error_flag: true`.
