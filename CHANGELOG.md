@@ -10,6 +10,7 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 
 #### Cambiado
 - `config/generated/` ya no se sube a git: 12 de sus 13 JSON eran de versiones anteriores y daban error al simularlos directamente. `main.jl` los sigue creando en cada ejecución.
+- Simulaciones largas mucho más rápidas, con los mismos resultados: las direcciones de los píxeles con las que se busca la Tierra en la imagen se calculan una vez por cámara y no en cada instante (`?earth_coverage_rays`).
 - `SIRIUS_Estimation/Manifest.toml` al día con las dependencias: desaparece el aviso de Julia al arrancar.
 
 ### 2026-12-24 (documentación)

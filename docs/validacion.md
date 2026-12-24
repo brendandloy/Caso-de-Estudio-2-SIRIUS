@@ -15,7 +15,7 @@ Falta validar el valor absoluto de la magnitud y, con una simulación larga, las
 
 ## Pruebas automáticas
 
-Cada módulo tiene un archivo de pruebas que compara sus funciones con casos de solución conocida, por ejemplo una órbita circular o una placa de cara al Sol. Si un cambio en el código estropea algo, la prueba correspondiente falla. En total son 891 comprobaciones, todas superadas con Julia 1.13.1.
+Cada módulo tiene un archivo de pruebas que compara sus funciones con casos de solución conocida, por ejemplo una órbita circular o una placa de cara al Sol. Si un cambio en el código estropea algo, la prueba correspondiente falla. En total son 894 comprobaciones, todas superadas con Julia 1.13.
 
 | Archivo | Qué comprueba |
 |---|---|

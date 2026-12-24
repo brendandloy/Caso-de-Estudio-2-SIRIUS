@@ -35,8 +35,8 @@
 # prepare_render_dict, in_sensor, sources_in_view, gaussian_kernel, render_psf_gaussian!,
 # ruido (add_*), build_debris_catalog, err_meas!, star_frame, camera_sim! (punto de entrada)
 # y sus pasos: setup_star_field, frame_star_field!, start_frame!, paint_star_field!,
-# sky_background, frame_conditions, earth_coverage (con is_earth_near_view, is_earth_on_border,
-# pixel_ray_eci y grid_centers), hide_stars_behind_earth, paint_earth! (con camera_rays,
+# sky_background, frame_conditions, earth_coverage (con is_earth_near_view,
+# earth_coverage_rays, camera_ray y grid_centers), hide_stars_behind_earth, paint_earth! (con camera_rays,
 # earth_lambert_factor y earth_pixel_vmag), debris_in_view, log_debris!, finish_frame!,
 # frame_name y star_catalog_rows.
 #
@@ -999,6 +999,7 @@ function camera_sim!(data::Dict{Symbol,TrajectoryData}, los_measurements::Dict{S
 
     # --- Estrellas e imágenes, y tablas de salida ---
     sky = setup_star_field(C_ci, outdir, config)
+    coverage_rays = earth_coverage_rays(config.intrinsics)   # solo dependen de la cámara: se calculan una vez
     rays_cam = nothing                            # rayos de los píxeles: se calculan la primera vez que se pinta la Tierra
     debris_log = DataFrame(observer_name = String[], debris_name = String[], image_name = String[],
                            x_pix = Int[], y_pix = Int[], Vmag = String[])
@@ -1010,7 +1011,7 @@ function camera_sim!(data::Dict{Symbol,TrajectoryData}, los_measurements::Dict{S
     for i in eachindex(obs_traj.r)
         C = C_ci[i]                                # orientación de la cámara en este instante
         image_name = frame_name(obs_traj.t[i])
-        status = frame_conditions(C, obs_traj.r[i], sun_dir[i], config)
+        status = frame_conditions(C, obs_traj.r[i], sun_dir[i], config, coverage_rays)
         push!(frame_status, (image_name = image_name, t_s = Float64(obs_traj.t[i]), status...))
         status.is_sun_blinded && continue          # cámara deslumbrada: sin imagen ni medidas
 
@@ -1043,7 +1044,7 @@ function camera_sim!(data::Dict{Symbol,TrajectoryData}, los_measurements::Dict{S
 end
 
 """
-    frame_conditions(C_ci, r_obs, u_sun, config) -> NamedTuple
+    frame_conditions(C_ci, r_obs, u_sun, config, coverage_rays) -> NamedTuple
 
 Condiciones de observación de un instante, las de `frame_status.csv`: ángulo entre el Sol y
 el eje óptico, si la cámara está deslumbrada (ángulo menor que `config.sun_exclusion_deg`)
@@ -1057,6 +1058,7 @@ registra de cada instante.
 - `r_obs::SVector{3,Float64}`: posición del observador en ECI (km).
 - `u_sun::SVector{3,Float64}`: dirección unitaria del Sol en ECI.
 - `config`: `camera_config` (usa `sun_exclusion_deg` e `intrinsics`).
+- `coverage_rays`: salida de `earth_coverage_rays`.
 
 # Devuelve
 - `(sun_angle_deg, is_sun_blinded, is_earth_in_view, earth_fraction, earth_daylight_fraction)`.
@@ -1064,19 +1066,19 @@ registra de cada instante.
 # Excepciones
 - Ninguna.
 """
-function frame_conditions(C_ci::AbstractMatrix, r_obs::SVector{3,Float64}, u_sun::SVector{3,Float64}, config)
+function frame_conditions(C_ci::AbstractMatrix, r_obs::SVector{3,Float64}, u_sun::SVector{3,Float64}, config, coverage_rays)
     θ_sun = sun_boresight_angle_deg(C_ci, u_sun)
     sun = (sun_angle_deg = round(θ_sun, digits = 3), is_sun_blinded = θ_sun < config.sun_exclusion_deg)
-    return merge(sun, earth_coverage(C_ci, r_obs, u_sun, config.intrinsics))
+    return merge(sun, earth_coverage(C_ci, r_obs, u_sun, config.intrinsics, coverage_rays))
 end
 
 """
-    earth_coverage(C_ci, r_obs, u_sun, cam) -> NamedTuple
+    earth_coverage(C_ci, r_obs, u_sun, cam, coverage_rays) -> NamedTuple
 
 Tierra en la imagen de un instante:
 - `is_earth_in_view`: si la Tierra toca la imagen. Un disco sin huecos que toca el sensor o
   cruza su borde o cabe dentro, así que basta con mirar los píxeles del borde
-  (`is_earth_on_border`) y la malla; solo se escaparía una Tierra más pequeña que una celda
+  y la malla; solo se escaparía una Tierra más pequeña que una celda
   de la malla y lejos del borde.
 - `earth_fraction`: fracción de la imagen que es Tierra, con una malla de n × n rayos
   (n = `EARTH_COVERAGE_GRID_SIZE`): rayos que chocan con la Tierra / n².
@@ -1093,6 +1095,7 @@ pueden filtrar después las imágenes sin repetir la simulación.
 - `C_ci::AbstractMatrix`: DCM ECI -> cámara; `r_obs`: posición del observador (ECI, km).
 - `u_sun::SVector{3,Float64}`: dirección unitaria del Sol en ECI.
 - `cam::CameraIntrinsics`.
+- `coverage_rays`: salida de `earth_coverage_rays(cam)`.
 
 # Devuelve
 - `(is_earth_in_view, earth_fraction, earth_daylight_fraction)`.
@@ -1100,19 +1103,22 @@ pueden filtrar después las imágenes sin repetir la simulación.
 # Excepciones
 - Ninguna.
 """
-function earth_coverage(C_ci::AbstractMatrix, r_obs::SVector{3,Float64}, u_sun::SVector{3,Float64}, cam::CameraIntrinsics)
+function earth_coverage(C_ci::AbstractMatrix, r_obs::SVector{3,Float64}, u_sun::SVector{3,Float64},
+                        cam::CameraIntrinsics, coverage_rays)
     is_earth_near_view(C_ci, r_obs, cam) ||
         return (is_earth_in_view = false, earth_fraction = 0.0, earth_daylight_fraction = 0.0)
-    n = EARTH_COVERAGE_GRID_SIZE
+    C_ic = SMatrix{3,3,Float64,9}(C_ci')                  # ejes cámara -> ECI
     hits = daylight = 0
-    for v in grid_centers(cam.resolution_y, n), u in grid_centers(cam.resolution_x, n)
-        P = earth_ray_hit(r_obs, pixel_ray_eci(cam, C_ci, u, v))
+    for ray in coverage_rays.grid
+        P = earth_ray_hit(r_obs, C_ic * ray)
         P === nothing && continue
         hits += 1
         daylight += dot(P, u_sun) > 0
     end
-    is_in_view = hits > 0 || is_earth_on_border(C_ci, r_obs, cam)
-    return (is_earth_in_view = is_in_view, earth_fraction = hits / n^2, earth_daylight_fraction = daylight / n^2)
+    # ¿Choca con la Tierra el rayo de algún píxel del borde del sensor?
+    is_in_view = hits > 0 || any(ray -> earth_ray_hit(r_obs, C_ic * ray) !== nothing, coverage_rays.border)
+    n_rays = length(coverage_rays.grid)
+    return (is_earth_in_view = is_in_view, earth_fraction = hits / n_rays, earth_daylight_fraction = daylight / n_rays)
 end
 
 # ¿Toca el disco de la Tierra el cono de prefiltro? Ángulo eje óptico-nadir γ menos el
@@ -1123,18 +1129,33 @@ function is_earth_near_view(C_ci::AbstractMatrix, r_obs::SVector{3,Float64}, cam
     return γ - earth_angular_radius_deg(r_obs) <= prefilter_cone_deg(cam) / 2
 end
 
-# ¿Choca con la Tierra el rayo de algún píxel del borde del sensor?
-function is_earth_on_border(C_ci::AbstractMatrix, r_obs::SVector{3,Float64}, cam::CameraIntrinsics)
-    nx, ny = cam.resolution_x, cam.resolution_y
-    border = Iterators.flatten((((u, v) for u in 1:nx, v in (1, ny)), ((u, v) for u in (1, nx), v in 2:ny-1)))
-    return any(px -> earth_ray_hit(r_obs, pixel_ray_eci(cam, C_ci, px...)) !== nothing, border)
+"""
+    earth_coverage_rays(cam) -> NamedTuple
+
+Rayos con los que `earth_coverage` busca la Tierra en la imagen, en ejes cámara: una malla
+de n × n rayos (n = `EARTH_COVERAGE_GRID_SIZE`) y los de los píxeles del borde del sensor.
+
+Por qué existe: solo dependen de la cámara. Deshacer la distorsión de cada píxel es lo más
+lento de `earth_coverage`; así se hace una vez y en cada instante solo se giran a ECI.
+
+# Argumentos
+- `cam::CameraIntrinsics`.
+
+# Devuelve
+- `(grid, border)`: vectores de direcciones unitarias.
+"""
+function earth_coverage_rays(cam::CameraIntrinsics)
+    nx, ny, n = cam.resolution_x, cam.resolution_y, EARTH_COVERAGE_GRID_SIZE
+    grid = [camera_ray(cam, u, v) for v in grid_centers(ny, n) for u in grid_centers(nx, n)]
+    border = vcat([camera_ray(cam, u, v) for v in (1, ny) for u in 1:nx],
+                  [camera_ray(cam, u, v) for v in 2:ny-1 for u in (1, nx)])
+    return (grid = grid, border = border)
 end
 
-# Dirección unitaria en ECI del rayo que llega al píxel (u, v): deshace K y la distorsión
-# (coordenadas normalizadas) y pasa de ejes cámara a ECI con C_ciᵀ
-function pixel_ray_eci(cam::CameraIntrinsics, C_ci::AbstractMatrix, u::Real, v::Real)
+# Dirección unitaria, en ejes cámara, del rayo que llega al píxel (u, v): deshace K y la distorsión
+function camera_ray(cam::CameraIntrinsics, u::Real, v::Real)
     x, y = pixel_to_normalized(cam, u, v)
-    return normalize(SVector{3,Float64}(C_ci' * SVector(x, y, 1.0)))
+    return normalize(SVector(x, y, 1.0))
 end
 
 # Centros de n celdas iguales a lo largo de N píxeles (el sensor va de ½ a N + ½)
@@ -1162,8 +1183,7 @@ en cada imagen solo se giran a ECI, en lugar de deshacer K y la distorsión en c
 function camera_rays(cam::CameraIntrinsics)
     rays = Matrix{SVector{3,Float64}}(undef, cam.resolution_y, cam.resolution_x)
     for u in 1:cam.resolution_x, v in 1:cam.resolution_y
-        x, y = pixel_to_normalized(cam, u, v)
-        rays[v, u] = normalize(SVector(x, y, 1.0))
+        rays[v, u] = camera_ray(cam, u, v)
     end
     return rays
 end
