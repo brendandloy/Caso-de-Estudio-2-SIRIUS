@@ -4,6 +4,14 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 
 ## [Sin publicar]
 
+### 2026-12-24 (limpieza del código, bloque 1)
+#### Añadido
+- `docs/pendientes.md`: todo lo que falta por hacer y las posibles ampliaciones, con el motivo y por dónde empezar.
+
+#### Cambiado
+- `config/generated/` ya no se sube a git: 12 de sus 13 JSON eran de versiones anteriores y daban error al simularlos directamente. `main.jl` los sigue creando en cada ejecución.
+- `SIRIUS_Estimation/Manifest.toml` al día con las dependencias: desaparece el aviso de Julia al arrancar.
+
 ### 2026-12-24 (documentación)
 #### Añadido
 - Carpeta `docs/`, con la documentación que antes estaba en el README, por temas: `uso.md`, `configuracion.md`, `arquitectura.md` (esquemas de los pasos de una simulación y de las conexiones entre módulos), `modelos.md` y `validacion.md`, con figuras en `docs/images/`.

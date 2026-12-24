@@ -28,6 +28,8 @@ Este repositorio continúa SIRIUS dentro del **Caso de Estudio 2** del Máster U
 | Filtro de Kalman y Monte Carlo en un paquete aparte | Completado | – |
 | Elementos equinocciales modificados en el filtro de Kalman | Completado | – |
 
+La lista completa de lo que falta y de las posibles ampliaciones, con por dónde empezar cada una, está en [docs/pendientes.md](docs/pendientes.md).
+
 ## Requisitos e instalación
 
 - Julia 1.13 (el `Manifest.toml` está generado con 1.13.1).
@@ -63,6 +65,7 @@ Para crear un escenario propio, copia `config/specs/plantilla.json`, que contien
 | [docs/arquitectura.md](docs/arquitectura.md) | Esquemas del código: pasos de una simulación, conexiones entre módulos y funciones principales |
 | [docs/modelos.md](docs/modelos.md) | Modelos físicos: supuestos, ecuaciones, sistemas de referencia y unidades |
 | [docs/validacion.md](docs/validacion.md) | Qué se ha comprobado del simulador y qué significan los resultados |
+| [docs/pendientes.md](docs/pendientes.md) | Qué falta, por qué y por dónde empezar; posibles ampliaciones |
 | [docs/referencias.md](docs/referencias.md) | Artículos, libros y apuntes en los que se basan los modelos |
 | [SIRIUS_Estimation/README.md](SIRIUS_Estimation/README.md) | Filtro de Kalman y Monte Carlo: uso, modelo y resultados |
 | [CHANGELOG.md](CHANGELOG.md) | Historial de cambios |
@@ -94,7 +97,7 @@ flowchart LR
 
 | Carpeta | Contenido |
 |---|---|
-| [`config/`](config) | Escenarios: `specs/` (escritos a mano), `generated/` (completos) y `tle/` |
+| [`config/`](config) | Escenarios: `specs/` (escritos a mano), `generated/` (completos; se crea al simular y no se sube a git) y `tle/` |
 | [`data/`](data) | Efemérides, segundos intercalares y catálogo de estrellas |
 | [`src/`](src) | Paquete SIRIUS: el simulador |
 | [`scripts/`](scripts) | Lanzadores y utilidades |

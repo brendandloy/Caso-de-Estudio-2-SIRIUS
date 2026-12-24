@@ -333,7 +333,7 @@ function gs_positions(stations::Dict{Symbol,GroundStationLLH}, start_time, tvec:
 
         positions = rotate_z.(Ref(r_ecef), θ_g.(θ₀, t_out))
 
-        # Velocities = zero (unless you want real ECI velocity later)
+        # [PENDIENTE] Velocidad en ECI (ω⊕ × r); no influye sin estaciones observadoras. Ver docs/pendientes.md
         vzero = SVector{3,Float64}(0.0, 0.0, 0.0)
         velocities = fill(vzero, length(t_out))
 

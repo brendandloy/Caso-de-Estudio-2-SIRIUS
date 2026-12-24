@@ -65,7 +65,7 @@ Simulador de imágenes de objetos residentes en el espacio (RSOs) captados por c
 - Conserva los finales de línea de cada archivo (la mayoría usan CRLF de Windows).
 - Trabajo en ramas (`nombre_tarea`), nunca directamente en `main`, y por tandas: una tanda = un cambio que se resume en una frase = un commit.
 - Cada tanda se verifica antes del commit: `runtests.jl` completo y, si el cambio no debe alterar resultados, comparación de `output/ejemplo_actitud/` antes y después (`rso_states.csv`, `debris_positions.csv` y columnas verdaderas de `state_measurements.csv` y `los_measurements.csv`; las columnas `*_meas` llevan ruido).
-- No incluir en los commits `output/` ni los `config/generated/` de specs sin semilla (cambian en cada ejecución).
+- `output/` y `config/generated/` no se suben a git: los crea cada ejecución.
 
 ## README, docs y CHANGELOG
 
@@ -77,6 +77,7 @@ Simulador de imágenes de objetos residentes en el espacio (RSOs) captados por c
   - `docs/configuracion.md`: bloques y claves de la spec, y cómo añadir tipos nuevos.
   - `docs/arquitectura.md`: pasos de una simulación, conexiones entre módulos y funciones principales. Se actualiza si cambia una función de `Simulation.jl` o un `using` entre módulos.
   - `docs/modelos.md`: modelos físicos, con supuestos, ecuaciones, referencias, sistemas de referencia y unidades.
+  - `docs/pendientes.md`: todo lo que falta y las posibles ampliaciones, con por qué está así y por dónde empezar. Lo que se deje sin hacer se añade aquí y, si afecta a una línea del código, con un comentario `[PENDIENTE]` que remita a este archivo. Al terminar algo, se quita.
   - `docs/validacion.md`: resultados del simulador. Cada resultado dice qué se comprueba, cómo y qué significa, mejor con una gráfica que con una lista de cifras. De cada archivo de pruebas, una línea; los casos concretos se leen en `test/`.
   - `SIRIUS_Estimation/README.md`: todo lo del filtro de Kalman y el Monte Carlo (uso, configuración, modelo y resultados).
   - `docs/referencias.md`: todas las fuentes, con la forma de citarlas. Una fuente nueva se añade aquí.

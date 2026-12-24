@@ -94,6 +94,4 @@ Casi todo el tiempo del segundo caso, cerca del 75 %, se va en guardar los PNG. 
 
 ## Pendiente
 
-- **Magnitud absoluta:** comparar V con la de objetos reales (ver [modelos.md](modelos.md#fotometría)). [PENDIENTE]
-- **Formaciones:** comprobar cuánto conserva su forma una formación con la dinámica completa. [PENDIENTE]
-- **Órbitas heliosíncronas:** comprobar que mantienen la hora local del nodo durante días. [PENDIENTE]
+Falta comprobar la magnitud absoluta, que las formaciones conservan su forma con la dinámica completa y que las órbitas heliosíncronas mantienen su hora local durante días. Por dónde empezar: [pendientes.md](pendientes.md).

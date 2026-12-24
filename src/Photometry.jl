@@ -200,7 +200,7 @@ function _phong_model(d::Float64, u_n, u_sun::SVector{3,Float64}, u_obs::SVector
     has_valid_facets || return (Inf, false)
 
     F_tot /= d^2
-    # [PENDIENTE] Origen de la constante -12.6988 por justificar (Vref_phong y Fref_phong no se usan)
+    # [PENDIENTE] Origen de la constante -12.6988 por justificar (Vref_phong y Fref_phong no se usan); ver docs/pendientes.md
     Vmag = -12.6988 - 2.5 * log10(F_tot)
 
     return (Vmag, true)

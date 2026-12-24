@@ -87,6 +87,8 @@ Entra en la covarianza R de cada medida LOS (`?build_single_los_covariance`):
 
 ### Límites
 
+Las mejoras posibles están en [pendientes.md](../docs/pendientes.md#filtro-de-kalman-y-monte-carlo).
+
 - i = 180° es singular en equinocciales, y L se acumula sin reducirse a 0–360°.
 - Tras horas sin medidas, la σ de los CSV y las gráficas es orientativa, porque la región de incertidumbre real es curva.
 - A mitad de órbita, sin medidas, la covarianza es demasiado pequeña en alguna combinación de elementos.
