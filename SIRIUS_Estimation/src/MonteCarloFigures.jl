@@ -1,17 +1,17 @@
 # =============================================================================
 # MonteCarloFigures.jl
 #
-# Gráficas del Monte Carlo (PNG, con CairoMakie) en función del número de
+# Gráficas del Monte Carlo (PNG y PDF, con CairoMakie) en función del número de
 # observadores: media y dispersión del RMS tras la convergencia y del tiempo de
 # convergencia, y porcentaje de casos que convergen. Trasladado de
 # scripts/MonteCarlo.jl de SIRIUS (antes con GLMakie), con los mismos títulos.
 #
 # Funciones:
 #   save_metric_grid            : figura 2x2 de cuatro columnas de mc_statistics.csv
-#   save_convergence_rate_plot  : mc_convergence_rate.png
+#   save_convergence_rate_plot  : mc_convergence_rate
 #   save_mc_figures             : las tres figuras
 #
-# Dependencias: Figures (format_decimal_2), CairoMakie, DataFrames.
+# Dependencias: Figures (format_decimal_2, save_figure), CairoMakie, DataFrames.
 # =============================================================================
 
 module MonteCarloFigures
@@ -20,7 +20,7 @@ export save_metric_grid, save_convergence_rate_plot, save_mc_figures
 
 using CairoMakie
 using DataFrames
-using ..Figures: format_decimal_2
+using ..Figures: format_decimal_2, save_figure
 
 # Paneles de las dos figuras 2x2: (columna, título, etiqueta del eje y)
 const EFFECTIVENESS_PANELS = [
@@ -61,7 +61,7 @@ function save_metric_grid(path, stats_df::DataFrame, panels)
         end
     end
 
-    save(path, fig)
+    save_figure(path, fig)
     return nothing
 end
 
@@ -86,21 +86,21 @@ function save_convergence_rate_plot(path, stats_df::DataFrame)
     end
     axislegend(ax)
 
-    save(path, fig)
+    save_figure(path, fig)
     return nothing
 end
 
 """
     save_mc_figures(output_dir, stats_df) -> nothing
 
-Guarda `mc_observer_effectiveness.png` (medias), `mc_observer_dispersion.png`
-(desviaciones típicas) y `mc_convergence_rate.png` con el tema claro de Makie.
+Guarda en `output_dir` `mc_observer_effectiveness` (medias), `mc_observer_dispersion`
+(desviaciones típicas) y `mc_convergence_rate`, en PNG y PDF, con el tema claro de Makie.
 """
 function save_mc_figures(output_dir, stats_df::DataFrame)
     with_theme(theme_light()) do
-        save_metric_grid(joinpath(output_dir, "mc_observer_effectiveness.png"), stats_df, EFFECTIVENESS_PANELS)
-        save_metric_grid(joinpath(output_dir, "mc_observer_dispersion.png"), stats_df, DISPERSION_PANELS)
-        save_convergence_rate_plot(joinpath(output_dir, "mc_convergence_rate.png"), stats_df)
+        save_metric_grid(joinpath(output_dir, "mc_observer_effectiveness"), stats_df, EFFECTIVENESS_PANELS)
+        save_metric_grid(joinpath(output_dir, "mc_observer_dispersion"), stats_df, DISPERSION_PANELS)
+        save_convergence_rate_plot(joinpath(output_dir, "mc_convergence_rate"), stats_df)
     end
     return nothing
 end

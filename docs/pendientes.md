@@ -58,7 +58,7 @@ Es el objetivo de la iteración que no se ha iniciado. El modelo actual está en
 | Campo de visión circular | El sensor es rectangular | Un recorte circular al decidir qué fuentes se ven |
 | Tierra con nubes, océanos y continentes | El albedo es uniforme | Un mapa de albedo por latitud y longitud |
 | Tiempo de luz y aberración | Unos 5″ en LEO, frente a 95″ por píxel | Solo si se usa una cámara de mucha más resolución |
-| Estrellas tapadas por la Tierra en `observed_star_catalog.csv` | Con actitud constante, el archivo se escribe una sola vez y las incluye | Escribirlo por imagen, como con actitud variable |
+| Estrellas tapadas por la Tierra en `star_pixels.csv` | Con actitud constante, el archivo se escribe una sola vez y las incluye | Escribirlo por imagen, como con actitud variable |
 | Guardar los PNG más deprisa | Es la mayor parte del tiempo cuando hay imágenes, pero casi todo es escritura | Se gana poco; antes conviene desactivar las imágenes que no hagan falta |
 
 ## Filtro de Kalman y Monte Carlo

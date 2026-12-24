@@ -187,8 +187,9 @@ function save_frame(img::Matrix{Float64}, image_name::AbstractString, outdir::Ab
     return nothing
 end
 
-# Nombre del PNG de un instante t (s): "120.0.png"
-frame_name(t) = replace(string(t), ":" => "", " " => "_") * ".png"
+# Nombre del PNG del instante número i (desde 1), t en s: "frame_0010_t18.0s.png". El número, con
+# ceros delante, hace que los archivos salgan en orden de tiempo al ordenarlos por nombre
+frame_name(i::Int, t::Real) = "frame_$(lpad(i, 4, '0'))_t$(t)s.png"
 
 """
     start_frame!(sky, star_field, config) -> Nothing
@@ -284,7 +285,7 @@ estrellas y RSOs.
 - `rng::AbstractRNG`: generador aleatorio del ruido de imagen de este observador.
 - `img::Matrix{Float64}`: imagen sin ruido; se modifica.
 - `image_name::AbstractString`: nombre del PNG (instante).
-- `outdir::AbstractString`: carpeta del observador.
+- `outdir::AbstractString`: carpeta de imágenes del observador.
 - `config`: `camera_config` (usa `read_noise_sigma` y los percentiles de `save_frame`).
 
 # Devuelve

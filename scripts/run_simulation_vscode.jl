@@ -1,8 +1,8 @@
 # =============================================================================
 # run_simulation_vscode.jl
 #
-# Lanzador para VS Code: ejecuta la simulación completa (spec -> JSON completo en
-# config/generated/ -> simulación) con la spec indicada abajo.
+# Lanzador para VS Code: ejecuta la simulación completa (spec -> JSON completo
+# -> simulación) con la spec indicada abajo.
 #
 # Uso: cambia `spec` por la spec que quieras simular y ejecuta este archivo
 # (botón ▷ de VS Code o "Julia: Execute active File in REPL").

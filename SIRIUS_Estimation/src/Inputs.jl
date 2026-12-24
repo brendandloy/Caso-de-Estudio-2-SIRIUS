@@ -21,10 +21,11 @@
 #   print_inputs_summary                       : resumen en la terminal
 #
 # Entrada: la carpeta de resultados de una simulación (output/<spec>/), con
-# obs_<cámara>/state_measurements.csv, obs_<cámara>/los_measurements.csv y
-# rso_states.csv, separados por ';' (ver ?export_data_csvs! en SIRIUS).
+# observers/<cámara>/observer_states.csv, observers/<cámara>/los_measurements.csv y
+# target_states.csv, separados por ';' (ver ?export_data_csvs! en SIRIUS).
 # Unidades: km, km/s, s; direcciones LOS unitarias en ECI.
-# Dependencias: CSV, DataFrames, StaticArrays, LinearAlgebra, Printf.
+# Dependencias: SIRIUS (nombres de los archivos de resultados), CSV, DataFrames,
+# StaticArrays, LinearAlgebra, Printf.
 # =============================================================================
 
 module Inputs
@@ -40,6 +41,7 @@ using DataFrames
 using LinearAlgebra
 using Printf
 using StaticArrays
+using SIRIUS.ResultFiles: TARGET_STATES_FILE, OBSERVER_STATES_FILE, LOS_MEASUREMENTS_FILE, observer_results_dir
 
 """
     StateTrack(t, r, v)
@@ -54,19 +56,19 @@ struct StateTrack
 end
 
 """
-    LosTrack(t, rho, Vmag)
+    LosTrack(t, rho, vmag)
 
 Medidas LOS de un observador a un RSO: instantes `t` (s), direcciones unitarias
-medidas `rho` (ECI) y magnitud `Vmag`.
+medidas `rho` (ECI) y magnitud `vmag`.
 """
 struct LosTrack
     t::Vector{Float64}
     rho::Vector{SVector{3,Float64}}
-    Vmag::Vector{Float64}
+    vmag::Vector{Float64}
 end
 
 """
-    LosDatum(t, observer_name, target_name, rho, Vmag)
+    LosDatum(t, observer_name, target_name, rho, vmag)
 
 Una medida LOS suelta (instante, observador, objetivo, dirección unitaria en ECI y
 magnitud), la unidad del índice por instante `KalmanInputs.measurements_by_time`.
@@ -76,7 +78,7 @@ struct LosDatum
     observer_name::Symbol
     target_name::Symbol
     rho::SVector{3,Float64}
-    Vmag::Float64
+    vmag::Float64
 end
 
 """
@@ -191,7 +193,7 @@ end
 """
     parse_observer_state_file(path) -> (measured, truth)
 
-Lee `state_measurements.csv` de un observador y devuelve dos `StateTrack` ordenados
+Lee `observer_states.csv` de un observador y devuelve dos `StateTrack` ordenados
 por tiempo: el estado medido (columnas `*_meas`, con error de navegación), que es lo
 que conoce el filtro, y el verdadero (`*_true`), para validar.
 
@@ -202,23 +204,23 @@ function parse_observer_state_file(path::AbstractString)
     df = read_semicolon_csv(path)
 
     meas_cols = [
-        :t,
-        :r_x_meas, :r_y_meas, :r_z_meas,
-        :v_x_meas, :v_y_meas, :v_z_meas
+        :t_s,
+        :r_x_km_meas, :r_y_km_meas, :r_z_km_meas,
+        :v_x_km_s_meas, :v_y_km_s_meas, :v_z_km_s_meas
     ]
 
     true_cols = [
-        :t,
-        :r_x_true, :r_y_true, :r_z_true,
-        :v_x_true, :v_y_true, :v_z_true
+        :t_s,
+        :r_x_km_true, :r_y_km_true, :r_z_km_true,
+        :v_x_km_s_true, :v_y_km_s_true, :v_z_km_s_true
     ]
 
     require_columns(df, meas_cols, path)
     require_columns(df, true_cols, path)
 
-    sort!(df, :t)
+    sort!(df, :t_s)
 
-    t = parse_float_value.(df.t)
+    t = parse_float_value.(df.t_s)
 
     r_meas = SVector{3,Float64}[]
     v_meas = SVector{3,Float64}[]
@@ -227,11 +229,11 @@ function parse_observer_state_file(path::AbstractString)
     v_true = SVector{3,Float64}[]
 
     for row in eachrow(df)
-        push!(r_meas, vector3_from_row(row, :r_x_meas, :r_y_meas, :r_z_meas))
-        push!(v_meas, vector3_from_row(row, :v_x_meas, :v_y_meas, :v_z_meas))
+        push!(r_meas, vector3_from_row(row, :r_x_km_meas, :r_y_km_meas, :r_z_km_meas))
+        push!(v_meas, vector3_from_row(row, :v_x_km_s_meas, :v_y_km_s_meas, :v_z_km_s_meas))
 
-        push!(r_true, vector3_from_row(row, :r_x_true, :r_y_true, :r_z_true))
-        push!(v_true, vector3_from_row(row, :v_x_true, :v_y_true, :v_z_true))
+        push!(r_true, vector3_from_row(row, :r_x_km_true, :r_y_km_true, :r_z_km_true))
+        push!(v_true, vector3_from_row(row, :v_x_km_s_true, :v_y_km_s_true, :v_z_km_s_true))
     end
 
     measured_track = StateTrack(t, r_meas, v_meas)
@@ -244,44 +246,44 @@ end
     parse_los_file(path, target_name, vmag_limit) -> Dict{Symbol,LosTrack}
 
 Lee `los_measurements.csv` de un observador y se queda con las medidas del RSO
-`target_name` (fila `obj_<target_name>`) con `Vmag ≤ vmag_limit`, ordenadas por tiempo y con
+`target_name` con `vmag ≤ vmag_limit`, ordenadas por tiempo y con
 la dirección medida normalizada.
 
 # Devuelve
-- `Dict(:obj_<target_name> => LosTrack)`, o un `Dict` vacío (con aviso) si no queda ninguna medida.
+- `Dict(:<target_name> => LosTrack)`, o un `Dict` vacío (con aviso) si no queda ninguna medida.
 
 # Excepciones
 - `ErrorException`: si el archivo no existe o le faltan columnas.
 """
 function parse_los_file(path::AbstractString, target_name::AbstractString, vmag_limit::Real)
     df = read_semicolon_csv(path)
-    require_columns(df, [:t, :target_name, :dir_x_meas, :dir_y_meas, :dir_z_meas, :Vmag], path)
+    require_columns(df, [:t_s, :target_name, :los_eci_x_meas, :los_eci_y_meas, :los_eci_z_meas, :vmag], path)
 
     # Medidas del RSO pedido con brillo suficiente
-    target_key = "obj_" * strip(target_name)
-    df = df[String.(df.target_name) .== target_key, :]
-    df.Vmag = parse_float_value.(df.Vmag)
-    df = df[isfinite.(df.Vmag) .& (df.Vmag .<= vmag_limit), :]
+    target_name = strip(target_name)
+    df = df[String.(df.target_name) .== target_name, :]
+    df.vmag = parse_float_value.(df.vmag)
+    df = df[isfinite.(df.vmag) .& (df.vmag .<= vmag_limit), :]
     if nrow(df) == 0
-        println("No LOS measurements found for RSO '$target_key' with Vmag <= $vmag_limit in $path. " *
+        println("No LOS measurements found for RSO '$target_name' with vmag <= $vmag_limit in $path. " *
                 "This observer will be skipped.")
         return Dict{Symbol,LosTrack}()
     end
 
-    sort!(df, :t)
-    t = Float64[parse_float_value(value) for value in df.t]
-    rho = SVector{3,Float64}[normalize_los(vector3_from_row(row, :dir_x_meas, :dir_y_meas, :dir_z_meas)) for row in eachrow(df)]
-    return Dict(Symbol(target_key) => LosTrack(t, rho, Float64.(df.Vmag)))
+    sort!(df, :t_s)
+    t = Float64[parse_float_value(value) for value in df.t_s]
+    rho = SVector{3,Float64}[normalize_los(vector3_from_row(row, :los_eci_x_meas, :los_eci_y_meas, :los_eci_z_meas)) for row in eachrow(df)]
+    return Dict(Symbol(target_name) => LosTrack(t, rho, Float64.(df.vmag)))
 end
 
 """
     parse_target_truth_file(path, target_name) -> Dict{Symbol,StateTrack}
 
-Lee de `rso_states.csv` los estados verdaderos del RSO `target_name`, ordenados por
+Lee de `target_states.csv` los estados verdaderos del RSO `target_name`, ordenados por
 tiempo, para validar el filtro.
 
 # Devuelve
-- `Dict(:obj_<target_name> => StateTrack)`, o un `Dict` vacío (con aviso) si el archivo no existe.
+- `Dict(:<target_name> => StateTrack)`, o un `Dict` vacío (con aviso) si el archivo no existe.
 
 # Excepciones
 - `ErrorException`: si le faltan columnas o no tiene filas de ese RSO.
@@ -295,50 +297,50 @@ function parse_target_truth_file(path::AbstractString, target_name::AbstractStri
     df = read_semicolon_csv(path)
 
     required_cols = [
-        :t, :target_name,
-        :r_x, :r_y, :r_z,
-        :v_x, :v_y, :v_z
+        :t_s, :target_name,
+        :r_x_km, :r_y_km, :r_z_km,
+        :v_x_km_s, :v_y_km_s, :v_z_km_s
     ]
 
     require_columns(df, required_cols, path)
 
-    target_key = "obj_" * strip(target_name)
+    target_name = strip(target_name)
 
-    mask = String.(df.target_name) .== target_key
+    mask = String.(df.target_name) .== target_name
     df = df[mask, :]
 
     if nrow(df) == 0
-        error("No truth states found for RSO '$target_key' in $path")
+        error("No truth states found for RSO '$target_name' in $path")
     end
 
-    sort!(df, :t)
+    sort!(df, :t_s)
 
     t = Float64[]
     r = SVector{3,Float64}[]
     v = SVector{3,Float64}[]
 
     for row in eachrow(df)
-        push!(t, parse_float_value(row[:t]))
-        push!(r, vector3_from_row(row, :r_x, :r_y, :r_z))
-        push!(v, vector3_from_row(row, :v_x, :v_y, :v_z))
+        push!(t, parse_float_value(row[:t_s]))
+        push!(r, vector3_from_row(row, :r_x_km, :r_y_km, :r_z_km))
+        push!(v, vector3_from_row(row, :v_x_km_s, :v_y_km_s, :v_z_km_s))
     end
 
-    return Dict(Symbol(target_key) => StateTrack(t, r, v))
+    return Dict(Symbol(target_name) => StateTrack(t, r, v))
 end
 
 """
-    find_observer_dirs(output_dir, obs_prefix, observer_names) -> Vector{String}
+    find_observer_dirs(results_dir, observer_names) -> Vector{String}
 
-Carpetas `<output_dir>/<obs_prefix><nombre>` de los observadores pedidos.
+Carpetas de los observadores pedidos (`?observer_results_dir` en SIRIUS).
 
 # Excepciones
 - `ErrorException`: si falta la carpeta de alguno.
 """
-function find_observer_dirs(output_dir::AbstractString, obs_prefix::AbstractString, observer_names)
+function find_observer_dirs(results_dir::AbstractString, observer_names)
     observer_dirs = String[]
 
     for observer_name in observer_names
-        observer_dir = joinpath(output_dir, obs_prefix * strip(observer_name))
+        observer_dir = observer_results_dir(results_dir, strip(observer_name))
 
         isdir(observer_dir) || error("Observer folder not found: $observer_dir")
 
@@ -367,7 +369,7 @@ function build_measurement_time_index(los_tracks::Dict{Tuple{Symbol,Symbol},LosT
                 observer_name,
                 target_name,
                 track.rho[k],
-                track.Vmag[k]
+                track.vmag[k]
             )
 
             push!(get!(by_time, track.t[k], LosDatum[]), datum)
@@ -387,12 +389,11 @@ Por qué existe: separa lo que conoce el filtro (estados medidos y LOS) de la
 verdad, que solo se carga con `cfg.load_truth` y sirve para validar.
 
 # Argumentos
-- `cfg`: configuración del filtro; usa `obs_dir_prefix`, `observers`,
-  `state_file`, `los_file`, `rso_truth_file`, `load_truth`, `target` y `vmag_limit`.
+- `cfg`: configuración del filtro; usa `observers`, `load_truth`, `target` y `vmag_limit`.
 - `input_dir::AbstractString`: carpeta de resultados de SIRIUS (`output/<spec>/`).
 
 # Devuelve
-- `(KalmanInputs, ValidationData)`; los observadores se llaman como su carpeta (`:obs_cam1`).
+- `(KalmanInputs, ValidationData)`; objetivos y observadores se llaman como en el JSON (`:cam1`).
 
 # Excepciones
 - Las de `find_observer_dirs` y de los lectores de cada CSV.
@@ -403,13 +404,13 @@ function load_kalman_inputs(cfg, input_dir::AbstractString)
     observer_truth = Dict{Symbol,StateTrack}()
     los_tracks = Dict{Tuple{Symbol,Symbol},LosTrack}()
 
-    observer_dirs = find_observer_dirs(input_dir, cfg.obs_dir_prefix, cfg.observers)
+    observer_dirs = find_observer_dirs(input_dir, cfg.observers)
 
     for observer_dir in observer_dirs
         observer_name = Symbol(basename(observer_dir))
 
-        state_path = joinpath(observer_dir, cfg.state_file)
-        los_path = joinpath(observer_dir, cfg.los_file)
+        state_path = joinpath(observer_dir, OBSERVER_STATES_FILE)
+        los_path = joinpath(observer_dir, LOS_MEASUREMENTS_FILE)
 
         measured_state, truth_state = parse_observer_state_file(state_path)
         observer_tracks[observer_name] = measured_state
@@ -427,7 +428,7 @@ function load_kalman_inputs(cfg, input_dir::AbstractString)
 
     measurements_by_time = build_measurement_time_index(los_tracks)
 
-    target_truth = cfg.load_truth ? parse_target_truth_file(joinpath(input_dir, cfg.rso_truth_file), cfg.target) :
+    target_truth = cfg.load_truth ? parse_target_truth_file(joinpath(input_dir, TARGET_STATES_FILE), cfg.target) :
                              Dict{Symbol,StateTrack}()
 
     inputs = KalmanInputs(

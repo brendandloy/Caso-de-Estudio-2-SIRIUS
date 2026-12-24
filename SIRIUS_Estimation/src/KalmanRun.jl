@@ -38,7 +38,7 @@ Compara el estado estimado con la verdad: errores por componente y su módulo,
 - `thresholds`: `(position_km, velocity_m_s)`.
 
 # Devuelve
-- `(t, err_r, err_v, valid_idx, position_module_km, velocity_module_m_s,
+- `(t, err_r, err_v, valid_idx, position_error_km, velocity_error_m_s,
   last_measurement_idx, position_convergence, velocity_convergence)`.
 
 # Excepciones
@@ -46,7 +46,7 @@ Compara el estado estimado con la verdad: errores por componente y su módulo,
 """
 function evaluate_filter(history::FilterHistory, truth_track::StateTrack, measurements_by_time, thresholds)
     t, err_r, err_v, valid_idx = compute_state_component_errors(history.x_est, truth_track)
-    position_module_km, velocity_module_m_s = error_magnitudes(err_r, err_v)
+    position_error_km, velocity_error_m_s = error_magnitudes(err_r, err_v)
 
     last_measurement_idx = findlast(t .<= maximum(keys(measurements_by_time)))
     last_measurement_idx === nothing &&
@@ -54,11 +54,11 @@ function evaluate_filter(history::FilterHistory, truth_track::StateTrack, measur
     println("Last measurement epoch: ", (t[last_measurement_idx] - first(t)) / 60.0, " min")
 
     window = 1:last_measurement_idx
-    position_convergence = find_convergence_time(t[window], position_module_km[window], thresholds.position_km)
-    velocity_convergence = find_convergence_time(t[window], velocity_module_m_s[window], thresholds.velocity_m_s)
+    position_convergence = find_convergence_time(t[window], position_error_km[window], thresholds.position_km)
+    velocity_convergence = find_convergence_time(t[window], velocity_error_m_s[window], thresholds.velocity_m_s)
 
     return (t = t, err_r = err_r, err_v = err_v, valid_idx = valid_idx,
-            position_module_km = position_module_km, velocity_module_m_s = velocity_module_m_s,
+            position_error_km = position_error_km, velocity_error_m_s = velocity_error_m_s,
             last_measurement_idx = last_measurement_idx,
             position_convergence = position_convergence, velocity_convergence = velocity_convergence)
 end
@@ -84,7 +84,7 @@ end
     run_kalman(input_dir, config_path, output_dir) -> NamedTuple
 
 Ejecuta el filtro sobre los resultados de una simulación de SIRIUS y escribe en
-`output_dir` los CSV y las gráficas que pida la configuración
+`output_dir` los CSV y, en su carpeta `figures/`, las gráficas que pida la configuración
 (`?save_detailed_csvs`, `?save_summary_csv`, `?plot_filter_results`).
 
 # Argumentos
@@ -110,7 +110,7 @@ function run_kalman(input_dir::AbstractString, config_path::AbstractString, outp
     history = run_filter(inputs, cfg)
 
     thresholds = (position_km = cfg.position_threshold_km, velocity_m_s = cfg.velocity_threshold_m_s)
-    truth_track = truth.target_truth[Symbol("obj_" * cfg.target)]
+    truth_track = truth.target_truth[Symbol(cfg.target)]
     evaluation = evaluate_filter(history, truth_track, inputs.measurements_by_time, thresholds)
 
     print_convergence("Position", evaluation.position_convergence, thresholds.position_km, "km")
@@ -118,14 +118,14 @@ function run_kalman(input_dir::AbstractString, config_path::AbstractString, outp
 
     if cfg.plot_results
         println("Plotting results...")
-        plot_filter_results(output_dir, evaluation, history, inputs, thresholds)
+        plot_filter_results(joinpath(output_dir, "figures"), evaluation, history, inputs, thresholds)
     end
     cfg.save_detailed_csv && save_detailed_csvs(output_dir, evaluation, history.P_est, thresholds)
     cfg.save_summary_csv && save_summary_csv(output_dir, evaluation, history.dop, thresholds)
 
     return (t = evaluation.t,
-            position_error_m = 1000.0 .* evaluation.position_module_km,
-            velocity_error_m_s = evaluation.velocity_module_m_s,
+            position_error_m = 1000.0 .* evaluation.position_error_km,
+            velocity_error_m_s = evaluation.velocity_error_m_s,
             position_convergence = evaluation.position_convergence,
             velocity_convergence = evaluation.velocity_convergence)
 end

@@ -7,7 +7,7 @@
 # Funciones:
 #   detected_targets_table, targets_in_view : objetos visibles y dentro del sensor
 #   add_los_measurements!, add_los_noise    : medidas LOS con ruido
-#   log_target_pixels!                      : filas de debris_positions.csv
+#   log_target_pixels!                      : filas de target_pixels.csv
 # =============================================================================
 
 """
@@ -18,11 +18,11 @@ visión libre y no en umbra) y con magnitud `V ≤ vmag_limit`, la misma magnitu
 cámara que se aplica a las estrellas del catálogo.
 
 Por qué existe: es el único punto donde se decide qué RSOs entran en la imagen, en
-`debris_positions.csv` y en las medidas LOS, así que el corte de magnitud vale para todos.
+`target_pixels.csv` y en las medidas LOS, así que el corte de magnitud vale para todos.
 
 # Argumentos
 - `target_names`, `target_trajs`: objetivos y sus trayectorias (ECI, km).
-- `photometry_data`: `Vmag` e `is_visible` de cada par (observador, objetivo).
+- `photometry_data`: `vmag` e `is_visible` de cada par (observador, objetivo).
 - `observer_name::Symbol`, `r_obs::SVector{3,Float64}`: observador y su posición (ECI, km).
 - `i::Int`: índice del instante.
 - `vmag_limit::Real`: magnitud límite de la cámara (`vmag_limit` de `camera_config`).
@@ -46,7 +46,7 @@ function detected_targets_table(target_names::Vector{Symbol}, target_trajs::Vect
         phot = photometry_data[(observer_name, target_name)]
         phot.is_visible[i] || continue
 
-        vmag = phot.Vmag[i]
+        vmag = phot.vmag[i]
         (isfinite(vmag) && vmag <= vmag_limit) || continue    # más débil que el límite: no se detecta
 
         rel = target_traj.r[i] - r_obs
@@ -148,9 +148,9 @@ end
     log_target_pixels!(target_pixel_table, observer_name, targets_in_fov, target_pixels, image_name) -> Nothing
 
 Añade a `target_pixel_table` una fila por RSO en el FOV: observador, objetivo, imagen,
-píxel (x, y) y magnitud (texto con 3 decimales y coma decimal).
+píxel (x, y) y magnitud (3 decimales).
 
-Por qué existe: es el contenido de `debris_positions.csv`; separa su formato del bucle.
+Por qué existe: es el contenido de `target_pixels.csv`; separa su formato del bucle.
 
 # Argumentos
 - `target_pixel_table::DataFrame`: tabla de salida; se modifica.
@@ -169,12 +169,12 @@ function log_target_pixels!(target_pixel_table::DataFrame, observer_name::Symbol
                      image_name::AbstractString)
     for j in 1:nrow(targets_in_fov)
         push!(target_pixel_table, (
-            observer_name = String(observer_name),
-            target_name   = String(targets_in_fov.target_name[j]),
+            observer_name = name_from_key(observer_name),
+            target_name   = name_from_key(targets_in_fov.target_name[j]),
             image_name    = image_name,
             x_pix         = target_pixels.x[j],
             y_pix         = target_pixels.y[j],
-            Vmag          = replace(string(round(targets_in_fov.mag[j], digits = 3)), "." => ",")
+            vmag          = round(targets_in_fov.mag[j], digits = 3)
         ))
     end
     return nothing

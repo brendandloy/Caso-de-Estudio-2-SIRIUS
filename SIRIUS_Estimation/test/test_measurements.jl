@@ -17,19 +17,19 @@ const ZERO3 = SVector(0.0, 0.0, 0.0)
 # Dos observadores quietos: obs_a en el origen y obs_b en (10, 0, 0) km
 function toy_inputs()
     obs = Dict(
-        :obs_a => StateTrack([0.0], [ZERO3], [ZERO3]),
-        :obs_b => StateTrack([0.0], [SVector(10.0, 0.0, 0.0)], [ZERO3]),
+        :a => StateTrack([0.0], [ZERO3], [ZERO3]),
+        :b => StateTrack([0.0], [SVector(10.0, 0.0, 0.0)], [ZERO3]),
     )
     return KalmanInputs(obs, Dict{Tuple{Symbol,Symbol},LosTrack}(), Dict{Float64,Vector{LosDatum}}())
 end
 
-los(obs, rho) = LosDatum(0.0, obs, :obj_target, SVector{3,Float64}(rho), 8.0)
+los(obs, rho) = LosDatum(0.0, obs, :target, SVector{3,Float64}(rho), 8.0)
 
 @testset "Measurements" begin
     @testset "Medida prevista h(x) y vector de medidas" begin
         inputs = toy_inputs()
         x = [3.0, 4.0, 0.0, 0.0, 0.0, 0.0]
-        meas = [los(:obs_a, (1.0, 0.0, 0.0)), los(:obs_b, (0.0, 1.0, 0.0))]
+        meas = [los(:a, (1.0, 0.0, 0.0)), los(:b, (0.0, 1.0, 0.0))]
 
         y_pred = measurement_model(x, inputs, meas, 0.0)
         @test length(y_pred) == 6
@@ -56,10 +56,10 @@ los(obs, rho) = LosDatum(0.0, obs, :obj_target, SVector{3,Float64}(rho), 8.0)
     @testset "R por bloques de un instante" begin
         inputs = toy_inputs()
         x = [3.0, 4.0, 0.0, 0.0, 0.0, 0.0]
-        meas = [los(:obs_a, (1.0, 0.0, 0.0)), los(:obs_b, (0.0, 1.0, 0.0))]
+        meas = [los(:a, (1.0, 0.0, 0.0)), los(:b, (0.0, 1.0, 0.0))]
         kw = (los_sigma_rad = 1e-4, jitter = 1e-12)
         P_a, P_b = Matrix(Diagonal([1e-4, 4e-4, 9e-4])), Matrix(Diagonal([1e-2, 1e-2, 1e-2]))   # km²
-        observer_covariances = Dict(:obs_a => [P_a], :obs_b => [P_b])
+        observer_covariances = Dict(:a => [P_a], :b => [P_b])
 
         R = build_measurement_noise_covariance(x, inputs, meas, 0.0; observer_covariances, kw...)
         @test size(R) == (6, 6)

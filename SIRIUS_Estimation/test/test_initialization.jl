@@ -13,7 +13,7 @@ using SIRIUS_Estimation.Inputs
 using SIRIUS_Estimation.Initialization
 
 const ZERO3 = SVector(0.0, 0.0, 0.0)
-const OBS = Dict(:obs_a => ZERO3, :obs_b => SVector(10.0, 0.0, 0.0), :obs_c => SVector(0.0, 0.0, 10.0))
+const OBS = Dict(:a => ZERO3, :b => SVector(10.0, 0.0, 0.0), :c => SVector(0.0, 0.0, 10.0))
 const TIMES = [0.0, 1.0, 3.0, 10.0]
 
 # Trayectoria parabólica del RSO: r(t) = a + b t + c t² (km, s)
@@ -22,7 +22,7 @@ const B = SVector(-2.0, 7.5, 0.3)
 const C = SVector(0.01, -0.02, 0.005)
 target_position(t) = A + B * t + C * t^2
 
-exact_los(obs, t) = LosDatum(t, obs, :obj_target, normalize(target_position(t) - OBS[obs]), 8.0)
+exact_los(obs, t) = LosDatum(t, obs, :target, normalize(target_position(t) - OBS[obs]), 8.0)
 
 # Observadores quietos; en t = 1 solo ve obs_a (instante que el arranque debe saltar)
 function toy_inputs(epochs_observers)
@@ -33,8 +33,8 @@ function toy_inputs(epochs_observers)
 end
 
 @testset "Initialization" begin
-    full = toy_inputs(Dict(0.0 => [:obs_a, :obs_b], 1.0 => [:obs_a],
-                           3.0 => [:obs_a, :obs_c], 10.0 => [:obs_a, :obs_b, :obs_c]))
+    full = toy_inputs(Dict(0.0 => [:a, :b], 1.0 => [:a],
+                           3.0 => [:a, :c], 10.0 => [:a, :b, :c]))
 
     @testset "Triangulación" begin
         @test triangulate_target_position(full, full.measurements_by_time[0.0], 0.0) ≈ A rtol = 1e-10
@@ -48,7 +48,7 @@ end
         @test x0[1:3] ≈ A rtol = 1e-10
         @test x0[4:6] ≈ B rtol = 1e-8          # v(0) = b
 
-        short = toy_inputs(Dict(0.0 => [:obs_a, :obs_b], 1.0 => [:obs_a], 3.0 => [:obs_a, :obs_c]))
+        short = toy_inputs(Dict(0.0 => [:a, :b], 1.0 => [:a], 3.0 => [:a, :c]))
         @test_throws ErrorException init_state_guess(short, 0.0)
     end
 

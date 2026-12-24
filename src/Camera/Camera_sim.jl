@@ -25,7 +25,8 @@
 #   Image.jl         : PSF, fondo, ruido y guardado del PNG
 #   Measurements.jl  : objetos detectados y medidas LOS
 #
-# Dependencias: Types, Constants (DATA_DIR, SUN_VMAG), Parameters (FOV_PREFILTER_MARGIN,
+# Dependencias: Types, ResultFiles (nombres de los archivos de resultados), Constants
+# (DATA_DIR, SUN_VMAG), Parameters (FOV_PREFILTER_MARGIN,
 # EARTH_COVERAGE_GRID_SIZE, EARTH_ALBEDO), JSONUtils (lectura de camera_config), Transformations
 # (eje óptico en ECI, ángulo entre vectores) y Visibility (ángulo Sol-boresight y geometría
 # de la Tierra), que deben estar cargados antes.
@@ -45,6 +46,7 @@ using LinearAlgebra
 using CSV
 
 using ..Types
+using ..ResultFiles
 using ..Constants: DATA_DIR, SUN_VMAG     # carpeta data/ (catálogo Hipparcos); magnitud del Sol
 using ..Parameters: FOV_PREFILTER_MARGIN, EARTH_COVERAGE_GRID_SIZE, EARTH_ALBEDO   # parámetros maestros de la cámara
 using ..JSONUtils: to_dict, get_number, check_keys  # lectura y validación de camera_config
@@ -81,15 +83,15 @@ se recalcula en cada imagen.
 - `sun_dir::AbstractVector`: dirección unitaria del Sol en ECI, una por instante.
 - `observer_name::Symbol`: observador.
 - `target_names::Vector{Symbol}`: objetivos.
-- `output_path`: carpeta de resultados (se crea `output_path/observer_name/`).
+- `output_path`: carpeta de resultados (se crea la del observador, `?observer_results_dir`).
 - `config`: `camera_config` con los flags y `sun_exclusion_deg`.
 - `noise_rngs::NoiseRNGs`: generadores aleatorios de este observador (medidas LOS e imagen).
 
 # Devuelve
-- `nothing`. Escribe `debris_positions.csv`, `frame_status.csv` (en cada instante: ángulo
+- `nothing`. Escribe `target_pixels.csv`, `frame_status.csv` (en cada instante: ángulo
   Sol-boresight, si la cámara está deslumbrada, si la Tierra está en la imagen, qué fracción
   ocupa y qué fracción de la imagen es Tierra de día), los PNG (si se piden) y
-  `observed_star_catalog.csv` (si `star_csv_flag`; con actitud variable lleva además
+  `star_pixels.csv` (si `star_csv_flag`; con actitud variable lleva además
   la columna `image_name`).
 
 # Excepciones
@@ -104,8 +106,9 @@ function camera_sim!(data::Dict{Symbol,TrajectoryData}, los_measurements::Dict{S
     check_time_steps(observer_name, observer_traj, C_ci, sun_dir)
     observer_measurements = los_measurements[observer_name] = Dict{Symbol, Vector{LOSMeasurement}}()
 
-    outdir = joinpath(output_path, String(observer_name))
-    mkpath(outdir)
+    outdir = observer_results_dir(output_path, name_from_key(observer_name))
+    images_dir = joinpath(outdir, IMAGES_DIR)
+    mkpath(config.image_generation_flag ? images_dir : outdir)
     tables = empty_camera_tables()
     sky = setup_star_field(C_ci, outdir, config)
     coverage_rays = earth_coverage_rays(config.intrinsics)   # solo dependen de la cámara: se calculan una vez
@@ -114,7 +117,7 @@ function camera_sim!(data::Dict{Symbol,TrajectoryData}, los_measurements::Dict{S
     # --- Bucle temporal: Sol y Tierra -> estrellas -> RSOs (medidas, píxeles, PSF) -> ruido y PNG ---
     for i in eachindex(observer_traj.r)
         C, r_obs, t = C_ci[i], observer_traj.r[i], observer_traj.t[i]
-        image_name = frame_name(t)
+        image_name = frame_name(i, t)
         status = frame_conditions(C, r_obs, sun_dir[i], config, coverage_rays)
         push!(tables.frame_status, (image_name = image_name, t_s = Float64(t), status...))
         status.is_sun_blinded && continue          # cámara deslumbrada: sin imagen ni medidas
@@ -132,7 +135,7 @@ function camera_sim!(data::Dict{Symbol,TrajectoryData}, los_measurements::Dict{S
             paint_earth!(sky.img, pixel_rays, C, r_obs, sun_dir[i], config)
         end
         render_psf_gaussian!(sky.img, target_pixels, config.intrinsics, config.fwhm_deg)
-        finish_frame!(noise_rngs.image, sky.img, image_name, outdir, config)
+        finish_frame!(noise_rngs.image, sky.img, image_name, images_dir, config)
     end
 
     # Con actitud variable, un único CSV con las estrellas de cada imagen
@@ -152,17 +155,17 @@ end
 # Tablas de salida de la cámara, vacías: una fila por objeto e imagen, por estrella e imagen y por instante
 empty_camera_tables() = (
     target_pixel_table   = DataFrame(observer_name = String[], target_name = String[], image_name = String[],
-                             x_pix = Int[], y_pix = Int[], Vmag = String[]),
-    star_catalog = DataFrame(image_name = String[], x = Int[], y = Int[], Vmag = Float64[]),
+                             x_pix = Int[], y_pix = Int[], vmag = Float64[]),
+    star_catalog = DataFrame(image_name = String[], x_pix = Int[], y_pix = Int[], vmag = Float64[]),
     frame_status = DataFrame(image_name = String[], t_s = Float64[], sun_angle_deg = Float64[], is_sun_blinded = Bool[],
                              is_earth_in_view = Bool[], earth_fraction = Float64[], earth_daylight_fraction = Float64[]))
 
 # Escribe las tablas. Las de objetos y estado de cada imagen, siempre, aunque no haya PNG: qué vio
 # la cámara, cuándo y dónde, y en qué instantes observó
 function write_camera_tables(outdir::AbstractString, tables; has_star_table::Bool)
-    has_star_table && CSV.write(joinpath(outdir, "observed_star_catalog.csv"), tables.star_catalog)
-    CSV.write(joinpath(outdir, "debris_positions.csv"), tables.target_pixel_table; delim=';')
-    CSV.write(joinpath(outdir, "frame_status.csv"), tables.frame_status)
+    has_star_table && CSV.write(joinpath(outdir, STAR_PIXELS_FILE), tables.star_catalog; delim=';')
+    CSV.write(joinpath(outdir, TARGET_PIXELS_FILE), tables.target_pixel_table; delim=';')
+    CSV.write(joinpath(outdir, FRAME_STATUS_FILE), tables.frame_status; delim=';')
     return nothing
 end
 

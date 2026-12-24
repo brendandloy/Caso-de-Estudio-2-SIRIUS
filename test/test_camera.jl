@@ -187,13 +187,13 @@ const C = CameraSim                    # acceso corto a las funciones internas
         # Dos objetivos visibles con V = 9 y V = 11 y límite de 10: solo se detecta el primero;
         # con límite de 12, los dos (el mismo corte que a las estrellas del catálogo)
         traj(r) = TrajectoryData([r], [SVector(0.0, 0.0, 0.0)], [0.0])
-        names = [:obj_a, :obj_b]
+        names = [:target_a, :target_b]
         trajs = [traj(SVector(8000.0, 0.0, 0.0)), traj(SVector(0.0, 8000.0, 0.0))]
-        phot = Dict((:obs, :obj_a) => (is_visible = [true], Vmag = [9.0]),
-                    (:obs, :obj_b) => (is_visible = [true], Vmag = [11.0]))
+        phot = Dict((:obs, :target_a) => (is_visible = [true], vmag = [9.0]),
+                    (:obs, :target_b) => (is_visible = [true], vmag = [11.0]))
         r_obs = SVector(7000.0, 0.0, 0.0)
         cat = C.detected_targets_table(names, trajs, phot, :obs, r_obs, 1, 10.0)
-        @test cat.target_name == [:obj_a] && cat.mag == [9.0]
+        @test cat.target_name == [:target_a] && cat.mag == [9.0]
         @test nrow(C.detected_targets_table(names, trajs, phot, :obs, r_obs, 1, 12.0)) == 2
     end
 

@@ -36,6 +36,7 @@ using DataFrames
 using JSON3
 using Printf
 using SIRIUS.JSONUtils: read_json, deep_merge!
+using SIRIUS.ResultFiles: RUN_CONFIG_FILE
 using SIRIUS.Scenario: generate_config, write_config
 using SIRIUS.Simulation: run_simulation
 using ..KalmanRun
@@ -106,7 +107,7 @@ end
 """
     run_simulation_case(sim_cfg, sim_output, seed) -> String
 
-Guarda `sim_cfg` en `sim_output/sim_config.json`, con `seed` como semilla del ruido
+Guarda `sim_cfg` en `sim_output/run_config.json`, con `seed` como semilla del ruido
 (`noise_seed`), y simula, con la salida en `simulation.log`.
 
 # Devuelve
@@ -114,7 +115,7 @@ Guarda `sim_cfg` en `sim_output/sim_config.json`, con `seed` como semilla del ru
 """
 function run_simulation_case(sim_cfg::Dict{String,Any}, sim_output::AbstractString, seed::Int)
     mkpath(sim_output)
-    sim_cfg_path = joinpath(sim_output, "sim_config.json")
+    sim_cfg_path = joinpath(sim_output, RUN_CONFIG_FILE)
     save_json(sim_cfg_path, merge(sim_cfg, Dict{String,Any}("noise_seed" => seed)))
 
     try
@@ -214,7 +215,7 @@ function run_montecarlo(config_path::AbstractString)
     stats_df = build_mc_statistics(summary_df)
     stats_path = joinpath(mc_dir, "mc_statistics.csv")
     CSV.write(stats_path, stats_df; delim = ';')
-    setup.plot_results && save_mc_figures(mc_dir, stats_df)
+    setup.plot_results && save_mc_figures(joinpath(mc_dir, "figures"), stats_df)
 
     print_banner("Monte Carlo batch completed.", "Run summary: $summary_path", "Statistics: $stats_path")
     return stats_df

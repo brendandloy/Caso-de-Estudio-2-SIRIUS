@@ -49,20 +49,20 @@ const C_Y = @SMatrix [1.0 0 0; 0 0 -1; 0 1 0]          # cámara con el eje ópt
         # Dos instantes (0 y 120 s); el objetivo pasa de 100 a 200 km y hay una medida en t = 120 s
         v0 = SVector(0.0, 0, 0)
         data = Dict(:obs   => TrajectoryData([SVector(7000.0, 0, 0), SVector(7000.0, 0, 0)], [v0, v0], [0.0, 120.0]),
-                    :obj_a => TrajectoryData([SVector(7000.0, 100, 0), SVector(7000.0, 200, 0)], [v0, v0], [0.0, 120.0]))
+                    :target_a => TrajectoryData([SVector(7000.0, 100, 0), SVector(7000.0, 200, 0)], [v0, v0], [0.0, 120.0]))
         u = SVector(0.0, 1, 0)
-        los = Dict(:obs => Dict(:obj_a => [LOSMeasurement(120.0, u, u, 5.0)]))
+        los = Dict(:obs => Dict(:target_a => [LOSMeasurement(120.0, u, u, 5.0)]))
         geometry = (sun_dir = [SVector(1.0, 0, 0), SVector(1.0, 0, 0)], C_ci = Dict(:obs => [C_Y, C_Y]),
-                    attitude_b2i = Dict(:obj_a => [I3, I3]))
+                    attitude_b2i = Dict(:target_a => [I3, I3]))
 
         df = O.build_relative_vectors_df(los, :obs, data, geometry; has_nav_error = true)
-        @test nrow(df) == 1 && df.t == [120.0] && df.target_name == ["obj_a"]
+        @test nrow(df) == 1 && df.t_s == [120.0] && df.target_name == ["a"]
         @test [df.los_cam_x_meas[1], df.los_cam_y_meas[1], df.los_cam_z_meas[1]] ≈ [0.0, 0, 1]   # medida en el eje óptico
         @test df.range_km_true[1] ≈ 200.0                   # el instante de la medida, no el primero
 
         # Sin error de medida no hay columnas *_meas; sin medidas, tabla vacía con sus columnas
         df = O.build_relative_vectors_df(los, :obs, data, geometry; has_nav_error = false)
-        @test !hasproperty(df, :los_cam_x_meas) && hasproperty(df, :rho_cam_z_true)
+        @test !hasproperty(df, :los_cam_x_meas) && hasproperty(df, :rho_cam_z_km_true)
         df_empty = O.build_relative_vectors_df(Dict{Symbol, Dict{Symbol, Vector{LOSMeasurement}}}(), :obs, data, geometry;
                                             has_nav_error = true)
         @test nrow(df_empty) == 0 && hasproperty(df_empty, :q_ci_eta_true)

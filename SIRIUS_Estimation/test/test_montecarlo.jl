@@ -94,8 +94,8 @@ end
 
         mktempdir() do dir
             save_mc_figures(dir, stats)
-            @test all(f -> isfile(joinpath(dir, f)),
-                      ["mc_observer_effectiveness.png", "mc_observer_dispersion.png", "mc_convergence_rate.png"])
+            @test all(isfile(joinpath(dir, name * ext)) for ext in (".png", ".pdf"),
+                      name in ("mc_observer_effectiveness", "mc_observer_dispersion", "mc_convergence_rate"))
         end
     end
 end

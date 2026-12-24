@@ -20,12 +20,11 @@ using SIRIUS_Estimation.Dynamics
 using SIRIUS_Estimation.Filter
 
 const EPOCHS = collect(0.0:10.0:140.0)
-const OBSERVERS = Dict(:obs_a => SVector(0.0, 0.0, 0.0), :obs_b => SVector(0.0, 0.0, 5000.0),
-                       :obs_c => SVector(-5000.0, 0.0, 0.0))
+const OBSERVERS = Dict(:a => SVector(0.0, 0.0, 0.0), :b => SVector(0.0, 0.0, 5000.0),
+                       :c => SVector(-5000.0, 0.0, 0.0))
 const INIT_EPOCH = DateTime(2000, 1, 1, 11, 59, 28)
 
 toy_config(orbit_state_type) = KalmanConfig(
-    "obs_", "state_measurements.csv", "los_measurements.csv", "rso_states.csv",
     true, "target", 10.0, ["a", "b", "c"], INIT_EPOCH, orbit_state_type,
     0.01, 2.0, 0.0,                                  # α, β, κ
     fill(1.0, 3), fill(0.01, 3),                     # σ iniciales
@@ -49,10 +48,10 @@ function synthetic_inputs(states)
     n = length(EPOCHS)
     tracks = Dict(name => StateTrack(copy(EPOCHS), fill(r, n), fill(SVector(0.0, 0.0, 0.0), n))
                   for (name, r) in OBSERVERS)
-    los(k, o) = LosDatum(EPOCHS[k], o, :obj_target, normalize(SVector{3}(states[k][1:3]) - OBSERVERS[o]), 8.0)
-    by_time = Dict{Float64,Vector{LosDatum}}(0.0 => [los(1, :obs_a)])
+    los(k, o) = LosDatum(EPOCHS[k], o, :target, normalize(SVector{3}(states[k][1:3]) - OBSERVERS[o]), 8.0)
+    by_time = Dict{Float64,Vector{LosDatum}}(0.0 => [los(1, :a)])
     for k in 2:13
-        by_time[EPOCHS[k]] = [los(k, o) for o in (:obs_a, :obs_b, :obs_c)]
+        by_time[EPOCHS[k]] = [los(k, o) for o in (:a, :b, :c)]
     end
     return KalmanInputs(tracks, Dict{Tuple{Symbol,Symbol},LosTrack}(), by_time)
 end

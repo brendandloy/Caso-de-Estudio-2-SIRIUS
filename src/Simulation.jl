@@ -15,7 +15,7 @@
 #   5. Exportación de CSV (Outputs), incluidos los vectores relativos observador-objetivo
 #
 # Funciones:
-#   run_spec                   : spec -> JSON completo en config/generated/ -> simulación
+#   run_spec                   : spec -> JSON completo (run_config.json) -> simulación
 #   run_simulation             : simulación a partir de un JSON completo
 #   propagate_scenario         : paso 2
 #   show_orbits                : figura 3D de las órbitas (si graphic_display_flag)
@@ -29,7 +29,8 @@ module Simulation
 
 export run_simulation, run_spec
 
-using ..Types: LOSMeasurement
+using ..Types: LOSMeasurement, name_from_key
+using ..ResultFiles: RUN_CONFIG_FILE
 using ..Constants: DATA_DIR
 using ..Config: load_config
 using ..Ephemeris: load_kernels, sun_dir_eci, ground_station_positions_eci
@@ -50,8 +51,8 @@ using StaticArrays
 """
     run_simulation(cfg_path, output_path) -> Nothing
 
-Simula un escenario a partir de su JSON completo (el que escribe el generador en
-`config/generated/`) y escribe los resultados en `output_path`.
+Simula un escenario a partir de su JSON completo (el que escribe el generador,
+`run_config.json`) y escribe los resultados en `output_path`.
 
 Por qué existe: es el punto de entrada común de la simulación; `run_spec` la llama
 tras generar el JSON y el Monte Carlo de `SIRIUS_Estimation` la llama directamente
@@ -216,8 +217,8 @@ function simulate_observers!(env, data, photometry_data, sun_dir, output_path)
     los_data = Dict{Symbol, Dict{Symbol, Vector{LOSMeasurement}}}()
     cam_dcm = Dict{Symbol, AbstractVector}()
 
-    # Trayectorias de los objetivos por su nombre del JSON (sin "obj_"), para el modo "tracking"
-    target_trajs = Dict(String(k)[length("obj_")+1:end] => data[k] for k in env.target_keys)
+    # Trayectorias de los objetivos por su nombre del JSON (sin prefijo), para el modo "tracking"
+    target_trajs = Dict(name_from_key(k) => data[k] for k in env.target_keys)
 
     for observer_name in env.observer_keys
         C_cb = env.observer_mount[observer_name]                   # montaje de la cámara (cuerpo -> cámara)
@@ -234,8 +235,9 @@ end
 """
     run_spec(spec_path, output_path=nothing) -> Nothing
 
-Ejecuta la simulación completa a partir de una spec: genera el JSON completo en
-`config/generated/<nombre de la spec>.json` y simula con él.
+Ejecuta la simulación completa a partir de una spec: genera el JSON completo,
+`run_config.json`, en la carpeta de resultados y simula con él. Así cada resultado guarda la
+configuración y las semillas con las que se obtuvo.
 
 Por qué existe: es lo que se usa normalmente (terminal, VS Code, REPL); la spec es
 lo único que se escribe a mano.
@@ -248,8 +250,8 @@ lo único que se escribe a mano.
 - `nothing`.
 
 # Excepciones
-- `ErrorException`: si el archivo no existe, no es una spec (p. ej. un JSON completo
-  de `config/generated/`) o la spec no es válida.
+- `ErrorException`: si el archivo no existe, no es una spec (p. ej. un
+  `run_config.json`) o la spec no es válida.
 - Cualquier error de la simulación.
 
 # Ejemplo
@@ -272,12 +274,13 @@ function run_spec(spec_path::AbstractString, output_path::Union{AbstractString,N
         "'$spec_path' is a full scenario JSON, not a spec. Pass the spec from config/specs/ " *
         "(or call run_simulation(path, output_path) to simulate a full JSON).")
 
-    # 1. Spec -> JSON completo en config/generated/ (mismo nombre que la spec)
-    cfg_path = joinpath(root, "config", "generated", name * ".json")
+    # 1. Spec -> JSON completo, en la carpeta de resultados
+    output_path = normpath(abspath(output_path))
+    cfg_path = joinpath(output_path, RUN_CONFIG_FILE)
     generate_config_file(spec_path, cfg_path)
 
     # 2. Simulación con el JSON generado
-    run_simulation(cfg_path, normpath(abspath(output_path)))
+    run_simulation(cfg_path, output_path)
     return nothing
 end
 

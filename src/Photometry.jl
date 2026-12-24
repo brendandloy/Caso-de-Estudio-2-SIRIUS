@@ -46,9 +46,9 @@ se guarda en las medidas LOS.
 - `DCM_t::Vector{SMatrix{3,3,Float64,9}}`: DCM cuerpo -> ECI del objetivo en cada instante.
 
 # Devuelve
-- `(t, Vmag, shadow_fraction, is_eclipsed, is_occluded, is_visible)`: vectores por
+- `(t, vmag, shadow_fraction, is_eclipsed, is_occluded, is_visible)`: vectores por
   instante; `shadow_fraction` es ν (1 iluminado, 0 umbra), `is_eclipsed` indica umbra y
-  `Vmag = Inf` si el objetivo no se ve.
+  `vmag = Inf` si el objetivo no se ve.
 
 # Excepciones
 - Ninguna propia; las trayectorias, `sun_dir` y `DCM_t` deben tener la misma longitud.
@@ -58,7 +58,7 @@ function compute_apparent_magnitude(observer_traj::TrajectoryData, target_traj::
 
     N = length(observer_traj.t)
 
-    Vmag       = Vector{Float64}(undef, N)
+    vmag       = Vector{Float64}(undef, N)
     shadow_fraction = Vector{Float64}(undef, N)
     is_eclipsed = falses(N)
     is_occluded   = falses(N)
@@ -74,7 +74,7 @@ function compute_apparent_magnitude(observer_traj::TrajectoryData, target_traj::
         res = _compute_apparent_magnitude_epoch(observer_traj.r[k], target_traj.r[k], sun_dir[k],
                                                 u_n_eci, target_model, phot_cfg)
 
-        Vmag[k]       = res.Vmag
+        vmag[k]       = res.vmag
         shadow_fraction[k] = res.shadow_fraction
         is_eclipsed[k] = res.is_eclipsed
         is_occluded[k]   = res.is_occluded
@@ -83,7 +83,7 @@ function compute_apparent_magnitude(observer_traj::TrajectoryData, target_traj::
 
     return (
         t = observer_traj.t,
-        Vmag = Vmag,
+        vmag = vmag,
         shadow_fraction = shadow_fraction,
         is_eclipsed = is_eclipsed,
         is_occluded = is_occluded,
@@ -99,7 +99,7 @@ end
     _compute_apparent_magnitude_epoch(r_obs, r_target, u_sun, u_n_eci, target_model, phot_cfg) -> NamedTuple
 
 Visibilidad y magnitud en un instante: si el objetivo está en umbra (ν = 0) o tapado por
-la Tierra, `Vmag = Inf`; si no, la del modelo de Phong con el flujo multiplicado por la
+la Tierra, `vmag = Inf`; si no, la del modelo de Phong con el flujo multiplicado por la
 función de sombra ν, es decir, `V = V_Phong - 2,5 log₁₀ ν` (Montenbruck y Gill, 2000,
 sec. 3.4.2).
 
@@ -112,7 +112,7 @@ reflexión (`_phong_model`).
 - `target_model::TargetModel`, `phot_cfg`: como en `compute_apparent_magnitude`.
 
 # Devuelve
-- `(Vmag, shadow_fraction, is_eclipsed, is_occluded, is_visible)`.
+- `(vmag, shadow_fraction, is_eclipsed, is_occluded, is_visible)`.
 
 # Excepciones
 - Ninguna.
@@ -126,7 +126,7 @@ reflexión (`_phong_model`).
     is_occluded = !has_los
 
     if is_eclipsed || is_occluded
-        return (Vmag = Inf, 
+        return (vmag = Inf, 
                 shadow_fraction = ν,
                 is_eclipsed = is_eclipsed, 
                 is_occluded = is_occluded,
@@ -137,10 +137,10 @@ reflexión (`_phong_model`).
     d = norm(v_obs)
     u_obs = v_obs / d
 
-    Vmag, has_valid_facets = _phong_model(d, u_n_eci, u_sun, u_obs, target_model, phot_cfg)
-    Vmag -= 2.5 * log10(ν)                            # penumbra: flujo × ν (ν = 1 iluminado: sin cambio)
+    vmag, has_valid_facets = _phong_model(d, u_n_eci, u_sun, u_obs, target_model, phot_cfg)
+    vmag -= 2.5 * log10(ν)                            # penumbra: flujo × ν (ν = 1 iluminado: sin cambio)
 
-    return (Vmag = Vmag, 
+    return (vmag = vmag, 
             shadow_fraction = ν,
             is_eclipsed = false, 
             is_occluded = false,
@@ -170,7 +170,7 @@ bucle sin arrays temporales, en el mismo orden que la ecuación.
 - `phot_cfg`: `photometry_config` (usa `phi_sun`).
 
 # Devuelve
-- `(Vmag, true)`, o `(Inf, false)` si ninguna faceta está a la vez iluminada y vista.
+- `(vmag, true)`, o `(Inf, false)` si ninguna faceta está a la vez iluminada y vista.
 
 # Excepciones
 - Ninguna.
@@ -198,8 +198,8 @@ function _phong_model(d::Float64, u_n, u_sun::SVector{3,Float64}, u_obs::SVector
 
     F_tot /= d^2
     # [PENDIENTE] Origen de la constante -12.6988 por justificar (Vref_phong y Fref_phong no se usan); ver docs/pendientes.md
-    Vmag = -12.6988 - 2.5 * log10(F_tot)
+    vmag = -12.6988 - 2.5 * log10(F_tot)
 
-    return (Vmag, true)
+    return (vmag, true)
 end
 end # module Photometry

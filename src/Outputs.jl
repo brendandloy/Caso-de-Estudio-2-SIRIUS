@@ -5,13 +5,14 @@
 # cámara (píxeles, estrellas y estado de cada imagen) los escribe CameraSim.
 #
 # Funciones:
-#   build_target_state_df     : rso_states.csv, estado verdadero de los objetivos
-#   build_observer_state_df   : state_measurements.csv, estado de un observador
+#   build_target_state_df     : target_states.csv, estado verdadero de los objetivos
+#   build_observer_state_df   : observer_states.csv, estado de un observador
 #   build_los_df              : los_measurements.csv, medidas de dirección
 #   build_relative_vectors_df : relative_vectors.csv (relative_geometry, time_index)
+#   measurements_by_target    : medidas de un observador, en orden de objetivo
 #   export_data_csvs!         : escribe los cuatro
 #
-# Dependencias: Types, Transformations (ángulo entre vectores), Attitude (dcm_to_quat), CSV y
+# Dependencias: Types, ResultFiles, Transformations (ángulo entre vectores), Attitude (dcm_to_quat), CSV y
 # DataFrames.
 # =============================================================================
 
@@ -19,7 +20,8 @@ module Outputs
 
 export export_data_csvs!
 
-using ..Types: LOSMeasurement
+using ..Types: LOSMeasurement, name_from_key
+using ..ResultFiles
 using ..Transformations: angle_between_deg
 using ..Attitude: dcm_to_quat          # actitud de los objetivos en relative_vectors.csv
 
@@ -35,9 +37,10 @@ component(vs, i) = [v[i] for v in vs]
     build_target_state_df(data, target_keys) -> DataFrame
 
 Tabla con el estado verdadero (ECI, km y km/s) de todos los objetivos, objetivo
-tras objetivo: columnas `t`, `target_name`, `r_x`…`r_z`, `v_x`…`v_z`.
+tras objetivo: columnas `t_s`, `target_name`, `r_x_km`…`r_z_km`,
+`v_x_km_s`…`v_z_km_s`.
 
-Por qué existe: es `rso_states.csv`, la referencia de los objetivos para el Kalman.
+Por qué existe: es `target_states.csv`, la referencia de los objetivos para el Kalman.
 
 # Argumentos
 - `data::Dict{Symbol,TrajectoryData}`: trayectorias propagadas.
@@ -55,10 +58,10 @@ function build_target_state_df(data, target_keys)
     v = vcat(SVector{3,Float64}[], (tr.v for tr in trajs)...)
 
     return DataFrame(
-        t        = vcat(Float64[], (tr.t for tr in trajs)...),
-        target_name = vcat(String[], (fill(String(k), length(data[k].t)) for k in target_keys)...),
-        r_x = component(r, 1), r_y = component(r, 2), r_z = component(r, 3),
-        v_x = component(v, 1), v_y = component(v, 2), v_z = component(v, 3)
+        t_s = vcat(Float64[], (tr.t for tr in trajs)...),
+        target_name = vcat(String[], (fill(name_from_key(k), length(data[k].t)) for k in target_keys)...),
+        r_x_km = component(r, 1), r_y_km = component(r, 2), r_z_km = component(r, 3),
+        v_x_km_s = component(v, 1), v_y_km_s = component(v, 2), v_z_km_s = component(v, 3)
     )
 end
 
@@ -68,7 +71,7 @@ end
 Tabla con el estado verdadero del observador (`*_true`) y, si `has_nav_error`, el estado
 con error de navegación (`*_meas`, trayectoria `nav_<observador>`; ver `add_propagated_nav_error!` y `add_gnss_nav_error!`). ECI, km y km/s.
 
-Por qué existe: es `state_measurements.csv` de cada observador.
+Por qué existe: es `observer_states.csv` de cada observador.
 
 # Argumentos
 - `data::Dict{Symbol,TrajectoryData}`: trayectorias propagadas.
@@ -84,17 +87,25 @@ Por qué existe: es `state_measurements.csv` de cada observador.
 function build_observer_state_df(data, observer_name; has_nav_error::Bool)
     traj = data[observer_name]
     df = DataFrame(
-        t = traj.t,
-        r_x_true = component(traj.r, 1), r_y_true = component(traj.r, 2), r_z_true = component(traj.r, 3),
-        v_x_true = component(traj.v, 1), v_y_true = component(traj.v, 2), v_z_true = component(traj.v, 3)
+        t_s = traj.t,
+        r_x_km_true = component(traj.r, 1), r_y_km_true = component(traj.r, 2), r_z_km_true = component(traj.r, 3),
+        v_x_km_s_true = component(traj.v, 1), v_y_km_s_true = component(traj.v, 2), v_z_km_s_true = component(traj.v, 3)
     )
 
     if has_nav_error
         nav = data[Symbol("nav_", String(observer_name))]      # trayectoria con error de navegación
-        df.r_x_meas = component(nav.r, 1); df.r_y_meas = component(nav.r, 2); df.r_z_meas = component(nav.r, 3)
-        df.v_x_meas = component(nav.v, 1); df.v_y_meas = component(nav.v, 2); df.v_z_meas = component(nav.v, 3)
+        df.r_x_km_meas = component(nav.r, 1); df.r_y_km_meas = component(nav.r, 2); df.r_z_km_meas = component(nav.r, 3)
+        df.v_x_km_s_meas = component(nav.v, 1); df.v_y_km_s_meas = component(nav.v, 2); df.v_z_km_s_meas = component(nav.v, 3)
     end
     return df
+end
+
+# Medidas de un observador como pares (objetivo, medida), objetivo tras objetivo en orden alfabético
+# (el orden de un Dict depende de cómo se llamen las claves); vacío si no tiene medidas
+function measurements_by_target(los_meas, observer_name)
+    haskey(los_meas, observer_name) || return Tuple{Symbol,LOSMeasurement}[]
+    by_target = sort!(collect(los_meas[observer_name]); by = first)
+    return Tuple{Symbol,LOSMeasurement}[(target, m) for (target, list) in by_target for m in list]
 end
 
 """
@@ -108,7 +119,7 @@ Por qué existe: es `los_measurements.csv` de cada observador, la entrada del Ka
 # Argumentos
 - `los_meas`: medidas de todos los observadores (`camera_sim!`).
 - `observer_name::Symbol`: observador.
-- `has_nav_error::Bool`: añadir las columnas `dir_*_meas`.
+- `has_nav_error::Bool`: añadir las columnas `los_eci_*_meas`.
 
 # Devuelve
 - `DataFrame` (vacío, con las columnas, si el observador no tiene medidas).
@@ -117,21 +128,20 @@ Por qué existe: es `los_measurements.csv` de cada observador, la entrada del Ka
 - Ninguna.
 """
 function build_los_df(los_meas, observer_name; has_nav_error::Bool)
-    meas = haskey(los_meas, observer_name) ? los_meas[observer_name] : Dict{Symbol, Vector{LOSMeasurement}}()
-    names = String[String(target) for (target, list) in meas for _ in list]
-    measurements = LOSMeasurement[m for (_, list) in meas for m in list]
+    pairs = measurements_by_target(los_meas, observer_name)
+    measurements = LOSMeasurement[m for (_, m) in pairs]
     dir_true = [m.dir_true for m in measurements]
 
     df = DataFrame(
-        t = Float64[m.t for m in measurements],
-        target_name = names,
-        dir_x_true = component(dir_true, 1), dir_y_true = component(dir_true, 2), dir_z_true = component(dir_true, 3),
-        Vmag = Float64[m.Vmag for m in measurements]
+        t_s = Float64[m.t for m in measurements],
+        target_name = String[name_from_key(target) for (target, _) in pairs],
+        los_eci_x_true = component(dir_true, 1), los_eci_y_true = component(dir_true, 2), los_eci_z_true = component(dir_true, 3),
+        vmag = Float64[m.vmag for m in measurements]
     )
 
     if has_nav_error
         dir_meas = [m.dir_meas for m in measurements]
-        df.dir_x_meas = component(dir_meas, 1); df.dir_y_meas = component(dir_meas, 2); df.dir_z_meas = component(dir_meas, 3)
+        df.los_eci_x_meas = component(dir_meas, 1); df.los_eci_y_meas = component(dir_meas, 2); df.los_eci_z_meas = component(dir_meas, 3)
     end
     return df
 end
@@ -195,7 +205,7 @@ Tabla de vectores relativos observador-objetivo de una cámara: una fila por med
 (instante y objetivo visible), con
 - medidas (si `has_nav_error`): dirección con ruido en ejes cámara (`los_cam_*_meas`,
   C_ci û) y en ECI (`los_eci_*_meas`);
-- `Vmag` (sin ruido) y la dirección del Sol en ECI (`sun_eci_*`);
+- `vmag` (sin ruido) y la dirección del Sol en ECI (`sun_eci_*`);
 - referencia verdadera: ρ en ECI y en ejes cámara (km), distancia, ángulo de fase y
   cuaterniones C_bi del objetivo y C_ci de la cámara (escalar primero, `relative_geometry`).
 
@@ -217,14 +227,13 @@ Por qué existe: es `relative_vectors.csv`, la salida sin imágenes para estimar
 - `ErrorException`: si una medida no cae en la malla de tiempos (`time_index`).
 """
 function build_relative_vectors_df(los_meas, observer_name::Symbol, data, geometry; has_nav_error::Bool)
-    meas = haskey(los_meas, observer_name) ? los_meas[observer_name] : Dict{Symbol, Vector{LOSMeasurement}}()
-    pairs = [(target, m) for (target, list) in meas for m in list]
+    pairs = measurements_by_target(los_meas, observer_name)
     observer, C_ci = data[observer_name], geometry.C_ci[observer_name]
     time_indices = Int[time_index(observer.t, m.t) for (_, m) in pairs]
     geometries = [relative_geometry(observer.r[k], data[target].r[k], C_ci[k], geometry.attitude_b2i[target][k], geometry.sun_dir[k])
            for ((target, _), k) in zip(pairs, time_indices)]
 
-    df = DataFrame(t = Float64[m.t for (_, m) in pairs], target_name = String[String(target) for (target, _) in pairs])
+    df = DataFrame(t_s = Float64[m.t for (_, m) in pairs], target_name = String[name_from_key(target) for (target, _) in pairs])
     if has_nav_error
         u_eci = SVector{3,Float64}[m.dir_meas for (_, m) in pairs]
         u_cam = SVector{3,Float64}[C_ci[k] * u for (k, u) in zip(time_indices, u_eci)]
@@ -234,10 +243,10 @@ function build_relative_vectors_df(los_meas, observer_name::Symbol, data, geomet
     sun = SVector{3,Float64}[geometry.sun_dir[k] for k in time_indices]
     ρ, ρc = SVector{3,Float64}[g.rho_eci for g in geometries], SVector{3,Float64}[g.rho_cam for g in geometries]
     q, qc = SVector{4,Float64}[g.q_bi for g in geometries], SVector{4,Float64}[g.q_ci for g in geometries]
-    df.Vmag = Float64[m.Vmag for (_, m) in pairs]
+    df.vmag = Float64[m.vmag for (_, m) in pairs]
     df.sun_eci_x = component(sun, 1); df.sun_eci_y = component(sun, 2); df.sun_eci_z = component(sun, 3)
-    df.rho_eci_x_true = component(ρ, 1); df.rho_eci_y_true = component(ρ, 2); df.rho_eci_z_true = component(ρ, 3)
-    df.rho_cam_x_true = component(ρc, 1); df.rho_cam_y_true = component(ρc, 2); df.rho_cam_z_true = component(ρc, 3)
+    df.rho_eci_x_km_true = component(ρ, 1); df.rho_eci_y_km_true = component(ρ, 2); df.rho_eci_z_km_true = component(ρ, 3)
+    df.rho_cam_x_km_true = component(ρc, 1); df.rho_cam_y_km_true = component(ρc, 2); df.rho_cam_z_km_true = component(ρc, 3)
     df.range_km_true = Float64[g.range_km for g in geometries]
     df.phase_angle_deg_true = Float64[g.phase_angle_deg for g in geometries]
     df.q_bi_eta_true = component(q, 1); df.q_bi_1_true = component(q, 2); df.q_bi_2_true = component(q, 3); df.q_bi_3_true = component(q, 4)
@@ -248,8 +257,9 @@ end
 """
     export_data_csvs!(data, los_meas, env, geometry; output_root) -> Nothing
 
-Escribe los CSV de la simulación: `rso_states.csv` en `output_root` y, por cada observador,
-`state_measurements.csv`, `los_measurements.csv` y `relative_vectors.csv` en su carpeta.
+Escribe los CSV de la simulación: `target_states.csv` en `output_root` y, por cada observador,
+`observer_states.csv`, `los_measurements.csv` y `relative_vectors.csv` en su carpeta
+(`?observer_results_dir`).
 
 # Argumentos
 - `data`, `los_meas`: trayectorias y medidas LOS de la simulación.
@@ -264,22 +274,23 @@ function export_data_csvs!(data, los_meas, env, geometry; output_root=joinpath(@
 
     has_nav_error = env.navigation_error_flag
 
-    # Common RSO truth file
+    # Estados verdaderos de los objetivos
+    mkpath(output_root)
     target_df = build_target_state_df(data, env.target_keys)
-    CSV.write(joinpath(output_root, "rso_states.csv"), target_df; delim=';')
+    CSV.write(joinpath(output_root, TARGET_STATES_FILE), target_df; delim=';')
 
     for observer_name in env.observer_keys
-        outdir = joinpath(output_root, String(observer_name))
+        outdir = observer_results_dir(output_root, name_from_key(observer_name))
         mkpath(outdir)
 
         state_df = build_observer_state_df(data, observer_name; has_nav_error=has_nav_error)
-        CSV.write(joinpath(outdir, "state_measurements.csv"), state_df; delim=';')
+        CSV.write(joinpath(outdir, OBSERVER_STATES_FILE), state_df; delim=';')
 
         los_df = build_los_df(los_meas, observer_name; has_nav_error=has_nav_error)
-        CSV.write(joinpath(outdir, "los_measurements.csv"), los_df; delim=';')
+        CSV.write(joinpath(outdir, LOS_MEASUREMENTS_FILE), los_df; delim=';')
 
         vectors_df = build_relative_vectors_df(los_meas, observer_name, data, geometry; has_nav_error=has_nav_error)
-        CSV.write(joinpath(outdir, "relative_vectors.csv"), vectors_df; delim=';')
+        CSV.write(joinpath(outdir, RELATIVE_VECTORS_FILE), vectors_df; delim=';')
     end
 
     return nothing

@@ -8,7 +8,7 @@
 #   (desde VS Code: scripts/run_simulation_vscode.jl, cambiando la variable `spec`)
 #
 # Pasos (ver ?run_spec y ?run_simulation, en src/Simulation.jl):
-#   1. Genera el JSON completo del escenario en config/generated/<nombre de la spec>.json
+#   1. Genera el JSON completo del escenario, run_config.json, en la carpeta de resultados
 #      (si ya existe, se sobrescribe; guarda las semillas usadas, así que se puede repetir).
 #   2. Simula con ese JSON: propagación -> forma y actitud de los objetivos -> fotometría ->
 #      actitud de los observadores y orientación de su cámara -> cámara -> CSV.

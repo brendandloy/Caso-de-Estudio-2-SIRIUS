@@ -10,7 +10,7 @@ Cómo ejecutar el simulador, qué archivos escribe y cómo pasar las pruebas. Pa
 | VS Code | Cambiar `spec` (y, si se quiere, `output`) en `scripts/run_simulation_vscode.jl` y usar *Julia: Execute active File in REPL* | Varias seguidas: solo la primera carga los paquetes |
 | REPL | `include("scripts/main.jl")` una vez y después `run_spec("config/specs/ejemplo_leo.json")` | Igual que VS Code |
 
-`main.jl` genera primero el JSON completo en `config/generated/<spec>.json` (lo sobrescribe si existe) y simula con él. Sin carpeta de resultados, usa `output/<spec>/`. El JSON generado guarda las semillas del escenario y del ruido: al simularlo otra vez se obtienen los mismos resultados.
+`main.jl` genera primero el JSON completo, `run_config.json`, en la carpeta de resultados (lo sobrescribe si existe) y simula con él. Sin carpeta de resultados, usa `output/<spec>/`. El JSON generado guarda las semillas del escenario y del ruido: al simularlo otra vez se obtienen los mismos resultados.
 
 > **Aviso:** un REPL abierto sigue usando el código de `src/` que cargó al principio. Si se modifica `src/`, hay que cerrarlo y abrir uno nuevo.
 
@@ -18,23 +18,39 @@ La primera ejecución tras clonar el repositorio o cambiar `src/` tarda más, po
 
 Otros usos:
 
-- Generar el JSON sin simular: `julia --project=. scripts/generate_config.jl <spec.json>`.
-- Simular un JSON ya completo: `include("scripts/main.jl"); run_simulation("config/generated/ejemplo_leo.json", "output")`.
+- Generar solo `run_config.json`, sin simular: `julia --project=. scripts/generate_config.jl <spec.json>`.
+- Simular un JSON ya completo: `include("scripts/main.jl"); run_simulation("output/ejemplo_leo/run_config.json", "output/repeticion")`.
 - Reducir el catálogo Hipparcos completo a V ≤ 10: `scripts/reduce_hipparcos_catalog.py` (Python con `astropy`).
 
 ## Archivos de salida
 
-`rso_states.csv` contiene los estados verdaderos de los objetivos. Cada observador tiene además su propia carpeta con:
+Cada spec tiene su carpeta en `output/`:
+
+```
+output/ejemplo_kalman/
+├── run_config.json          JSON completo con el que se simuló, con las semillas
+├── target_states.csv        estados verdaderos de los objetivos
+├── observers/
+│   └── cam1/                una carpeta por observador
+│       ├── observer_states.csv, los_measurements.csv, relative_vectors.csv
+│       ├── target_pixels.csv, star_pixels.csv, frame_status.csv
+│       └── images/          frame_0001_t0.0s.png, frame_0002_t2.0s.png…
+└── kalman/                  si se ejecuta el filtro: CSV y figures/
+```
+
+Archivos de cada observador:
 
 | Archivo | Contenido |
 |---|---|
-| `state_measurements.csv` | Estado del observador: verdadero (`*_true`) y, con `navigation_error_flag: true`, el que cree tener (`*_meas`) |
+| `observer_states.csv` | Estado del observador: verdadero (`*_true`) y, con `navigation_error_flag: true`, el que cree tener (`*_meas`) |
 | `los_measurements.csv` | Direcciones observador → RSO (LOS); el error de medida se añade con `navigation_error_flag: true` |
 | `relative_vectors.csv` | Vectores relativos observador–objetivo, para estimar la actitud (ver abajo) |
-| `debris_positions.csv` | RSOs dentro de la imagen: posición en píxeles y magnitud V en cada instante |
+| `target_pixels.csv` | RSOs dentro de la imagen: posición en píxeles y magnitud V en cada instante |
 | `frame_status.csv` | En cada instante: ángulo entre el Sol y el eje óptico (°), si la cámara está deslumbrada, si la Tierra está en la imagen y qué fracción ocupa, en total y de día |
-| `observed_star_catalog.csv` | Estrellas observadas; solo con `star_csv_flag: true` |
-| Imágenes PNG | Una por instante; solo con `image_generation_flag: true` |
+| `star_pixels.csv` | Estrellas dentro de la imagen: posición en píxeles y magnitud V; solo con `star_csv_flag: true` |
+| `images/` | Un PNG por instante, con su número de orden y su tiempo en segundos; solo con `image_generation_flag: true` |
+
+Todos los CSV usan `;` como separador y punto decimal. La unidad va en el nombre de la columna: `t_s` (s desde la época inicial), `r_x_km`, `v_x_km_s`. Los vectores están en ECI salvo los que llevan `_cam`, y `*_true` es el valor verdadero y `*_meas`, el medido. Excel en español espera coma decimal: en lugar de abrirlos con doble clic, impórtalos con Datos → De texto/CSV → Transformar datos y cambia el tipo de las columnas usando la configuración regional Inglés.
 
 ### Columnas de `relative_vectors.csv`
 
@@ -45,8 +61,8 @@ Una fila por medida LOS (instante y RSO visible).
 *Vectores del archivo: posición relativa ρ, dirección medida û con ruido, dirección del Sol ŝ y ángulo de fase α_f.*
 
 - **Medidas** (con `navigation_error_flag: true`): dirección al RSO con ruido, en ejes cámara (`los_cam_*_meas`) y en ECI (`los_eci_*_meas`).
-- **Datos conocidos:** `Vmag` (sin ruido) y dirección del Sol en ECI (`sun_eci_*`).
-- **Referencia verdadera**, solo para validar: posición relativa ρ = r_target − r_obs en ECI y en ejes cámara (km; `rho_eci_*_true`, `rho_cam_*_true`), distancia, ángulo de fase Sol–objetivo–observador y los cuaterniones del RSO, C_bi (`q_bi_*_true`), y de la cámara, C_ci (`q_ci_*_true`), con el escalar primero y q_η ≥ 0.
+- **Datos conocidos:** `vmag` (sin ruido) y dirección del Sol en ECI (`sun_eci_*`).
+- **Referencia verdadera**, solo para validar: posición relativa ρ = r_target − r_obs en ECI y en ejes cámara (km; `rho_eci_*_km_true`, `rho_cam_*_km_true`), distancia, ángulo de fase Sol–objetivo–observador y los cuaterniones del RSO, C_bi (`q_bi_*_true`), y de la cámara, C_ci (`q_ci_*_true`), con el escalar primero y q_η ≥ 0.
 
 La actitud del RSO respecto a la cámara es C_cb = C(q_ci) C(q_bi)ᵀ. Al comparar con una estimación, el signo del cuaternión no cuenta: el error es 2 acos|q_est · q_true|. Detalle: `?build_relative_vectors_df`.
 

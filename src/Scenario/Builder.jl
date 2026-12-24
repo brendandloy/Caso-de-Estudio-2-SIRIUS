@@ -252,7 +252,7 @@ Escribe el escenario completo como JSON en disco, creando las carpetas necesaria
 # Ejemplo
 ```julia
 cfg = generate_config(spec)
-write_config("config/generated/mi_escenario.json", cfg)
+write_config("output/mi_escenario/run_config.json", cfg)
 ```
 """
 function write_config(path::AbstractString, cfg::AbstractDict)
@@ -742,7 +742,7 @@ JSON. Imprime los nombres de los objetivos y observadores generados.
 
 # Ejemplo
 ```julia
-generate_config_file("config/specs/ejemplo_sso_geo.json", "config/generated/ejemplo_sso_geo.json")
+generate_config_file("config/specs/ejemplo_sso_geo.json", "output/ejemplo_sso_geo/run_config.json")
 ```
 """
 function generate_config_file(spec_path::AbstractString, out_path::AbstractString)

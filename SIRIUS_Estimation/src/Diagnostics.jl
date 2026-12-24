@@ -101,7 +101,7 @@ function extract_component_sigmas(P_hist, valid_idx)
 end
 
 """
-    error_magnitudes(err_r, err_v) -> (position_module_km, velocity_module_m_s)
+    error_magnitudes(err_r, err_v) -> (position_error_km, velocity_error_m_s)
 
 Módulo euclídeo de cada fila de los errores de posición (km) y velocidad (km/s),
 este último pasado a m/s.
@@ -113,10 +113,10 @@ function error_magnitudes(err_r::AbstractMatrix, err_v::AbstractMatrix)
     size(err_r, 2) == 3 || error("Position error matrix must have three columns.")
     size(err_v, 2) == 3 || error("Velocity error matrix must have three columns.")
 
-    position_module_km = vec(sqrt.(sum(abs2, err_r; dims=2)))
-    velocity_module_km_s = vec(sqrt.(sum(abs2, err_v; dims=2)))
+    position_error_km = vec(sqrt.(sum(abs2, err_r; dims=2)))
+    velocity_error_km_s = vec(sqrt.(sum(abs2, err_v; dims=2)))
 
-    return position_module_km, 1000.0 .* velocity_module_km_s
+    return position_error_km, 1000.0 .* velocity_error_km_s
 end
 
 """

@@ -1,9 +1,4 @@
 {
-    "obs_dir_prefix": "obs_",
-    "state_file": "state_measurements.csv",
-    "los_file": "los_measurements.csv",
-    "rso_truth_file": "rso_states.csv",
-
     "load_truth": true,
     "target": "filter_target",
     "vmag_limit": 10,

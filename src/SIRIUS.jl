@@ -7,6 +7,7 @@ module SIRIUS
 include("Types.jl")
 include("Constants.jl")
 include("Parameters.jl")          # parámetros maestros del programa (no los elige el usuario)
+include("Result_files.jl")        # nombres de los archivos de resultados
 include("Integrators.jl")         # integradores de paso fijo (RK4); antes que Attitude
 include("JSON_utils.jl")          # lectores y validadores de bloques del JSON; antes que Attitude
 include("Transformations.jl")

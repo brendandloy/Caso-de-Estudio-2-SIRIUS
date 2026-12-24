@@ -7,13 +7,14 @@
 # Uso:
 #   julia --project=. scripts/generate_config.jl [<spec.json> [<salida.json>]]
 #
-# Por defecto: config/specs/ejemplo_leo.json -> config/generated/ejemplo_leo.json
+# Por defecto: config/specs/ejemplo_leo.json -> output/ejemplo_leo/run_config.json
 #
 # Funciones: run_generator
 # =============================================================================
 
 using SIRIUS
 using SIRIUS.Scenario: generate_config_file
+using SIRIUS.ResultFiles: RUN_CONFIG_FILE
 
 # Raíz del repositorio (este script vive en scripts/)
 const ROOT = normpath(joinpath(@__DIR__, ".."))
@@ -28,7 +29,7 @@ puede llamar también desde el REPL sin lanzar el script entero.
 
 # Argumentos
 - `args`: `[spec.json [salida.json]]`. Sin argumentos usa la spec de ejemplo;
-  sin salida escribe en `config/generated/<nombre de la spec>.json`.
+  sin salida escribe `output/<nombre de la spec>/run_config.json`, el mismo que `main.jl`.
 
 # Devuelve
 - `String`: la ruta del JSON generado.
@@ -39,7 +40,7 @@ puede llamar también desde el REPL sin lanzar el script entero.
 # Ejemplo
 ```julia
 run_generator(["config/specs/ejemplo_sso_geo.json"])
-# escribe config/generated/ejemplo_sso_geo.json
+# escribe output/ejemplo_sso_geo/run_config.json
 
 run_generator(["config/specs/ejemplo_sso_geo.json", "config/mi_escenario.json"])
 # escribe config/mi_escenario.json
@@ -51,10 +52,10 @@ function run_generator(args = ARGS)
         joinpath(ROOT, "config", "specs", "ejemplo_leo.json") :
         abspath(args[1])
 
-    # Salida: la indicada o config/generated/ con el nombre de la spec
+    # Salida: la indicada o la carpeta de resultados de la spec
     out_path = length(args) >= 2 ?
         abspath(args[2]) :
-        joinpath(ROOT, "config", "generated", splitext(basename(spec_path))[1] * ".json")
+        joinpath(ROOT, "output", splitext(basename(spec_path))[1], RUN_CONFIG_FILE)
 
     return generate_config_file(spec_path, out_path)
 end

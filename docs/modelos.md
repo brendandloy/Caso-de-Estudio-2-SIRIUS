@@ -159,7 +159,7 @@ Estrellas del catálogo Hipparcos y RSOs, con PSF gaussiana, fondo, ruido de Poi
 
 ### Magnitud límite
 
-Un RSO con V > `vmag_limit` no se dibuja ni sale en `debris_positions.csv`, en las medidas LOS ni en `relative_vectors.csv` (`?detected_targets_table`).
+Un RSO con V > `vmag_limit` no se dibuja ni sale en `target_pixels.csv`, en las medidas LOS ni en `relative_vectors.csv` (`?detected_targets_table`).
 
 ### Exclusión solar
 
@@ -185,4 +185,4 @@ Si el Sol está a menos de `sun_exclusion_deg` del eje óptico, satura la imagen
 
 **Supuestos:** albedo uniforme, sin nubes, brillo especular del océano ni crepúsculo; ángulo sólido del píxel sin distorsión.
 
-**Límites:** los RSOs delante de la Tierra iluminada siguen en las medidas LOS y en `debris_positions.csv`; decidir si se detectan corresponde al objetivo de magnitud. Con actitud constante, `observed_star_catalog.csv` no descuenta las estrellas que tapa la Tierra.
+**Límites:** los RSOs delante de la Tierra iluminada siguen en las medidas LOS y en `target_pixels.csv`; decidir si se detectan corresponde al objetivo de magnitud. Con actitud constante, `star_pixels.csv` no descuenta las estrellas que tapa la Tierra.

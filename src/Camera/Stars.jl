@@ -11,7 +11,7 @@
 #   load_hipparcos     : catálogo filtrado por magnitud
 #   setup_star_field   : campo de estrellas antes de recorrer los instantes
 #   frame_star_field!  : campo de estrellas de un instante
-#   star_catalog_rows  : filas de observed_star_catalog.csv
+#   star_catalog_rows  : filas de star_pixels.csv
 # =============================================================================
 
 function load_hipparcos(path::AbstractString, vmag_limit::Real)
@@ -43,7 +43,7 @@ end
 
 Prepara lo que la cámara necesita de las estrellas antes del bucle temporal: carga
 el catálogo Hipparcos y, si la actitud es constante en ECI, calcula una sola vez el
-campo estelar, su imagen de fondo y `observed_star_catalog.csv`.
+campo estelar, su imagen de fondo y `star_pixels.csv`.
 
 Por qué existe: con actitud constante las estrellas no se mueven en la imagen y no
 hace falta recalcularlas en cada instante; con actitud variable se recalculan en
@@ -69,7 +69,7 @@ function setup_star_field(C_ci::AbstractVector, outdir::AbstractString, config)
 
     field = is_static && needs_stars ? light_sources_in_view(stars_all, C_ci[1], config) : nothing
     field !== nothing && config.star_csv_flag &&
-        CSV.write(joinpath(outdir, "observed_star_catalog.csv"), star_catalog_rows(field))
+        CSV.write(joinpath(outdir, STAR_PIXELS_FILE), star_catalog_rows(field); delim=';')
 
     img_static = config.image_generation_flag ? sky_background(field, config) : nothing
     img = config.image_generation_flag ? similar(img_static) : nothing    # imagen de trabajo, reutilizada
@@ -117,5 +117,5 @@ function frame_star_field!(star_catalog::DataFrame, sky, C_ci::AbstractMatrix, r
     return field
 end
 
-# Filas de observed_star_catalog.csv para un campo estelar: píxel (x, y) y magnitud de cada estrella
-star_catalog_rows(star_field) = DataFrame(x = star_field.pixels.x, y = star_field.pixels.y, Vmag = star_field.light_sources.mag)
+# Filas de star_pixels.csv para un campo estelar: píxel (x, y) y magnitud de cada estrella
+star_catalog_rows(star_field) = DataFrame(x_pix = star_field.pixels.x, y_pix = star_field.pixels.y, vmag = star_field.light_sources.mag)

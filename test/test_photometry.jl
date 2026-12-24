@@ -66,24 +66,24 @@ end
         res = magnitude(plate((1.0, 0, 0)), d)
         F = PHOT_CFG.phi_sun * (C_DIFF + C_SPEC) * AREA_KM2 / d^2
         @test res.is_visible[1]
-        @test res.Vmag[1] ≈ -12.6988 - 2.5 * log10(F)
+        @test res.vmag[1] ≈ -12.6988 - 2.5 * log10(F)
 
         # Ley 1/d²: al duplicar la distancia, la magnitud aumenta 5·log10(2) ≈ 1,505
-        @test magnitude(plate((1.0, 0, 0)), 2d).Vmag[1] - res.Vmag[1] ≈ 5 * log10(2)
+        @test magnitude(plate((1.0, 0, 0)), 2d).vmag[1] - res.vmag[1] ≈ 5 * log10(2)
     end
 
     @testset "Actitud, faceta de espaldas y sombra" begin
         # Normal +z en ejes cuerpo girada 90° alrededor de y: apunta a +x ECI, mismo resultado
         Ry = @SMatrix [0.0 0.0 1.0; 0.0 1.0 0.0; -1.0 0.0 0.0]
-        @test magnitude(plate((0, 0, 1.0)), 1000.0; dcm = Ry).Vmag[1] ≈ magnitude(plate((1.0, 0, 0)), 1000.0).Vmag[1]
+        @test magnitude(plate((0, 0, 1.0)), 1000.0; dcm = Ry).vmag[1] ≈ magnitude(plate((1.0, 0, 0)), 1000.0).vmag[1]
 
         # Faceta de espaldas al Sol y al observador: no se ve
         res = magnitude(plate((-1.0, 0, 0)), 1000.0)
-        @test !res.is_visible[1] && isinf(res.Vmag[1])
+        @test !res.is_visible[1] && isinf(res.vmag[1])
 
         # Objetivo detrás de la Tierra (en umbra): no se ve
         res = magnitude(plate((1.0, 0, 0)), 1000.0; r_target = SVector(-42164.0, 0, 0))
-        @test res.is_eclipsed[1] && isinf(res.Vmag[1])
+        @test res.is_eclipsed[1] && isinf(res.vmag[1])
 
         # En penumbra, en el borde geométrico de la sombra (y = R⊕): se ve con el flujo × ν,
         # es decir, -2,5 log₁₀ ν más débil que iluminado con la misma geometría
@@ -91,6 +91,6 @@ end
         ν = shadow_function(r_pen, SUN_X)
         res = magnitude(plate((1.0, 0, 0)), 1000.0; r_target = r_pen)
         @test 0 < ν < 1 && !res.is_eclipsed[1] && res.shadow_fraction[1] == ν
-        @test res.Vmag[1] ≈ magnitude(plate((1.0, 0, 0)), 1000.0).Vmag[1] - 2.5 * log10(ν)
+        @test res.vmag[1] ≈ magnitude(plate((1.0, 0, 0)), 1000.0).vmag[1] - 2.5 * log10(ν)
     end
 end

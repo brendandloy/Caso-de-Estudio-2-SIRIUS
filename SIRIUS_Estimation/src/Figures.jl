@@ -1,13 +1,14 @@
 # =============================================================================
 # Figures.jl
 #
-# Gráficas del filtro de Kalman (PNG, con CairoMakie): error por componente con
+# Gráficas del filtro de Kalman (PNG y PDF, con CairoMakie): error por componente con
 # su banda de ±3σ, módulo del error con el umbral de convergencia, DOP y número
 # de observadores con medida. Las de error y módulo se guardan en tres ventanas:
 # mientras hay medidas, desde la convergencia hasta la última medida (zoom) y
 # desde la convergencia hasta el final (propagación sin medidas).
 #
 # Funciones:
+#   save_figure                   : guarda una figura en PNG y en PDF
 #   format_decimal_2              : número con dos decimales y coma
 #   zoom_start_index              : inicio de las ventanas de zoom y propagación
 #   save_component_plot           : figura de error por componente (x, y, z) con ±3σ
@@ -24,7 +25,7 @@
 
 module Figures
 
-export format_decimal_2, zoom_start_index, save_component_plot, save_error_magnitude_plot
+export save_figure, format_decimal_2, zoom_start_index, save_component_plot, save_error_magnitude_plot
 export plot_component_errors, plot_error_magnitudes, plot_dop, plot_observer_count, plot_filter_results
 
 using CairoMakie
@@ -68,6 +69,19 @@ function add_time_markers!(ax, convergence, last_measurement_min)
 end
 
 """
+    save_figure(path, fig) -> nothing
+
+Guarda `fig` en `<path>.png`, para verla rápido, y en `<path>.pdf`, vectorial, para los
+informes en LaTeX. `path` va sin extensión; crea la carpeta si no existe.
+"""
+function save_figure(path::AbstractString, fig)
+    mkpath(dirname(path))
+    save(path * ".png", fig)
+    save(path * ".pdf", fig)
+    return nothing
+end
+
+"""
     save_component_plot(path, t_min, err, sigma, idx, convergence; symbol, quantity, units, scale, title_suffix = "", last_measurement_min = nothing)
 
 Guarda en `path` una figura de tres paneles (x, y, z) con el error `err` y la
@@ -91,7 +105,7 @@ function save_component_plot(path, t_min, err, sigma, idx, convergence; symbol, 
         axislegend(ax; position = :rb)
     end
 
-    save(path, fig)
+    save_figure(path, fig)
     return nothing
 end
 
@@ -117,7 +131,7 @@ function save_error_magnitude_plot(path, t_min, values, idx, convergence, thresh
     add_time_markers!(ax, threshold > 0.0 ? convergence : (index = nothing,), last_measurement_min)
     axislegend(ax; position = :rt)
 
-    save(path, fig)
+    save_figure(path, fig)
     return nothing
 end
 
@@ -138,7 +152,7 @@ end
 """
     plot_component_errors(output_dir, evaluation, P_est) -> nothing
 
-Guarda `position_component_errors*.png` y `velocity_component_errors*.png` en las
+Guarda `position/position_component_errors*` y `velocity/velocity_component_errors*` en las
 tres ventanas (completa, `_zoom` y `_propagation`), con la σ de `P_est`.
 `evaluation` es la NamedTuple de `evaluate_filter`.
 """
@@ -155,7 +169,7 @@ function plot_component_errors(output_dir, evaluation, P_est)
     ]
 
     for q in quantities, w in plot_windows(evaluation, q.convergence)
-        save_component_plot(joinpath(output_dir, "$(q.name)_component_errors$(w.file).png"),
+        save_component_plot(joinpath(output_dir, q.name, "$(q.name)_component_errors$(w.file)"),
                             t_min, q.err, q.sigma, w.idx, q.convergence;
                             symbol = q.symbol, quantity = q.quantity,
                             units = w.in_meters ? q.units[2] : q.units[1], scale = w.in_meters ? 1000.0 : 1.0,
@@ -167,8 +181,8 @@ end
 """
     plot_error_magnitudes(output_dir, evaluation, thresholds) -> nothing
 
-Guarda `position_module*.png` (km en la ventana completa, m en las demás) y
-`velocity_module*.png` (m/s) en las tres ventanas, con los umbrales
+Guarda `position/position_error*` (km en la ventana completa, m en las demás) y
+`velocity/velocity_error*` (m/s) en las tres ventanas, con los umbrales
 `(position_km, velocity_m_s)`.
 """
 function plot_error_magnitudes(output_dir, evaluation, thresholds)
@@ -176,17 +190,17 @@ function plot_error_magnitudes(output_dir, evaluation, thresholds)
     last_min = t_min[evaluation.last_measurement_idx]
 
     quantities = [
-        (name = "position", quantity = "posición", values = evaluation.position_module_km,
+        (name = "position", quantity = "posición", values = evaluation.position_error_km,
          threshold = thresholds.position_km, units = ("km", "m"), scales = (1.0, 1000.0),
          convergence = evaluation.position_convergence),
-        (name = "velocity", quantity = "velocidad", values = evaluation.velocity_module_m_s,
+        (name = "velocity", quantity = "velocidad", values = evaluation.velocity_error_m_s,
          threshold = thresholds.velocity_m_s, units = ("m/s", "m/s"), scales = (1.0, 1.0),
          convergence = evaluation.velocity_convergence),
     ]
 
     for q in quantities, w in plot_windows(evaluation, q.convergence)
         units = w.in_meters ? q.units[2] : q.units[1]
-        save_error_magnitude_plot(joinpath(output_dir, "$(q.name)_module$(w.file).png"),
+        save_error_magnitude_plot(joinpath(output_dir, q.name, "$(q.name)_error$(w.file)"),
                          t_min, q.values, w.idx, q.convergence, q.threshold;
                          ylabel = "Error [$(units)]", title = "Módulo del error de $(q.quantity)$(w.title)",
                          threshold_units = units, scale = w.in_meters ? q.scales[2] : q.scales[1],
@@ -198,7 +212,7 @@ end
 """
     plot_dop(output_dir, epochs, dop) -> nothing
 
-Guarda `dop.png`: DOP de posición (km) en cada instante del filtro y su media
+Guarda `geometry/dop`: DOP de posición (km) en cada instante del filtro y su media
 (sin los `NaN`).
 """
 function plot_dop(output_dir, epochs, dop)
@@ -217,14 +231,14 @@ function plot_dop(output_dir, epochs, dop)
     end
     axislegend(ax; position = :rt)
 
-    save(joinpath(output_dir, "dop.png"), fig)
+    save_figure(joinpath(output_dir, "geometry", "dop"), fig)
     return nothing
 end
 
 """
     plot_observer_count(output_dir, inputs, epochs) -> nothing
 
-Guarda `observer_count.png`: número de observadores con medida LOS del RSO en
+Guarda `geometry/observer_count`: número de observadores con medida LOS del RSO en
 cada instante del filtro.
 """
 function plot_observer_count(output_dir, inputs::KalmanInputs, epochs)
@@ -240,7 +254,7 @@ function plot_observer_count(output_dir, inputs::KalmanInputs, epochs)
     xlims!(ax, t_min[1], t_min[end])
     ylims!(ax, 0, n_max + 1)
 
-    save(joinpath(output_dir, "observer_count.png"), fig)
+    save_figure(joinpath(output_dir, "geometry", "observer_count"), fig)
     return nothing
 end
 
@@ -248,10 +262,10 @@ end
     plot_filter_results(output_dir, evaluation, history, inputs, thresholds) -> nothing
 
 Guarda en `output_dir` las 14 figuras del filtro (`plot_component_errors`,
-`plot_error_magnitudes`, `plot_dop`, `plot_observer_count`) con el tema claro de Makie.
+`plot_error_magnitudes`, `plot_dop`, `plot_observer_count`), cada una en PNG y PDF, con el
+tema claro de Makie y repartidas en `position/`, `velocity/` y `geometry/`.
 """
 function plot_filter_results(output_dir, evaluation, history::FilterHistory, inputs::KalmanInputs, thresholds)
-    mkpath(output_dir)
     with_theme(theme_light()) do
         plot_component_errors(output_dir, evaluation, history.P_est)
         plot_error_magnitudes(output_dir, evaluation, thresholds)

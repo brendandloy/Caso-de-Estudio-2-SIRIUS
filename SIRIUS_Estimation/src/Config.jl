@@ -29,9 +29,7 @@ arcsec_to_rad(x) = x * pi / (180.0 * 3600.0)
 
 Configuración del filtro (una clave de `kalman_config.json` por campo).
 
-- Entradas: `obs_dir_prefix`, `state_file`, `los_file`, `rso_truth_file` (nombres
-  de carpetas y CSV de SIRIUS), `load_truth`, `target` (nombre del objetivo sin
-  `obj_`), `vmag_limit`, `observers` (nombres de las cámaras), `init_epoch`
+- Entradas: `load_truth`, `target` (nombre del objetivo), `vmag_limit`, `observers` (nombres de las cámaras), `init_epoch`
   (fecha inicial de la simulación, UTC).
 - `orbit_state_type`: variables con las que el filtro describe la órbita, `"cartesian"` o
   `"modified_equinoctial"` (ver `?find_orbit_state_type`).
@@ -47,10 +45,6 @@ Configuración del filtro (una clave de `kalman_config.json` por campo).
 - Salidas: `plot_results`, `save_detailed_csv`, `save_summary_csv`.
 """
 struct KalmanConfig
-    obs_dir_prefix::String
-    state_file::String
-    los_file::String
-    rso_truth_file::String
     load_truth::Bool
     target::String
     vmag_limit::Float64
@@ -90,10 +84,6 @@ function load_kalman_config(path::AbstractString)
     cfg = JSON3.read(read(path, String))
 
     return KalmanConfig(
-        cfg.obs_dir_prefix,
-        cfg.state_file,
-        cfg.los_file,
-        cfg.rso_truth_file,
         cfg.load_truth,
         cfg.target,
         cfg.vmag_limit,

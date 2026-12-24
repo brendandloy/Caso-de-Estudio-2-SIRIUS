@@ -11,8 +11,6 @@ using SIRIUS_Estimation.Config
 
 const CONFIG_JSON = """
 {
-    "obs_dir_prefix": "obs_", "state_file": "state_measurements.csv",
-    "los_file": "los_measurements.csv", "rso_truth_file": "rso_states.csv",
     "load_truth": true, "target": "target", "vmag_limit": 10,
     "observers": ["cam1", "cam2"], "init_epoch": "2000-01-01T11:59:28",
     "orbit_state_type": "modified_equinoctial",

@@ -19,7 +19,7 @@ module Config
 
 export parse_arguments, load_config
 
-using ..Types: GroundStationLLH, State
+using ..Types: GroundStationLLH, State, to_target_key, to_observer_key
 using ..Transformations: kepler_to_cartesian
 using ..Attitude: AttitudeSpec, parse_member_attitude    # lectura del bloque "attitude" de cada miembro
 using ..Attitude: camera_mount_block, parse_camera_mount # montaje de la cámara de cada observador (C_cb)
@@ -76,7 +76,7 @@ Por qué existe: es el único punto en el que el simulador lee el JSON; el resto
 módulos trabaja con los tipos ya validados.
 
 # Argumentos
-- `path::AbstractString`: JSON completo (normalmente en `config/generated/`).
+- `path::AbstractString`: JSON completo (normalmente el `run_config.json` de unos resultados).
 
 # Devuelve
 - `NamedTuple` con los tiempos (`duration_hours`, `time_step_s`,
@@ -141,7 +141,7 @@ camera_settings(cfg) = merge(NamedTuple(cfg.camera_config), (
     parse_targets!(objects, entries) -> NamedTuple
 
 Lee la sección `targets` del JSON: añade a `objects` el estado inicial de cada
-objetivo (clave `obj_<nombre>`) y valida sus bloques `attitude` y `shape`.
+objetivo (clave `target_<nombre>`) y valida sus bloques `attitude` y `shape`.
 
 Por qué existe: separa la lectura de cada sección de `load_config`.
 
@@ -161,7 +161,7 @@ function parse_targets!(objects::Dict{Symbol,State}, entries)
     shape = Dict{Symbol, ShapeSpec}()               # forma de cada objetivo (tipo + medidas + semilla)
 
     for (name, dict) in entries
-        key = Symbol("obj_$name")
+        key = to_target_key(name)
         objects[key] = kepler_to_cartesian(dict)
         attitude[key] = parse_member_attitude(dict, String(name))
         shape[key] = parse_member_shape(dict, String(name))   # si aún hay algo por sortear, se sortea aquí
@@ -174,7 +174,7 @@ end
     parse_observers!(objects, entries) -> NamedTuple
 
 Lee la sección `observers` del JSON: añade a `objects` el estado inicial de cada
-observador (clave `obs_<nombre>`) y valida su actitud, el montaje de su cámara y
+observador (clave `observer_<nombre>`) y valida su actitud, el montaje de su cámara y
 sus errores de navegación.
 
 Por qué existe: separa la lectura de cada sección de `load_config`.
@@ -198,7 +198,7 @@ function parse_observers!(objects::Dict{Symbol,State}, entries)
     vel_sigma = Dict{Symbol, SVector{3,Float64}}()
 
     for (name, dict) in entries
-        key = Symbol("obs_$name")
+        key = to_observer_key(name)
         objects[key] = kepler_to_cartesian(dict)
         attitude[key] = parse_member_attitude(dict, String(name); role = "Observer")
         # "camera_mount" opcional: por defecto C_cb = I, con aviso

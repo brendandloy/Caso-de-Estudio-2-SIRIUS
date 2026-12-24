@@ -15,7 +15,7 @@ Cómo está organizado SIRIUS por dentro: qué pasa al lanzar una simulación, q
 %%{init: {"flowchart": {"wrappingWidth": 500}}}%%
 flowchart TD
     spec[/"Spec"/] --> gen["generate_config_file<br/>Completa la spec con los valores por defecto"]
-    gen --> json[/"JSON completo"/]
+    gen --> json[/"JSON completo<br/>run_config.json"/]
     json --> load["load_config<br/>Lee y comprueba el escenario"]
     load --> prop["propagate_scenario<br/>Órbitas, Sol y error de navegación"]
     prop --> targets["compute_targets_photometry<br/>Forma, actitud y magnitud de cada objetivo"]
@@ -77,7 +77,7 @@ Para que se lea bien, el esquema deja fuera:
 
 - **`Simulation`**, que usa todos los módulos del esquema menos `Visibility`, además de los del punto siguiente.
 - **`Propagator`, `Ephemeris` y `Visualization`**, que solo dependen de los módulos de base.
-- **Los módulos de base**, que usan casi todos: `Types`, `Constants`, `Parameters`, `Integrators`, `JSONUtils` y `Transformations`.
+- **Los módulos de base**, que usan casi todos: `Types`, `Constants`, `Parameters`, `ResultFiles`, `Integrators`, `JSONUtils` y `Transformations`.
 
 No hay dependencias circulares: `src/SIRIUS.jl` incluye los módulos en orden y cada uno solo usa los anteriores.
 
@@ -101,13 +101,14 @@ No hay dependencias circulares: `src/SIRIUS.jl` incluye los módulos en orden y 
 | `Transformations` | [`Transformations.jl`](../src/Transformations.jl) | Cambios de sistema de referencia y elementos orbitales | `kepler_to_cartesian` |
 | `Integrators` | [`Integrators.jl`](../src/Integrators.jl) | Integrador de paso fijo | `runge_kutta_4` |
 | `JSONUtils` | [`JSON_utils.jl`](../src/JSON_utils.jl) | Lectura de archivos JSON y comprobación de sus bloques | `read_json`, `check_keys`, `get_or_draw_seed` |
+| `ResultFiles` | [`Result_files.jl`](../src/Result_files.jl) | Nombres de los archivos y carpetas de resultados | `observer_results_dir` |
 | `Types`, `Constants`, `Parameters` | [`src/`](../src) | Tipos de datos, constantes físicas y parámetros del programa | – |
 
 `Scenario`, `Attitude` y `Geometry` se amplían añadiendo un archivo, sin tocar el resto: ver [Añadir un tipo nuevo](configuracion.md#añadir-un-tipo-nuevo).
 
 ## Paquete de estimación
 
-`SIRIUS_Estimation` lee los CSV de una simulación. De SIRIUS usa el modelo de fuerzas (`Propagator`), algunas utilidades y, en el Monte Carlo, el generador y el simulador.
+`SIRIUS_Estimation` lee los CSV de una simulación. De SIRIUS usa el modelo de fuerzas (`Propagator`), los nombres de los archivos (`ResultFiles`), algunas utilidades y, en el Monte Carlo, el generador y el simulador.
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 500}}}%%

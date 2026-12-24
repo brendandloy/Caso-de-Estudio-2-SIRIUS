@@ -36,6 +36,27 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
   | `mc_config.json` | `ukf_base_config`, `ukf_overrides`, `make_plots` | `kalman_config`, `kalman_overrides`, `plot_results` |
 
 - Los objetivos de las specs de ejemplo se llaman `target…` en lugar de `deb…` o `rso_…`. Las que tienen `seed` conservan las mismas formas y actitudes. En `ejemplo_kalman.json` cambia el orden de los objetivos y, con él, el ruido de cada medida.
+- Carpeta de resultados. Los datos son los mismos; cambian los nombres:
+
+  | Antes | Ahora |
+  |---|---|
+  | `config/generated/<spec>.json` | `run_config.json`, en la carpeta de resultados |
+  | `rso_states.csv` | `target_states.csv` |
+  | `obs_cam1/` | `observers/cam1/` |
+  | `state_measurements.csv` | `observer_states.csv` |
+  | `debris_positions.csv` | `target_pixels.csv` |
+  | `observed_star_catalog.csv` | `star_pixels.csv` |
+  | `18.0.png` | `images/frame_0010_t18.0s.png` |
+  | `kalman/position_module*`, `velocity_module*` | `kalman/position_error*`, `velocity_error*` |
+
+- Columnas de los CSV con la unidad en el nombre: `t` → `t_s`, `r_x_true` → `r_x_km_true`, `v_x_true` → `v_x_km_s_true`, `rho_eci_x_true` → `rho_eci_x_km_true`; además, `dir_x_*` → `los_eci_x_*`, `Vmag` → `vmag` y `x`, `y` → `x_pix`, `y_pix`. Los objetivos y observadores se llaman como en la spec, sin `obj_` ni `obs_`. Todos los CSV usan `;` y punto decimal (`frame_status.csv` y las estrellas usaban `,`, y la magnitud de `debris_positions.csv`, coma decimal).
+- En `los_measurements.csv` y `relative_vectors.csv`, los objetivos van en orden alfabético.
+- Las gráficas del filtro se guardan en `kalman/figures/`, por temas, y las del Monte Carlo en `figures/`; todas en PNG y en PDF.
+
+#### Eliminado
+
+- La carpeta `config/generated/`, que ya no se usa. Si está en tu copia, se puede borrar.
+- `obs_dir_prefix`, `state_file`, `los_file` y `rso_truth_file` de `kalman_config.json`: los nombres de los archivos los fija SIRIUS (`src/Result_files.jl`).
 
 ### 2026-12-24 (limpieza del código, bloque 2)
 #### Cambiado
