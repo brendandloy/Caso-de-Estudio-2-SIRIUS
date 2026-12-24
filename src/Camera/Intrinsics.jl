@@ -73,19 +73,19 @@ cam = camera_intrinsics(Dict("resolution_x" => 1024, "resolution_y" => 1024,
 ```
 """
 function camera_intrinsics(camera_config)
-    b = todict(camera_config)
+    block = todict(camera_config)
     who = "camera_config"
-    nx, ny = (getnum(b, k, who) for k in ("resolution_x", "resolution_y"))
+    nx, ny = (getnum(block, k, who) for k in ("resolution_x", "resolution_y"))
     (isinteger(nx) && isinteger(ny) && nx > 0 && ny > 0) ||
         error("$who: 'resolution_x' and 'resolution_y' must be positive integers.")
-    fx, fy = getnum(b, "fx_px", who), getnum(b, "fy_px", who)
+    fx, fy = getnum(block, "fx_px", who), getnum(block, "fy_px", who)
     (fx > 0 && fy > 0) || error("$who: 'fx_px' and 'fy_px' must be > 0 (got $fx, $fy).")
 
     # Punto principal: por defecto, el centro del sensor con píxeles desde 1
-    u0 = get(b, "u0_px", nothing) === nothing ? (nx + 1) / 2 : getnum(b, "u0_px", who)
-    v0 = get(b, "v0_px", nothing) === nothing ? (ny + 1) / 2 : getnum(b, "v0_px", who)
-    skew = haskey(b, "skew_px") ? getnum(b, "skew_px", who) : 0.0
-    k1, k2, k3, p1, p2 = distortion_coeffs(get(b, "distortion", Dict{String,Any}()), "$who.distortion")
+    u0 = get(block, "u0_px", nothing) === nothing ? (nx + 1) / 2 : getnum(block, "u0_px", who)
+    v0 = get(block, "v0_px", nothing) === nothing ? (ny + 1) / 2 : getnum(block, "v0_px", who)
+    skew = haskey(block, "skew_px") ? getnum(block, "skew_px", who) : 0.0
+    k1, k2, k3, p1, p2 = distortion_coeffs(get(block, "distortion", Dict{String,Any}()), "$who.distortion")
     return CameraIntrinsics(Int(nx), Int(ny), fx, fy, u0, v0, skew, k1, k2, k3, p1, p2)
 end
 

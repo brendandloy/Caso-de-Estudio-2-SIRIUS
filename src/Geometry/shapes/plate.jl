@@ -50,11 +50,11 @@ Medidas de la placa a escala 1: x = 1, y = 1/(x/y) con x/y uniforme en
 - Ninguna.
 """
 function unit_plate(rng::AbstractRNG)
-    alo, ahi = PLATE_ASPECT_RANGE
-    tlo, thi = PLATE_THICKNESS_RATIO_RANGE
+    aspect_min, aspect_max = PLATE_ASPECT_RANGE
+    thickness_ratio_min, thickness_ratio_max = PLATE_THICKNESS_RATIO_RANGE
     return Dict{String,Float64}("x_m" => 1.0,
-                                "y_m" => 1 / (alo + (ahi - alo) * rand(rng)),
-                                "thickness_m" => tlo + (thi - tlo) * rand(rng))
+                                "y_m" => 1 / (aspect_min + (aspect_max - aspect_min) * rand(rng)),
+                                "thickness_m" => thickness_ratio_min + (thickness_ratio_max - thickness_ratio_min) * rand(rng))
 end
 
 # L_c = (x + y + t)/3

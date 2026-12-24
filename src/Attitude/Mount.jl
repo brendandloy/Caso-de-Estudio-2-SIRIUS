@@ -122,14 +122,14 @@ Lee y valida un bloque `camera_mount` y devuelve la DCM C_cb.
 parse_camera_mount(Dict{String,Any}("boresight" => [1, 0, 0], "up" => [0, 0, 1]), "cam1")
 ```
 """
-function parse_camera_mount(block, name::AbstractString)
+function parse_camera_mount(raw_block, name::AbstractString)
     who = "Observer '$name' (camera_mount)"
-    b = todict(block)
-    b isa Dict{String,Any} || error("$who: must be a block {...}.")
-    check_keys(b, CAMERA_MOUNT_KEYS; who = who)
+    block = todict(raw_block)
+    block isa Dict{String,Any} || error("$who: must be a block {...}.")
+    check_keys(block, CAMERA_MOUNT_KEYS; who = who)
 
-    bs = getunit(b, "boresight", who)
-    up = getunit(b, "up", who)
+    bs = getunit(block, "boresight", who)
+    up = getunit(block, "up", who)
     # Se repite el error de camera_mount_dcm con el nombre del observador delante
     return try
         camera_mount_dcm(bs, up)

@@ -124,7 +124,7 @@ function todict(x)
 end
 
 """
-    check_keys(b, allowed; who, computed=()) -> Nothing
+    check_keys(block, allowed; who, computed=()) -> Nothing
 
 Comprueba que un bloque del JSON no tiene claves fuera de las admitidas.
 
@@ -134,7 +134,7 @@ impide además fijar a mano un valor que el tipo calcula solo (p. ej. `INC` en u
 órbita SSO). La usan Attitude, Geometry y Scenario.
 
 # Argumentos
-- `b::AbstractDict`: bloque leído del JSON (claves `String` o `Symbol`).
+- `block::AbstractDict`: bloque leído del JSON (claves `String` o `Symbol`).
 - `allowed`: colección de claves admitidas.
 - `who::AbstractString`: texto que identifica el bloque en el mensaje de error.
 - `computed`: claves que el tipo de órbita calcula por sí mismo; si aparecen, el error lo explica.
@@ -152,9 +152,9 @@ check_keys(Dict("type" => "spin", "w_deg" => 1), ("type", "w_deg_s"); who = "deb
 # error: deb: unknown key(s) w_deg. Allowed: type, w_deg_s
 ```
 """
-function check_keys(b::AbstractDict, allowed; who::AbstractString, computed = ())
+function check_keys(block::AbstractDict, allowed; who::AbstractString, computed = ())
     allowed_set = Set(String.(collect(allowed)))
-    bad = sort!([String(k) for k in keys(b) if !(String(k) in allowed_set)])   # claves no admitidas
+    bad = sort!([String(k) for k in keys(block) if !(String(k) in allowed_set)])  # claves no admitidas
     isempty(bad) && return nothing
 
     # Claves que el tipo calcula solo: error específico, con la alternativa
@@ -166,12 +166,12 @@ function check_keys(b::AbstractDict, allowed; who::AbstractString, computed = ()
 end
 
 """
-    getnum(b, key, who) -> Float64
+    getnum(block, key, who) -> Float64
 
 Lee un número obligatorio de un bloque.
 
 # Argumentos
-- `b::AbstractDict`: bloque leído del JSON.
+- `block::AbstractDict`: bloque leído del JSON.
 - `key::AbstractString`: nombre del parámetro.
 - `who::AbstractString`: texto que identifica el bloque en el mensaje de error.
 
@@ -181,21 +181,21 @@ Lee un número obligatorio de un bloque.
 # Excepciones
 - `ErrorException`: si falta, no es un número o no es finito.
 """
-function getnum(b::AbstractDict, key::AbstractString, who::AbstractString)
-    haskey(b, key) || error("$who: missing '$key'.")
-    x = b[key]
+function getnum(block::AbstractDict, key::AbstractString, who::AbstractString)
+    haskey(block, key) || error("$who: missing '$key'.")
+    x = block[key]
     (x isa Real && !(x isa Bool)) || error("$who: '$key' must be a number (got $(repr(x))).")
     isfinite(x) || error("$who: '$key' must be finite.")
     return Float64(x)
 end
 
 """
-    getvec(b, key, n, who) -> Vector{Float64}
+    getvec(block, key, n, who) -> Vector{Float64}
 
 Lee un vector numérico obligatorio de `n` componentes.
 
 # Argumentos
-- `b::AbstractDict`: bloque leído del JSON.
+- `block::AbstractDict`: bloque leído del JSON.
 - `key::AbstractString`: nombre del parámetro.
 - `n::Int`: número de componentes esperado.
 - `who::AbstractString`: texto que identifica el bloque en el mensaje de error.
@@ -206,9 +206,9 @@ Lee un vector numérico obligatorio de `n` componentes.
 # Excepciones
 - `ErrorException`: si falta, no es un vector de `n` números o tiene valores no finitos.
 """
-function getvec(b::AbstractDict, key::AbstractString, n::Int, who::AbstractString)
-    haskey(b, key) || error("$who: missing '$key'.")
-    v = b[key]
+function getvec(block::AbstractDict, key::AbstractString, n::Int, who::AbstractString)
+    haskey(block, key) || error("$who: missing '$key'.")
+    v = block[key]
     (v isa AbstractVector && length(v) == n && all(x -> x isa Real && !(x isa Bool), v)) ||
         error("$who: '$key' must be a list of $n numbers (got $(repr(v))).")
     out = Float64.(v)
@@ -217,12 +217,12 @@ function getvec(b::AbstractDict, key::AbstractString, n::Int, who::AbstractStrin
 end
 
 """
-    getunit(b, key, who) -> SVector{3,Float64}
+    getunit(block, key, who) -> SVector{3,Float64}
 
 Lee un vector de 3 componentes y lo normaliza.
 
 # Argumentos
-- `b::AbstractDict`: bloque leído del JSON.
+- `block::AbstractDict`: bloque leído del JSON.
 - `key::AbstractString`: nombre del parámetro.
 - `who::AbstractString`: texto que identifica el bloque en el mensaje de error.
 
@@ -232,15 +232,15 @@ Lee un vector de 3 componentes y lo normaliza.
 # Excepciones
 - `ErrorException`: si falta, no tiene 3 componentes o su norma es cero.
 """
-function getunit(b::AbstractDict, key::AbstractString, who::AbstractString)
-    v = SVector{3,Float64}(getvec(b, key, 3, who))
+function getunit(block::AbstractDict, key::AbstractString, who::AbstractString)
+    v = SVector{3,Float64}(getvec(block, key, 3, who))
     n = norm(v)
     n > 0 || error("$who: '$key' has zero norm.")
     return v / n
 end
 
 """
-    get_or_draw_seed(b, who; hint) -> Int
+    get_or_draw_seed(block, who; hint) -> Int
 
 Lee la semilla `"seed"` de un bloque o, si no la tiene, sortea una nueva y la
 imprime para que se pueda repetir el resultado.
@@ -249,7 +249,7 @@ Por qué existe: la actitud `random`, la forma de cada objetivo y la spec comple
 siguen la misma regla con la semilla; así se valida y se avisa igual en todos.
 
 # Argumentos
-- `b::AbstractDict`: bloque leído del JSON.
+- `block::AbstractDict`: bloque leído del JSON.
 - `who::AbstractString`: texto que identifica el bloque en los mensajes.
 - `hint::AbstractString`: dónde añadir la semilla, para el aviso (p. ej. `"to its 'shape' block"`).
 
@@ -264,9 +264,9 @@ siguen la misma regla con la semilla; así se valida y se avisa igual en todos.
 get_or_draw_seed(Dict("seed" => 42), "deb"; hint = "to its 'shape' block")   # 42
 ```
 """
-function get_or_draw_seed(b::AbstractDict, who::AbstractString; hint::AbstractString)
-    if haskey(b, "seed")
-        s = b["seed"]
+function get_or_draw_seed(block::AbstractDict, who::AbstractString; hint::AbstractString)
+    if haskey(block, "seed")
+        s = block["seed"]
         (s isa Real && !(s isa Bool) && isinteger(s) && s >= 0) ||
             error("$who: 'seed' must be an integer >= 0 (got $(repr(s))).")
         return Int(s)

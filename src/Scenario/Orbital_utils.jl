@@ -314,33 +314,33 @@ cartesian_to_kepler(r, v, 398600.4415)      # recupera `el` (error numérico ~1e
 ```
 """
 function cartesian_to_kepler(r::AbstractVector, v::AbstractVector, mu::Real)
-    rn = norm(r)
+    r_norm = norm(r)
     h  = cross(r, v)
-    hn = norm(h)
-    hn > 0 || error("cartesian_to_kepler: zero angular momentum (rectilinear motion).")
-    ĥ = h / hn
+    h_norm = norm(h)
+    h_norm > 0 || error("cartesian_to_kepler: zero angular momentum (rectilinear motion).")
+    ĥ = h / h_norm
 
-    energy = dot(v, v) / 2 - mu / rn
+    energy = dot(v, v) / 2 - mu / r_norm
     energy < 0 || error("cartesian_to_kepler: orbit is not bound (energy >= 0).")
     a = -mu / (2 * energy)
 
-    evec = cross(v, h) / mu - r / rn                            # vector excentricidad
-    e = norm(evec)
+    ecc_vec = cross(v, h) / mu - r / r_norm                     # vector excentricidad
+    e = norm(ecc_vec)
     inc = acos(clamp(ĥ[3], -1.0, 1.0))
 
     # Línea de nodos; si es nula la órbita es ecuatorial y se toma el eje x como referencia
-    nvec = [-h[2], h[1], 0.0]
-    nn = norm(nvec)
-    is_equatorial = nn < 1e-10 * hn
-    xref = is_equatorial ? [1.0, 0.0, 0.0] : nvec / nn
-    raan = is_equatorial ? 0.0 : atan(nvec[2], nvec[1])
+    node = [-h[2], h[1], 0.0]
+    node_norm = norm(node)
+    is_equatorial = node_norm < 1e-10 * h_norm
+    xref = is_equatorial ? [1.0, 0.0, 0.0] : node / node_norm
+    raan = is_equatorial ? 0.0 : atan(node[2], node[1])
     yref = cross(ĥ, xref)
 
     # Ángulo de un vector dentro del plano orbital, medido desde xref
     ang(w) = atan(dot(w, yref), dot(w, xref))
 
     is_circular = e < 1e-10
-    aop = is_circular ? 0.0 : ang(evec)
+    aop = is_circular ? 0.0 : ang(ecc_vec)
     ta  = is_circular ? ang(r) : ang(r) - aop
 
     return Dict{String,Any}(

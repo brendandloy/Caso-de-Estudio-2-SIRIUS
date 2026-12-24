@@ -44,12 +44,12 @@ const POINTING_KEYS = ("type", "primary", "secondary")
 const POINTING_AXIS_KEYS = ("body_axis", "direction")
 
 """
-    parse_pointing(b, name) -> PointingSpec
+    parse_pointing(block, name) -> PointingSpec
 
 Lee y valida un bloque `attitude` de tipo `pointing`.
 
 # Argumentos
-- `b::Dict{String,Any}`: bloque `attitude`.
+- `block::Dict{String,Any}`: bloque `attitude`.
 - `name::AbstractString`: miembro que lo usa (p. ej. `"Objective 'deb'"`), para los mensajes de error.
 
 # Devuelve
@@ -62,20 +62,20 @@ Lee y valida un bloque `attitude` de tipo `pointing`.
 
 # Ejemplo
 ```julia
-b = Dict{String,Any}("type" => "pointing",
+block = Dict{String,Any}("type" => "pointing",
     "primary"   => Dict{String,Any}("body_axis" => [0, 0, 1], "direction" => "nadir"),
     "secondary" => Dict{String,Any}("body_axis" => [1, 0, 0], "direction" => "velocity"))
-parse_pointing(b, "sat")
+parse_pointing(block, "sat")
 ```
 """
-function parse_pointing(b::Dict{String,Any}, name::AbstractString)
+function parse_pointing(block::Dict{String,Any}, name::AbstractString)
     who = "$name (attitude 'pointing')"
-    check_keys(b, POINTING_KEYS; who = who)
+    check_keys(block, POINTING_KEYS; who = who)
 
     # Lee un sub-bloque {"body_axis": [...], "direction": ...}
     function read_axis(key)
-        haskey(b, key) || error("$who: missing '$key' block {\"body_axis\": [x, y, z], \"direction\": ...}.")
-        sub = b[key]
+        haskey(block, key) || error("$who: missing '$key' block {\"body_axis\": [x, y, z], \"direction\": ...}.")
+        sub = block[key]
         sub isa AbstractDict || error("$who: '$key' must be a block {\"body_axis\": [x, y, z], \"direction\": ...}.")
         w = "$who, '$key'"
         check_keys(sub, POINTING_AXIS_KEYS; who = w)

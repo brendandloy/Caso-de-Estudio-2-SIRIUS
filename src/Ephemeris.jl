@@ -57,14 +57,14 @@ function gs_positions(stations::Dict{Symbol,GroundStationLLH}, start_time, tvec:
         # 1) Convert LLH → ECEF (one time per station)
         lat = deg2rad(st.lat_deg)
         lon = deg2rad(st.lon_deg)
-        hkm = st.h_m / 1000.0
-        r_ecef = llh_to_ecef(lat, lon, hkm)
+        altitude_km = st.h_m / 1000.0
+        r_ecef = llh_to_ecef(lat, lon, altitude_km)
 
         positions = rotate_z.(Ref(r_ecef), θ_g.(θ₀, t_out))
 
         # [PENDIENTE] Velocidad en ECI (ω⊕ × r); no influye sin estaciones observadoras. Ver docs/pendientes.md
-        vzero = SVector{3,Float64}(0.0, 0.0, 0.0)
-        velocities = fill(vzero, length(t_out))
+        zero_velocity = SVector{3,Float64}(0.0, 0.0, 0.0)
+        velocities = fill(zero_velocity, length(t_out))
 
         # 3×N matrix (each column is one timestamp)
         out[key] = TrajectoryData(positions, velocities, t_out)

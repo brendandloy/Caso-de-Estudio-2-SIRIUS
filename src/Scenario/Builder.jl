@@ -146,9 +146,9 @@ sort(["cam10", "cam2", "SMA"]; by = sortkey)     # ["SMA", "cam2", "cam10"]
 ```
 """
 function sortkey(k::AbstractString)
-    pri = get(KEY_PRIORITY, k, typemax(Int))      # las claves del esquema van antes
+    priority = get(KEY_PRIORITY, k, typemax(Int))  # las claves del esquema van antes
     m = match(r"^(.*?)(\d+)$", k)                 # separa el texto del número final
-    return m === nothing ? (pri, String(k), 0) : (pri, String(m.captures[1]), parse(Int, m.captures[2]))
+    return m === nothing ? (priority, String(k), 0) : (priority, String(m.captures[1]), parse(Int, m.captures[2]))
 end
 
 """
@@ -213,12 +213,12 @@ write_value(stdout, Dict("b" => [1, 2], "a" => 1.5), 0)
 function write_value(io::IO, x, level::Int)
     if x isa AbstractDict
         isempty(x) && return print(io, "{}")
-        ks = sort!(String.(collect(keys(x))); by = sortkey)
+        sorted_keys = sort!(String.(collect(keys(x))); by = sortkey)
         println(io, "{")
-        for (j, k) in enumerate(ks)
+        for (j, k) in enumerate(sorted_keys)
             print(io, "    "^(level + 1), JSON3.write(k), ": ")
             write_value(io, x[k], level + 1)
-            println(io, j < length(ks) ? "," : "")      # sin coma tras la última clave
+            println(io, j < length(sorted_keys) ? "," : "")  # sin coma tras la última clave
         end
         print(io, "    "^level, "}")
     elseif x isa AbstractVector
@@ -304,9 +304,9 @@ function validate_elements(name::AbstractString, el::AbstractDict, ctx)
     0 <= e < 1       || error("'$name': ECC must be in [0,1) (got $e).")
     -180 <= i <= 180 || error("'$name': INC must be in [-180,180] deg (got $i).")
 
-    rp = a * (1 - e)                                # radio del perigeo
-    rp > ctx.R || error("'$name': perigee radius $(round(rp, digits=1)) km is below the Earth radius.")
-    rp < ctx.R + 150 && @warn "'$name': perigee altitude < 150 km, the orbit decays very fast."
+    r_perigee = a * (1 - e)                         # radio del perigeo
+    r_perigee > ctx.R || error("'$name': perigee radius $(round(r_perigee, digits=1)) km is below the Earth radius.")
+    r_perigee < ctx.R + 150 && @warn "'$name': perigee altitude < 150 km, the orbit decays very fast."
     return nothing
 end
 
@@ -499,14 +499,14 @@ function build_section(groups::AbstractDict, ctx, role::Symbol)
     out = Dict{String,Any}()
 
     # Grupos en orden alfabético: con órbitas aleatorias, la misma semilla da el mismo escenario
-    for gname in sort!(collect(keys(groups)))
-        group = groups[gname]
+    for group_name in sort!(collect(keys(groups)))
+        group = groups[group_name]
         pattern = String(get(group, "pattern", "single"))      # "single" si no se indica
         members = lookup(PATTERNS, "pattern", pattern)(group, ctx)
-        isempty(members) && error("Group '$gname': pattern '$pattern' returned no members.")
+        isempty(members) && error("Group '$group_name': pattern '$pattern' returned no members.")
 
         for (idx, el) in enumerate(members)
-            name = member_name(gname, el, idx, length(members))
+            name = member_name(group_name, el, idx, length(members))
             haskey(out, name) && error("Duplicate name '$name'.")
             validate_elements(name, el, ctx)
             out[name] = build_member(group, name, el, ctx, role)
@@ -518,8 +518,8 @@ end
 
 # Nombre de un miembro: grupo_etiqueta si el patrón da una (p. ej. NORAD de un TLE: deb_25544);
 # si no, el del grupo si es el único miembro, o grupo + índice (cam1, cam2, ...)
-member_name(gname, el, idx, n) = haskey(el, "_label") ? string(gname, "_", el["_label"]) :
-                                 n == 1 ? String(gname) : string(gname, idx)
+member_name(group_name, el, idx, n) = haskey(el, "_label") ? string(group_name, "_", el["_label"]) :
+                                 n == 1 ? String(group_name) : string(group_name, idx)
 
 """
     build_member(group, name, el, ctx, role) -> Dict{String,Any}
@@ -594,9 +594,9 @@ function check_known_keys(block::AbstractDict, ref::AbstractDict, who::AbstractS
 
     # Se baja a los sub-bloques (camera_config, photometry_config...), salvo los de nombres libres
     for (k, v) in block
-        kk = String(k)
-        (v isa AbstractDict && ref[kk] isa AbstractDict && !(kk in FREE_KEY_BLOCKS)) || continue
-        check_known_keys(v, ref[kk], "$who.$kk")
+        key_name = String(k)
+        (v isa AbstractDict && ref[key_name] isa AbstractDict && !(key_name in FREE_KEY_BLOCKS)) || continue
+        check_known_keys(v, ref[key_name], "$who.$key_name")
     end
     return nothing
 end
@@ -675,9 +675,9 @@ function scenario_defaults(spec::AbstractDict, spec_dir::AbstractString)
     member_fields = deepcopy(DEFAULT_MEMBER_FIELDS)       # valores de fábrica de cada miembro
 
     if haskey(spec, "template")
-        tpath = String(spec["template"])
-        isabspath(tpath) || (tpath = normpath(joinpath(spec_dir, tpath)))
-        deep_merge!(cfg, read_json(tpath))
+        template_path = String(spec["template"])
+        isabspath(template_path) || (template_path = normpath(joinpath(spec_dir, template_path)))
+        deep_merge!(cfg, read_json(template_path))
         # Del template solo interesa lo común; los miembros los define la spec
         delete!(cfg, "objectives")
         delete!(cfg, "observers")

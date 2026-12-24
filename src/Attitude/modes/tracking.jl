@@ -57,13 +57,13 @@ const TRACKING_KEYS = ("type", "objective", "roll")
 const TRACKING_ROLL_KEYS = ("body_axis", "direction")
 
 """
-    parse_tracking(b, name) -> TrackingSpec
+    parse_tracking(block, name) -> TrackingSpec
 
 Lee y valida un bloque `attitude` de tipo `tracking`. La comprobación del montaje
 de la cámara y del nombre del objetivo la hace `bind_attitude`.
 
 # Argumentos
-- `b::Dict{String,Any}`: bloque `attitude`.
+- `block::Dict{String,Any}`: bloque `attitude`.
 - `name::AbstractString`: miembro que lo usa (p. ej. `"Observer 'cam1'"`), para los mensajes de error.
 
 # Devuelve
@@ -75,23 +75,23 @@ de la cámara y del nombre del objetivo la hace `bind_attitude`.
 
 # Ejemplo
 ```julia
-b = Dict{String,Any}("type" => "tracking", "objective" => "deb1",
+block = Dict{String,Any}("type" => "tracking", "objective" => "deb1",
     "roll" => Dict{String,Any}("body_axis" => [0, -1, 0], "direction" => [0, 0, 1]))
-parse_tracking(b, "Observer 'cam1'")
+parse_tracking(block, "Observer 'cam1'")
 ```
 """
-function parse_tracking(b::Dict{String,Any}, name::AbstractString)
+function parse_tracking(block::Dict{String,Any}, name::AbstractString)
     who = "$name (attitude 'tracking')"
-    check_keys(b, TRACKING_KEYS; who = who)
+    check_keys(block, TRACKING_KEYS; who = who)
 
     # Objetivo que se sigue: nombre del miembro en la sección "objectives"
-    haskey(b, "objective") || error("$who: missing 'objective' (name of the objective to track).")
-    obj = b["objective"]
+    haskey(block, "objective") || error("$who: missing 'objective' (name of the objective to track).")
+    obj = block["objective"]
     (obj isa AbstractString && !isempty(obj)) || error("$who: 'objective' must be a name such as \"deb1\" (got $(repr(obj))).")
 
     # Sub-bloque "roll": eje del cuerpo y dirección a la que se acerca
-    haskey(b, "roll") || error("$who: missing 'roll' block {\"body_axis\": [x, y, z], \"direction\": ...}.")
-    roll = b["roll"]
+    haskey(block, "roll") || error("$who: missing 'roll' block {\"body_axis\": [x, y, z], \"direction\": ...}.")
+    roll = block["roll"]
     roll isa AbstractDict || error("$who: 'roll' must be a block {\"body_axis\": [x, y, z], \"direction\": ...}.")
     w = "$who, 'roll'"
     check_keys(roll, TRACKING_ROLL_KEYS; who = w)

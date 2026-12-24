@@ -115,17 +115,17 @@ usando la imagen de fondo precalculada en los instantes sin Tierra.
 - `C_ci::AbstractMatrix`: DCM ECI -> cámara; `cam::CameraIntrinsics`.
 
 # Devuelve
-- `(stars, render)` con las estrellas visibles, o `field` sin cambios.
+- `(light_sources, pixels)` con las estrellas visibles, o `field` sin cambios.
 
 # Excepciones
 - Ninguna.
 """
 function hide_stars_behind_earth(field, r_obs::SVector{3,Float64}, C_ci::AbstractMatrix, cam::CameraIntrinsics)
     (field === nothing || !is_earth_near_view(C_ci, r_obs, cam)) && return field
-    is_visible = [!is_earth_occulted(r_obs, radec_to_vec(ra, dec)) for (ra, dec) in zip(field.stars.ra, field.stars.dec)]
+    is_visible = [!is_earth_occulted(r_obs, radec_to_vec(ra, dec)) for (ra, dec) in zip(field.light_sources.ra, field.light_sources.dec)]
     all(is_visible) && return field
-    r = field.render
-    return (stars = field.stars[is_visible, :], render = (x = r.x[is_visible], y = r.y[is_visible], flux = r.flux[is_visible]))
+    r = field.pixels
+    return (light_sources = field.light_sources[is_visible, :], pixels = (x = r.x[is_visible], y = r.y[is_visible], flux = r.flux[is_visible]))
 end
 
 # Factor de Lambert en el punto P de la superficie terrestre (ECI, km): coseno del ángulo entre la

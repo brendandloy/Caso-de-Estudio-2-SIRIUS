@@ -266,7 +266,7 @@ function shape_block(entry, name::AbstractString)
 end
 
 # Medidas que trae el bloque, de entre las de la forma
-given_dims(b::AbstractDict, entry) = [k for k in entry.dims if haskey(b, k)]
+given_dims(block::AbstractDict, entry) = [k for k in entry.dims if haskey(block, k)]
 
 """
     parse_shape(block, name) -> ShapeSpec
@@ -292,34 +292,34 @@ de que el objetivo probablemente no se verá en la imagen, pero lo acepta.
 parse_shape(Dict("type" => "cylinder", "radius_m" => 1.5, "height_m" => 8.0, "seed" => 1), "deb")
 ```
 """
-function parse_shape(block, name::AbstractString)
-    b = todict(block)
-    type = String(b["type"])
+function parse_shape(raw_block, name::AbstractString)
+    block = todict(raw_block)
+    type = String(block["type"])
     who = "Objective '$name' (shape '$type')"
     type == "random" && error("$who: a 'random' shape must be resolved first (resolve_shape).")
     entry = shape_entry(type)
 
     # Claves admitidas y medidas completas
-    check_keys(b, ("type", "class", "seed", entry.dims...); who = who)
-    missing_dims = [k for k in entry.dims if !haskey(b, k)]
+    check_keys(block, ("type", "class", "seed", entry.dims...); who = who)
+    missing_dims = [k for k in entry.dims if !haskey(block, k)]
     isempty(missing_dims) || error("$who: missing $(join(missing_dims, ", ")) " *
         "(give all of $(join(entry.dims, ", ")) or none to draw them at random).")
 
     # Medidas positivas y comprobaciones propias de la forma
     dims = Dict{String,Float64}()
     for k in entry.dims
-        v = getnum(b, k, who)
+        v = getnum(block, k, who)
         v > 0 || error("$who: '$k' must be > 0 (got $v).")
         dims[k] = v
     end
     entry.check(dims, who)
 
     # Clase informativa: tiene que ser una de las del modelo de población
-    haskey(b, "class") && !(Symbol(b["class"]) in SHAPE_CLASSES) &&
-        error("$who: unknown 'class' '$(b["class"])'. Available: $(join(SHAPE_CLASSES, ", ")).")
+    haskey(block, "class") && !(Symbol(block["class"]) in SHAPE_CLASSES) &&
+        error("$who: unknown 'class' '$(block["class"])'. Available: $(join(SHAPE_CLASSES, ", ")).")
 
     # Semilla de la malla y de las ópticas: la del bloque o una nueva que se imprime
-    seed = get_or_draw_seed(b, who; hint = "to its 'shape' block")
+    seed = get_or_draw_seed(block, who; hint = "to its 'shape' block")
 
     # Aviso (no error) si es más pequeño que el mínimo de los sorteos
     lc = entry.lc(dims)
@@ -358,29 +358,29 @@ resolve_shape(Dict("type" => "random"), "deb1"; seed = 42)
 # Dict("type" => "cylinder", "class" => "rocket_body", "radius_m" => ..., "height_m" => ..., "seed" => 42)
 ```
 """
-function resolve_shape(block, name::AbstractString; seed::Integer)
-    b = todict(block)
-    type = String(b["type"])
+function resolve_shape(raw_block, name::AbstractString; seed::Integer)
+    block = todict(raw_block)
+    type = String(block["type"])
     who = "Objective '$name' (shape '$type')"
     rng = MersenneTwister(seed)
     out = Dict{String,Any}()
 
     if type == "random"
         # Forma y medidas aleatorias según la población real
-        check_keys(b, ("type", "seed"); who = who)
+        check_keys(block, ("type", "seed"); who = who)
         class = sample_class(rng)
         type = sample_shape_type(rng, class)
         merge!(out, round_dims(sample_dims(rng, type, class)))
         out["class"] = String(class)
     else
         entry = shape_entry(type)
-        if isempty(given_dims(b, entry))
+        if isempty(given_dims(block, entry))
             # Forma elegida, medidas aleatorias con el tamaño de su clase
-            check_keys(b, ("type", "seed"); who = who)
+            check_keys(block, ("type", "seed"); who = who)
             merge!(out, round_dims(sample_dims(rng, type, entry.size_class)))
         else
             # Medidas concretas: se copian (parse_shape avisa si falta alguna)
-            for (k, v) in b
+            for (k, v) in block
                 k in ("type", "seed") || (out[k] = v)
             end
         end
@@ -419,16 +419,16 @@ parse_member_shape(entry, "deb")       # ShapeSpec con forma y medidas sorteadas
 ```
 """
 function parse_member_shape(entry, name::AbstractString)
-    b = shape_block(entry, name)
-    type = String(b["type"])
-    needs_draw = type == "random" || isempty(given_dims(b, shape_entry(type)))
+    block = shape_block(entry, name)
+    type = String(block["type"])
+    needs_draw = type == "random" || isempty(given_dims(block, shape_entry(type)))
 
     if needs_draw
         who = "Objective '$name' (shape '$type')"
-        seed = get_or_draw_seed(b, who; hint = "to its 'shape' block")      # semilla del sorteo
-        b = resolve_shape(b, name; seed = seed)
+        seed = get_or_draw_seed(block, who; hint = "to its 'shape' block")  # semilla del sorteo
+        block = resolve_shape(block, name; seed = seed)
     end
-    return parse_shape(b, name)
+    return parse_shape(block, name)
 end
 
 # L_c (m) de una forma ya validada

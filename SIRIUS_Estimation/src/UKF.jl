@@ -40,15 +40,15 @@ using LinearAlgebra
 const MAX_JITTER_ATTEMPTS = 8
 
 """
-    UKFParameters(lambda, wm, wc)
+    UKFParameters(lambda, mean_weights, covariance_weights)
 
 Parámetro de escala `lambda` (λ) y pesos de los 2n+1 puntos sigma para la media
-(`wm`) y la covarianza (`wc`). Se construye con `build_ukf_parameters`.
+(`mean_weights`) y la covarianza (`covariance_weights`). Se construye con `build_ukf_parameters`.
 """
 struct UKFParameters
     lambda::Float64
-    wm::Vector{Float64}
-    wc::Vector{Float64}
+    mean_weights::Vector{Float64}
+    covariance_weights::Vector{Float64}
 end
 
 """
@@ -67,13 +67,13 @@ Van der Merwe (2004), ec. 3.12; T8 (parte 2), diap. 51-52.
 function build_ukf_parameters(n::Int; alpha::Real, beta::Real, kappa::Real)
     lambda = alpha^2 * (n + kappa) - n
 
-    wm = fill(1.0 / (2.0 * (n + lambda)), 2 * n + 1)
-    wc = fill(1.0 / (2.0 * (n + lambda)), 2 * n + 1)
+    mean_weights = fill(1.0 / (2.0 * (n + lambda)), 2 * n + 1)
+    covariance_weights = fill(1.0 / (2.0 * (n + lambda)), 2 * n + 1)
 
-    wm[1] = lambda / (n + lambda)
-    wc[1] = lambda / (n + lambda) + 1.0 - alpha^2 + beta
+    mean_weights[1] = lambda / (n + lambda)
+    covariance_weights[1] = lambda / (n + lambda) + 1.0 - alpha^2 + beta
 
-    return UKFParameters(lambda, wm, wc)
+    return UKFParameters(lambda, mean_weights, covariance_weights)
 end
 
 """
@@ -156,14 +156,14 @@ function ukf_predict(x::Vector{Float64}, P::AbstractMatrix{Float64}, f, Q::Abstr
     x_pred = zeros(n)
 
     for i in eachindex(propagated_sigma_points)
-        x_pred += ukf_params.wm[i] * propagated_sigma_points[i]
+        x_pred += ukf_params.mean_weights[i] * propagated_sigma_points[i]
     end
 
     P_pred = zeros(n, n)
 
     for i in eachindex(propagated_sigma_points)
         dx = propagated_sigma_points[i] - x_pred
-        P_pred += ukf_params.wc[i] * (dx * dx')
+        P_pred += ukf_params.covariance_weights[i] * (dx * dx')
     end
 
     P_pred += Matrix(Q)
@@ -198,7 +198,7 @@ function build_measurement_update_matrices(x_pred::Vector{Float64}, sigma_points
     y_pred = zeros(n_y)
 
     for i in eachindex(y_sigma)
-        y_pred += ukf_params.wm[i] * y_sigma[i]
+        y_pred += ukf_params.mean_weights[i] * y_sigma[i]
     end
 
     Pyy = zeros(n_y, n_y)
@@ -208,8 +208,8 @@ function build_measurement_update_matrices(x_pred::Vector{Float64}, sigma_points
         dx = sigma_points_pred[i] - x_pred
         dy = y_sigma[i] - y_pred
 
-        Pyy += ukf_params.wc[i] * (dy * dy')
-        Pxy += ukf_params.wc[i] * (dx * dy')
+        Pyy += ukf_params.covariance_weights[i] * (dy * dy')
+        Pxy += ukf_params.covariance_weights[i] * (dx * dy')
     end
 
     Pyy += Matrix(R)

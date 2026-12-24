@@ -122,10 +122,10 @@ negativa) cortaría siempre la esfera y nunca tendría LOS.
 - Ninguna.
 """
 function project_to_surface(r::SVector{3,Float64})
-    rn = norm(r)
-    depth = R_EARTH - rn                                   # > 0 si está bajo la superficie
+    r_norm = norm(r)
+    depth = R_EARTH - r_norm                               # > 0 si está bajo la superficie
     depth <= TOL && return r
-    depth <= MAX_PROJECT_DEPTH_KM && return (R_EARTH / rn) * r
+    depth <= MAX_PROJECT_DEPTH_KM && return (R_EARTH / r_norm) * r
     return nothing
 end
 

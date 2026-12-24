@@ -118,4 +118,4 @@ function frame_star_field!(star_catalog::DataFrame, sky, C_ci::AbstractMatrix, r
 end
 
 # Filas de observed_star_catalog.csv para un campo estelar: píxel (x, y) y magnitud de cada estrella
-star_catalog_rows(star_field) = DataFrame(x = star_field.render.x, y = star_field.render.y, Vmag = star_field.stars.mag)
+star_catalog_rows(star_field) = DataFrame(x = star_field.pixels.x, y = star_field.pixels.y, Vmag = star_field.light_sources.mag)

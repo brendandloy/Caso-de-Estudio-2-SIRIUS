@@ -55,17 +55,17 @@ function fragment_cumulative(L::Real)
     (b[1] <= L <= b[end]) || error("fragment_cumulative: L = $L m outside [$(b[1]), $(b[end])] m.")
 
     # N(>b_i) en cada límite, empezando por N(>b_1) = 1 y encadenando los tramos
-    Nb = ones(length(b))
+    count_at_break = ones(length(b))
     for i in eachindex(β)
-        Nb[i + 1] = Nb[i] * (b[i + 1] / b[i])^(-β[i])
+        count_at_break[i + 1] = count_at_break[i] * (b[i + 1] / b[i])^(-β[i])
     end
 
     i = min(searchsortedlast(collect(b), L), length(β))   # tramo que contiene L
-    N = Nb[i] * (L / b[i])^(-β[i])
+    N = count_at_break[i] * (L / b[i])^(-β[i])
 
     # Normalización en 0.1 m (límite del catálogo, donde están los recuentos por clase)
     i10 = min(searchsortedlast(collect(b), 0.1), length(β))
-    return N / (Nb[i10] * (0.1 / b[i10])^(-β[i10]))
+    return N / (count_at_break[i10] * (0.1 / b[i10])^(-β[i10]))
 end
 
 """
@@ -97,18 +97,18 @@ function sample_fragment_lc(rng::AbstractRNG, lo::Real, hi::Real)
     (b[1] <= lo < hi <= b[end]) || error("sample_fragment_lc: need $(b[1]) <= lo < hi <= $(b[end]) m (got $lo, $hi).")
 
     # Tramos recortados a [lo, hi] y su peso N(>a) - N(>b)
-    segs = Tuple{Float64,Float64,Float64}[]
+    segments = Tuple{Float64,Float64,Float64}[]
     w = Float64[]
     for i in eachindex(β)
         a, c = max(b[i], lo), min(b[i + 1], hi)
         a < c || continue
-        push!(segs, (a, c, β[i]))
+        push!(segments, (a, c, β[i]))
         push!(w, fragment_cumulative(a) - fragment_cumulative(c))
     end
 
     # Tramo elegido con probabilidad proporcional a su peso
     k = searchsortedfirst(cumsum(w) ./ sum(w), rand(rng))
-    a, c, βk = segs[min(k, length(segs))]
+    a, c, βk = segments[min(k, length(segments))]
 
     # Inversión de la función de distribución dentro del tramo
     u = rand(rng)

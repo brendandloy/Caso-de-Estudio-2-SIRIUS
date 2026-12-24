@@ -43,14 +43,14 @@ end
 const RANDOM_KEYS = ("type", "seed")
 
 """
-    parse_random(b, name) -> RandomSpec
+    parse_random(block, name) -> RandomSpec
 
 Lee y valida un bloque `attitude` de tipo `random`. El rango de |ω| sale del
 parámetro maestro `RANDOM_W_RANGE_DEG_S`. Si no hay `seed`, sortea una y la imprime
 junto al nombre del objetivo.
 
 # Argumentos
-- `b::Dict{String,Any}`: bloque `attitude`.
+- `block::Dict{String,Any}`: bloque `attitude`.
 - `name::AbstractString`: miembro que lo usa (p. ej. `"Objective 'deb'"`), para los mensajes.
 
 # Devuelve
@@ -65,14 +65,14 @@ junto al nombre del objetivo.
 parse_random(Dict{String,Any}("type" => "random", "seed" => 42), "deb")
 ```
 """
-function parse_random(b::Dict{String,Any}, name::AbstractString)
+function parse_random(block::Dict{String,Any}, name::AbstractString)
     who = "$name (attitude 'random')"
-    check_keys(b, RANDOM_KEYS; who = who)
+    check_keys(block, RANDOM_KEYS; who = who)
 
     wmin, wmax = RANDOM_W_RANGE_DEG_S                     # parámetro maestro (°/s)
 
     # Semilla del bloque o una nueva, que se imprime para poder repetir este caso
-    seed = get_or_draw_seed(b, who; hint = "to its 'attitude' block")
+    seed = get_or_draw_seed(block, who; hint = "to its 'attitude' block")
 
     return RandomSpec(deg2rad(wmin), deg2rad(wmax), seed)
 end

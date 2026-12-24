@@ -74,13 +74,13 @@ function load_tles(path::AbstractString)
 end
 
 """
-    select_tles(tles, sel, path) -> Vector{TLE}
+    select_tles(tles, selection, path) -> Vector{TLE}
 
 Filtra la lista de TLEs según el bloque `select` del grupo.
 
 # Argumentos
 - `tles::AbstractVector`: TLEs leídos del archivo.
-- `sel`: bloque `select` (`norad_ids`, `names` o `range`), o `nothing` para usar todos.
+- `selection`: bloque `select` (`norad_ids`, `names` o `range`), o `nothing` para usar todos.
 - `path::AbstractString`: ruta del archivo, solo para los mensajes de error.
 
 # Devuelve
@@ -97,30 +97,30 @@ select_tles(tles, Dict("norad_ids" => [47699]), "ejemplo.tle")   # [TLE de AMAZO
 select_tles(tles, Dict("range" => [1, 50]), "catalogo.tle")       # los 50 primeros
 ```
 """
-function select_tles(tles::AbstractVector, sel, path::AbstractString)
-    sel === nothing && return collect(tles)
+function select_tles(tles::AbstractVector, selection, path::AbstractString)
+    selection === nothing && return collect(tles)
 
     modes = ("norad_ids", "names", "range")
-    check_keys(sel, modes; who = "tle select")
-    count(k -> haskey(sel, k), modes) == 1 ||
+    check_keys(selection, modes; who = "tle select")
+    count(k -> haskey(selection, k), modes) == 1 ||
         error("'tle select': use exactly one of norad_ids, names or range.")
 
-    if haskey(sel, "norad_ids")
+    if haskey(selection, "norad_ids")
         # Búsqueda por número NORAD, conservando el orden pedido
-        return map(sel["norad_ids"]) do id
+        return map(selection["norad_ids"]) do id
             i = findfirst(t -> t.satellite_number == Int(id), tles)
             i === nothing && error("NORAD id $id not found in '$path'.")
             tles[i]
         end
-    elseif haskey(sel, "names")
+    elseif haskey(selection, "names")
         # Búsqueda por nombre exacto (sin espacios sobrantes)
-        return map(sel["names"]) do name
+        return map(selection["names"]) do name
             i = findfirst(t -> strip(t.name) == strip(String(name)), tles)
             i === nothing && error("TLE name '$name' not found in '$path'.")
             tles[i]
         end
     else
-        r = sel["range"]
+        r = selection["range"]
         length(r) == 2 || error("'tle select': 'range' must be [first, last].")
         a, b = Int(r[1]), Int(r[2])
         (1 <= a <= b <= length(tles)) ||

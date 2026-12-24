@@ -44,12 +44,12 @@ end
 const SPIN_KEYS = ("type", "w_deg_s", "w_dir", "q", "euler_deg", "sequence")
 
 """
-    parse_spin(b, name) -> SpinSpec
+    parse_spin(block, name) -> SpinSpec
 
 Lee y valida un bloque `attitude` de tipo `spin`.
 
 # Argumentos
-- `b::Dict{String,Any}`: bloque `attitude`.
+- `block::Dict{String,Any}`: bloque `attitude`.
 - `name::AbstractString`: miembro que lo usa (p. ej. `"Objective 'deb'"`), para los mensajes de error.
 
 # Devuelve
@@ -64,29 +64,29 @@ Lee y valida un bloque `attitude` de tipo `spin`.
 parse_spin(Dict{String,Any}("type" => "spin", "w_deg_s" => 2, "w_dir" => [0, 0, 1]), "deb")
 ```
 """
-function parse_spin(b::Dict{String,Any}, name::AbstractString)
+function parse_spin(block::Dict{String,Any}, name::AbstractString)
     who = "$name (attitude 'spin')"
-    check_keys(b, SPIN_KEYS; who = who)
+    check_keys(block, SPIN_KEYS; who = who)
 
-    w = getnum(b, "w_deg_s", who)
+    w = getnum(block, "w_deg_s", who)
 
     # Sin giro el eje no importa; con giro es obligatorio
-    axis = if haskey(b, "w_dir")
-        getunit(b, "w_dir", who)
+    axis = if haskey(block, "w_dir")
+        getunit(block, "w_dir", who)
     else
         w == 0 || error("$who: 'w_dir' is required when 'w_deg_s' ≠ 0.")
         Vec3(1.0, 0.0, 0.0)
     end
 
     # Actitud inicial opcional (C_bi); parse_orientation valida el bloque
-    C_bi0 = parse_orientation(b, who; required = false)
-    q0 = initial_quaternion(b, C_bi0, who)
+    C_bi0 = parse_orientation(block, who; required = false)
+    q0 = initial_quaternion(block, C_bi0, who)
 
     return SpinSpec(q0, axis, deg2rad(w))
 end
 
 """
-    initial_quaternion(b, C_bi0, who) -> SVector{4,Float64}
+    initial_quaternion(block, C_bi0, who) -> SVector{4,Float64}
 
 Cuaternión inicial del modo `spin`: el `q` del bloque tal cual (normalizado), o el de la
 DCM (`dcm_to_quat`) si la actitud se dio con ángulos de Euler. Sin actitud inicial, la
@@ -96,7 +96,7 @@ Por qué existe: el `q` del usuario no se convierte a DCM y de vuelta, así se c
 signo que escribió.
 
 # Argumentos
-- `b::Dict{String,Any}`: bloque `attitude` (ya validado por `parse_orientation`).
+- `block::Dict{String,Any}`: bloque `attitude` (ya validado por `parse_orientation`).
 - `C_bi0`: DCM C_bi inicial, o `nothing` si no se dio.
 - `who::AbstractString`: miembro y modo, para los mensajes de error.
 
@@ -106,10 +106,10 @@ signo que escribió.
 # Excepciones
 - Ninguna.
 """
-function initial_quaternion(b::Dict{String,Any}, C_bi0, who::AbstractString)
+function initial_quaternion(block::Dict{String,Any}, C_bi0, who::AbstractString)
     C_bi0 === nothing && return SVector(1.0, 0.0, 0.0, 0.0)
-    if haskey(b, "q")
-        q = SVector{4,Float64}(getvec(b, "q", 4, who))
+    if haskey(block, "q")
+        q = SVector{4,Float64}(getvec(block, "q", 4, who))
         return q / norm(q)
     end
     return dcm_to_quat(C_bi0)

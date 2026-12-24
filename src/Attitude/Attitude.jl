@@ -39,7 +39,7 @@ module Attitude
 #
 # Contrato de un modo (para añadir uno nuevo basta con crear un archivo en modes/):
 #   1. struct NuevoSpec <: AttitudeSpec ... end                    parámetros ya validados
-#   2. parse_nuevo(b::Dict{String,Any}, who) -> NuevoSpec           lee y valida el bloque
+#   2. parse_nuevo(block::Dict{String,Any}, who) -> NuevoSpec           lee y valida el bloque
 #      (who = "Objective 'deb'" u "Observer 'cam1'", para los mensajes de error)
 #   3. compute_attitude(spec::NuevoSpec, traj, sun_dir) -> AttitudeData
 #   4. register_attitude!("nuevo", parse_nuevo), o con roles = ("Objective",) u ("Observer",)
@@ -89,7 +89,7 @@ const ATTITUDE_ROLES = Dict{String,Tuple{Vararg{String}}}()
 """
     register_attitude!(name, f; roles=("Objective", "Observer")) -> Nothing
 
-Registra la función `f(b, who)` que lee el bloque de un modo de actitud y los roles
+Registra la función `f(block, who)` que lee el bloque de un modo de actitud y los roles
 (objetivos, observadores o ambos) que lo pueden usar.
 
 # Argumentos
@@ -137,21 +137,21 @@ parse_attitude(Dict("type" => "spin", "w_deg_s" => 2, "w_dir" => [0, 0, 1]), "de
 parse_attitude(Dict("type" => "fixed", "frame" => "ECI", "q" => [1, 0, 0, 0]), "cam1"; role = "Observer")
 ```
 """
-function parse_attitude(block, name::AbstractString; role::AbstractString = "Objective")
+function parse_attitude(raw_block, name::AbstractString; role::AbstractString = "Objective")
     who = "$role '$name'"                           # p. ej. "Observer 'cam1'"
-    b = todict(block)
-    b isa Dict{String,Any} || error("$who: 'attitude' must be a block {...} (got $(repr(block))).")
-    haskey(b, "type") || error("$who: 'attitude' block without 'type'.")
+    block = todict(raw_block)
+    block isa Dict{String,Any} || error("$who: 'attitude' must be a block {...} (got $(repr(raw_block))).")
+    haskey(block, "type") || error("$who: 'attitude' block without 'type'.")
 
     # El modo se busca en el registro; si no existe se listan los disponibles
-    mode = String(b["type"])
+    mode = String(block["type"])
     haskey(ATTITUDES, mode) || error(
         "$who: unknown attitude type '$mode'. Available: " * join(sort!(collect(keys(ATTITUDES))), ", "))
     role in ATTITUDE_ROLES[mode] || error(
         "$who: attitude type '$mode' is not available for this role. Available: " *
         join(sort!([m for (m, r) in ATTITUDE_ROLES if role in r]), ", "))
 
-    return ATTITUDES[mode](b, who)
+    return ATTITUDES[mode](block, who)
 end
 
 """

@@ -45,18 +45,18 @@ end
         n, α, β, κ = 6, 0.5, 2.0, 1.0
         p = build_ukf_parameters(n; alpha = α, beta = β, kappa = κ)
         @test p.lambda ≈ α^2 * (n + κ) - n
-        @test length(p.wm) == length(p.wc) == 2n + 1
-        @test sum(p.wm) ≈ 1.0
-        @test sum(p.wc) ≈ 2.0 - α^2 + β          # 1 + (1 − α² + β) del punto central
-        @test all(p.wm[2:end] .≈ 1 / (2 * (n + p.lambda)))
+        @test length(p.mean_weights) == length(p.covariance_weights) == 2n + 1
+        @test sum(p.mean_weights) ≈ 1.0
+        @test sum(p.covariance_weights) ≈ 2.0 - α^2 + β  # 1 + (1 − α² + β) del punto central
+        @test all(p.mean_weights[2:end] .≈ 1 / (2 * (n + p.lambda)))
     end
 
     @testset "Puntos sigma reproducen x y P" begin
         sp = generate_sigma_points(X0, P0, PARAMS, 0.0)
         @test length(sp) == 13
         @test sp[1] == X0
-        mean_sp = sum(PARAMS.wm[i] * sp[i] for i in eachindex(sp))
-        cov_sp = sum(PARAMS.wc[i] * (sp[i] - X0) * (sp[i] - X0)' for i in eachindex(sp))
+        mean_sp = sum(PARAMS.mean_weights[i] * sp[i] for i in eachindex(sp))
+        cov_sp = sum(PARAMS.covariance_weights[i] * (sp[i] - X0) * (sp[i] - X0)' for i in eachindex(sp))
         @test mean_sp ≈ X0 rtol = 1e-9
         @test cov_sp ≈ P0 rtol = 1e-9
     end

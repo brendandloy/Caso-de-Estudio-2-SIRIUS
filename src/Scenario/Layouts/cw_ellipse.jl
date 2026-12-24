@@ -50,9 +50,8 @@ function cw_ellipse_layout(chief::AbstractDict, layout::AbstractDict, ctx)
     check_keys(layout, ("type", "n", "x_amplitude_km", "y_center_km", "z_amplitude_km",
                         "phase_deg", "z_phase_deg", "include_chief"); who = "cw_ellipse")
 
-    nf = getreq(layout, "n")
-    (isinteger(nf) && nf >= 1) || error("'cw_ellipse': 'n' must be an integer >= 1 (got $nf).")
-    n = Int(nf)
+    n_members = getreq(layout, "n")
+    (isinteger(n_members) && n_members >= 1) || error("'cw_ellipse': 'n' must be an integer >= 1 (got $n_members).")
 
     A  = getreq(layout, "x_amplitude_km")
     yc = getreq(layout, "y_center_km")
@@ -60,20 +59,20 @@ function cw_ellipse_layout(chief::AbstractDict, layout::AbstractDict, ctx)
     A > 0  || error("'cw_ellipse': 'x_amplitude_km' must be > 0 (got $A).")
     B >= 0 || error("'cw_ellipse': 'z_amplitude_km' must be >= 0 (got $B).")
 
-    phase = getopt(layout, "phase_deg", 0.0)
-    zph   = deg2rad(getopt(layout, "z_phase_deg", 0.0))
-    nm    = sqrt(ctx.mu / chief["SMA"]^3)                       # movimiento medio del chief (rad/s)
+    phase       = getopt(layout, "phase_deg", 0.0)
+    z_phase     = deg2rad(getopt(layout, "z_phase_deg", 0.0))
+    mean_motion = sqrt(ctx.mu / chief["SMA"]^3)                 # movimiento medio del chief (rad/s)
 
     states = Vector{Float64}[]
-    for k in 0:n-1
-        θ = deg2rad(phase + 360.0 * k / n)                      # fase del miembro k en la elipse
+    for k in 0:Int(n_members)-1
+        θ = deg2rad(phase + 360.0 * k / n_members)              # fase del miembro k en la elipse
         push!(states, [
             A * cos(θ),                                         # x
             yc - 2 * A * sin(θ),                                # y
-            B * cos(θ - zph),                                   # z
-            -A * nm * sin(θ),                                   # ẋ
-            -2 * A * nm * cos(θ),                               # ẏ = -2·n·x (sin deriva)
-            -B * nm * sin(θ - zph)                              # ż
+            B * cos(θ - z_phase),                               # z
+            -A * mean_motion * sin(θ),                          # ẋ
+            -2 * A * mean_motion * cos(θ),                      # ẏ = -2·n·x (sin deriva)
+            -B * mean_motion * sin(θ - z_phase)                 # ż
         ])
     end
 

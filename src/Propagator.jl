@@ -146,14 +146,14 @@ function harmonic_acceleration(V, W, C, S, Nmax::Int)
             ax += gm_R2 * (-Cnm * V[n+2, 2])             # V_{n+1,1}
             ay += gm_R2 * (-Cnm * W[n+2, 2])             # W_{n+1,1}
         else
-            fac = (n - m + 2) * (n - m + 1)              # (n-m+2)! / (n-m)!
+            factorial_ratio = (n - m + 2) * (n - m + 1)  # (n-m+2)! / (n-m)!
             ax += gm_R2 * 0.5 * (
                 -Cnm * V[n+2, m+2] - Snm * W[n+2, m+2] +       # términos de orden m+1
-                fac * (Cnm * V[n+2, m] + Snm * W[n+2, m])      # términos de orden m-1
+                factorial_ratio * (Cnm * V[n+2, m] + Snm * W[n+2, m])  # términos de orden m-1
             )
             ay += gm_R2 * 0.5 * (
                 -Cnm * W[n+2, m+2] + Snm * V[n+2, m+2] +
-                fac * (-Cnm * W[n+2, m] + Snm * V[n+2, m])
+                factorial_ratio * (-Cnm * W[n+2, m] + Snm * V[n+2, m])
             )
         end
 

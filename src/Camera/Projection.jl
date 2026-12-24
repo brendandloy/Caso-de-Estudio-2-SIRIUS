@@ -47,49 +47,49 @@ function radec_to_vec(ra_deg::Real, dec_deg::Real)
 end
 
 """
-    prefilter_box(stars, boresight_vec, cone_deg) -> DataFrame
+    prefilter_box(light_sources, boresight_vec, cone_deg) -> DataFrame
 
 Primer filtro, muy rápido: fuentes con declinación a menos de `cone_deg/2` de la del
 boresight (banda en Dec).
 
 # Argumentos
-- `stars::DataFrame`: fuentes con `ra`, `dec` (°).
+- `light_sources::DataFrame`: fuentes con `ra`, `dec` (°).
 - `boresight_vec`: boresight unitario en ECI.
 - `cone_deg::Real`: apertura total del cono de prefiltro (°).
 
 # Devuelve
-- Las filas de `stars` dentro de la banda.
+- Las filas de `light_sources` dentro de la banda.
 
 # Excepciones
 - Ninguna.
 """
-function prefilter_box(stars, boresight_vec, cone_deg::Real)
+function prefilter_box(light_sources, boresight_vec, cone_deg::Real)
     _, dec0 = vec_to_radec(boresight_vec)
     half = cone_deg / 2
-    return stars[dec0 - half .<= stars.dec .<= dec0 + half, :]
+    return light_sources[dec0 - half .<= light_sources.dec .<= dec0 + half, :]
 end
 
 """
-    filter_cone(stars, boresight_vec, cone_deg) -> DataFrame
+    filter_cone(light_sources, boresight_vec, cone_deg) -> DataFrame
 
 Fuentes a menos de `cone_deg/2` del boresight (separación angular).
 
 # Argumentos
-- `stars::DataFrame`: fuentes con `ra`, `dec` (°).
+- `light_sources::DataFrame`: fuentes con `ra`, `dec` (°).
 - `boresight_vec`: boresight unitario en ECI.
 - `cone_deg::Real`: apertura total del cono (°).
 
 # Devuelve
-- Las filas de `stars` dentro del cono.
+- Las filas de `light_sources` dentro del cono.
 
 # Excepciones
 - Ninguna.
 """
-function filter_cone(stars, boresight_vec, cone_deg::Real)
+function filter_cone(light_sources, boresight_vec, cone_deg::Real)
     b = SVector{3,Float64}(boresight_vec)
     cos_half = cos(deg2rad(cone_deg / 2))
-    is_in_cone = [dot(radec_to_vec(ra, dec), b) >= cos_half for (ra, dec) in zip(stars.ra, stars.dec)]
-    return stars[is_in_cone, :]
+    is_in_cone = [dot(radec_to_vec(ra, dec), b) >= cos_half for (ra, dec) in zip(light_sources.ra, light_sources.dec)]
+    return light_sources[is_in_cone, :]
 end
 
 # Píxel que se asigna a una fuente detrás de la cámara (z_c <= 0): queda fuera de la imagen
@@ -167,13 +167,13 @@ function radec_to_pixels!(x::Vector{Int}, y::Vector{Int},
 end
 
 """
-    prepare_render_dict(stars, C_ci, cam; mag0=8.0, flux0=20_000.0) -> NamedTuple
+    prepare_render_dict(light_sources, C_ci, cam; mag0=8.0, flux0=20_000.0) -> NamedTuple
 
 Calcula los píxeles y el flujo relativo de una lista de fuentes (estrellas o RSOs)
 para una orientación de la cámara.
 
 # Argumentos
-- `stars::DataFrame`: fuentes con columnas `ra`, `dec` (°) y `mag`.
+- `light_sources::DataFrame`: fuentes con columnas `ra`, `dec` (°) y `mag`.
 - `C_ci::AbstractMatrix`: DCM ECI -> cámara en este instante.
 - `cam::CameraIntrinsics`: intrínsecos.
 - `mag0`, `flux0`: magnitud y flujo de referencia de la escala de flujo.
@@ -184,15 +184,15 @@ para una orientación de la cámara.
 # Excepciones
 - Ninguna.
 """
-function prepare_render_dict(stars::DataFrame, C_ci::AbstractMatrix, cam::CameraIntrinsics;
+function prepare_render_dict(light_sources::DataFrame, C_ci::AbstractMatrix, cam::CameraIntrinsics;
                              mag0::Real = 8.0, flux0::Real = 20_000.0)
 
-    n = nrow(stars)
+    n = nrow(light_sources)
 
     # Force dense, type-stable arrays (fast in hot loops)
-    ra  = Vector{Float64}(stars.ra)
-    dec = Vector{Float64}(stars.dec)
-    mag = Vector{Float64}(stars.mag)
+    ra  = Vector{Float64}(light_sources.ra)
+    dec = Vector{Float64}(light_sources.dec)
+    mag = Vector{Float64}(light_sources.mag)
 
     x = Vector{Int}(undef, n)
     y = Vector{Int}(undef, n)
@@ -213,7 +213,7 @@ end
 in_sensor(x::Integer, y::Integer, cam::CameraIntrinsics) = 1 <= x <= cam.resolution_x && 1 <= y <= cam.resolution_y
 
 """
-    sources_in_view(sources, C_ci, config) -> NamedTuple
+    sources_in_view(light_sources, C_ci, config) -> NamedTuple
 
 Fuentes (estrellas o RSOs) que caen en el sensor con una orientación de la cámara, y sus
 píxeles y flujos: cono de prefiltro (`prefilter_cone_deg`), proyección con los intrínsecos
@@ -223,22 +223,22 @@ Por qué existe: es la misma selección para estrellas y RSOs. Con actitud const
 las estrellas se calculan una sola vez; si la actitud cambia, una vez por imagen.
 
 # Argumentos
-- `sources::DataFrame`: fuentes con `ra`, `dec` (°) y `mag`.
+- `light_sources::DataFrame`: fuentes con `ra`, `dec` (°) y `mag`.
 - `C_ci::AbstractMatrix`: DCM ECI -> cámara en este instante.
 - `config`: `camera_config` (usa `intrinsics`, `mag0` y `flux0`).
 
 # Devuelve
-- `(stars, render)`: filas de `sources` en el sensor y su `(x, y, flux)`.
+- `(light_sources, pixels)`: filas de `light_sources` en el sensor y su `(x, y, flux)`.
 
 # Excepciones
 - Ninguna.
 """
-function sources_in_view(sources::DataFrame, C_ci::AbstractMatrix, config)
+function sources_in_view(light_sources::DataFrame, C_ci::AbstractMatrix, config)
     cam = config.intrinsics
     b = boresight_eci(C_ci)
     cone = prefilter_cone_deg(cam)
-    near = filter_cone(prefilter_box(sources, b, cone), b, cone)
-    render = prepare_render_dict(near, C_ci, cam; mag0 = config.mag0, flux0 = config.flux0)
-    keep = in_sensor.(render.x, render.y, Ref(cam))
-    return (stars = near[keep, :], render = (x = render.x[keep], y = render.y[keep], flux = render.flux[keep]))
+    near = filter_cone(prefilter_box(light_sources, b, cone), b, cone)
+    pixels = prepare_render_dict(near, C_ci, cam; mag0 = config.mag0, flux0 = config.flux0)
+    keep = in_sensor.(pixels.x, pixels.y, Ref(cam))
+    return (light_sources = near[keep, :], pixels = (x = pixels.x[keep], y = pixels.y[keep], flux = pixels.flux[keep]))
 end

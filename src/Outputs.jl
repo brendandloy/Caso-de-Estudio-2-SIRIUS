@@ -119,18 +119,18 @@ Por qué existe: es `los_measurements.csv` de cada observador, la entrada del Ka
 function build_los_df(los_meas, obs_name; has_nav_error::Bool)
     meas = haskey(los_meas, obs_name) ? los_meas[obs_name] : Dict{Symbol, Vector{LOSMeasurement}}()
     names = String[String(obj) for (obj, list) in meas for _ in list]
-    ms = LOSMeasurement[m for (_, list) in meas for m in list]
-    dir_true = [m.dir_true for m in ms]
+    measurements = LOSMeasurement[m for (_, list) in meas for m in list]
+    dir_true = [m.dir_true for m in measurements]
 
     df = DataFrame(
-        t = Float64[m.t for m in ms],
+        t = Float64[m.t for m in measurements],
         obj_name = names,
         dir_x_true = component(dir_true, 1), dir_y_true = component(dir_true, 2), dir_z_true = component(dir_true, 3),
-        Vmag = Float64[m.Vmag for m in ms]
+        Vmag = Float64[m.Vmag for m in measurements]
     )
 
     if has_nav_error
-        dir_meas = [m.dir_meas for m in ms]
+        dir_meas = [m.dir_meas for m in measurements]
         df.dir_x_meas = component(dir_meas, 1); df.dir_y_meas = component(dir_meas, 2); df.dir_z_meas = component(dir_meas, 3)
     end
     return df
@@ -220,26 +220,26 @@ function build_relative_vectors_df(los_meas, obs_name::Symbol, data, geometry; h
     meas = haskey(los_meas, obs_name) ? los_meas[obs_name] : Dict{Symbol, Vector{LOSMeasurement}}()
     pairs = [(obj, m) for (obj, list) in meas for m in list]
     obs, C_ci = data[obs_name], geometry.C_ci[obs_name]
-    ks = Int[time_index(obs.t, m.t) for (_, m) in pairs]
-    geo = [relative_geometry(obs.r[k], data[obj].r[k], C_ci[k], geometry.attitude_b2i[obj][k], geometry.sun_dir[k])
-           for ((obj, _), k) in zip(pairs, ks)]
+    time_indices = Int[time_index(obs.t, m.t) for (_, m) in pairs]
+    geometries = [relative_geometry(obs.r[k], data[obj].r[k], C_ci[k], geometry.attitude_b2i[obj][k], geometry.sun_dir[k])
+           for ((obj, _), k) in zip(pairs, time_indices)]
 
     df = DataFrame(t = Float64[m.t for (_, m) in pairs], obj_name = String[String(obj) for (obj, _) in pairs])
     if has_nav_error
         u_eci = SVector{3,Float64}[m.dir_meas for (_, m) in pairs]
-        u_cam = SVector{3,Float64}[C_ci[k] * u for (k, u) in zip(ks, u_eci)]
+        u_cam = SVector{3,Float64}[C_ci[k] * u for (k, u) in zip(time_indices, u_eci)]
         df.los_cam_x_meas = component(u_cam, 1); df.los_cam_y_meas = component(u_cam, 2); df.los_cam_z_meas = component(u_cam, 3)
         df.los_eci_x_meas = component(u_eci, 1); df.los_eci_y_meas = component(u_eci, 2); df.los_eci_z_meas = component(u_eci, 3)
     end
-    sun = SVector{3,Float64}[geometry.sun_dir[k] for k in ks]
-    ρ, ρc = SVector{3,Float64}[g.rho_eci for g in geo], SVector{3,Float64}[g.rho_cam for g in geo]
-    q, qc = SVector{4,Float64}[g.q_bi for g in geo], SVector{4,Float64}[g.q_ci for g in geo]
+    sun = SVector{3,Float64}[geometry.sun_dir[k] for k in time_indices]
+    ρ, ρc = SVector{3,Float64}[g.rho_eci for g in geometries], SVector{3,Float64}[g.rho_cam for g in geometries]
+    q, qc = SVector{4,Float64}[g.q_bi for g in geometries], SVector{4,Float64}[g.q_ci for g in geometries]
     df.Vmag = Float64[m.Vmag for (_, m) in pairs]
     df.sun_eci_x = component(sun, 1); df.sun_eci_y = component(sun, 2); df.sun_eci_z = component(sun, 3)
     df.rho_eci_x_true = component(ρ, 1); df.rho_eci_y_true = component(ρ, 2); df.rho_eci_z_true = component(ρ, 3)
     df.rho_cam_x_true = component(ρc, 1); df.rho_cam_y_true = component(ρc, 2); df.rho_cam_z_true = component(ρc, 3)
-    df.range_km_true = Float64[g.range_km for g in geo]
-    df.phase_angle_deg_true = Float64[g.phase_angle_deg for g in geo]
+    df.range_km_true = Float64[g.range_km for g in geometries]
+    df.phase_angle_deg_true = Float64[g.phase_angle_deg for g in geometries]
     df.q_bi_eta_true = component(q, 1); df.q_bi_1_true = component(q, 2); df.q_bi_2_true = component(q, 3); df.q_bi_3_true = component(q, 4)
     df.q_ci_eta_true = component(qc, 1); df.q_ci_1_true = component(qc, 2); df.q_ci_2_true = component(qc, 3); df.q_ci_3_true = component(qc, 4)
     return df
