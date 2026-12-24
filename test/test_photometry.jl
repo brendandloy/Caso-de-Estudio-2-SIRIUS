@@ -10,8 +10,7 @@
 # Uso (desde la raíz del repositorio):
 #   julia --project=. test/test_photometry.jl
 #
-# Carga Types, Constants, Parameters, JSON_utils, Transformations, Geometry,
-# Visibility y Photometry. Sol en +x ECI; distancias en km y áreas en km².
+# Sol en +x ECI; distancias en km y áreas en km².
 #
 # Funciones: plate, magnitude
 # =============================================================================
@@ -20,19 +19,8 @@ using Test
 using LinearAlgebra
 using StaticArrays
 
-# Raíz del repositorio (este script vive en test/)
-const ROOT = normpath(joinpath(@__DIR__, ".."))
-
-isdefined(Main, :Types)           || include(joinpath(ROOT, "src", "Types.jl"))
-isdefined(Main, :Constants)       || include(joinpath(ROOT, "src", "Constants.jl"))
-isdefined(Main, :Parameters)      || include(joinpath(ROOT, "src", "Parameters.jl"))
-isdefined(Main, :JSONUtils)       || include(joinpath(ROOT, "src", "JSON_utils.jl"))
-isdefined(Main, :Transformations) || include(joinpath(ROOT, "src", "Transformations.jl"))
-isdefined(Main, :Geometry)        || include(joinpath(ROOT, "src", "Geometry", "Geometry.jl"))
-isdefined(Main, :Visibility)      || include(joinpath(ROOT, "src", "Visibility.jl"))
-isdefined(Main, :Photometry)      || include(joinpath(ROOT, "src", "Photometry.jl"))
-
-using .Types, .Constants, .Geometry, .Visibility, .Photometry
+using SIRIUS
+using SIRIUS.Types, SIRIUS.Constants, SIRIUS.Geometry, SIRIUS.Visibility, SIRIUS.Photometry
 
 const SUN_X = SVector(1.0, 0.0, 0.0)                 # dirección del Sol: +x ECI
 const PHOT_CFG = (phi_sun = 455.0,)

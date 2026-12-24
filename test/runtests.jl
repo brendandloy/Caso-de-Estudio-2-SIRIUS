@@ -2,8 +2,7 @@
 # runtests.jl
 #
 # Ejecuta todas las pruebas de SIRIUS. Cada archivo se carga en su propio módulo
-# para que sus constantes (ROOT, trayectorias de prueba...) y los módulos de src/
-# que incluye no choquen con los de los demás.
+# para que sus constantes (trayectorias de prueba...) no choquen con los de los demás.
 #
 # Uso (desde la raíz del repositorio):
 #   julia --project=. test/runtests.jl

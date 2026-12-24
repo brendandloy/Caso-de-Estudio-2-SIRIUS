@@ -4,7 +4,6 @@ export load_config, parse_arguments, observer_noise_rngs, nav_err!, gnss_nav_err
 
 using ..Types
 using ..Transformations
-using ..Constants
 using ..Attitude: AttitudeSpec, parse_member_attitude    # lectura del bloque "attitude" de cada miembro
 using ..Attitude: camera_mount_block, parse_camera_mount # montaje de la cámara de cada observador (C_cb)
 using ..Attitude: dcm_to_quat                            # actitud de los objetivos en relative_vectors.csv

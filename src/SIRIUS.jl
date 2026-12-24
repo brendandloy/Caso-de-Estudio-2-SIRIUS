@@ -1,7 +1,7 @@
 module SIRIUS
 
 # ========================
-# submodul inclussions
+# Carga de los submódulos, en orden de dependencia
 # ========================
 
 include("Types.jl")
@@ -22,7 +22,7 @@ include("Photometry.jl")
 include("Simulation.jl")          # flujo completo de la simulación (run_spec, run_simulation); el último
 
 # ========================
-# exported submodules
+# Submódulos accesibles desde el paquete
 # ========================
 
 using .Types

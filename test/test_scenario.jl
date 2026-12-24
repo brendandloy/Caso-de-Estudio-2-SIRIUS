@@ -10,8 +10,7 @@
 # Uso (desde la raíz del repositorio):
 #   julia --project=. test/test_scenario.jl
 #
-# Carga Types, Constants, Parameters, Integrators, JSON_utils, Transformations, Attitude,
-# Geometry y Scenario. El generador imprime las formas sorteadas; es normal.
+# El generador imprime las formas sorteadas; es normal.
 #
 # Funciones: spec, prism_spec
 # =============================================================================
@@ -20,20 +19,8 @@ using Test
 using LinearAlgebra
 using Random
 
-# Raíz del repositorio (este script vive en test/)
-const ROOT = normpath(joinpath(@__DIR__, ".."))
-
-isdefined(Main, :Types)           || include(joinpath(ROOT, "src", "Types.jl"))
-isdefined(Main, :Constants)       || include(joinpath(ROOT, "src", "Constants.jl"))
-isdefined(Main, :Parameters)      || include(joinpath(ROOT, "src", "Parameters.jl"))
-isdefined(Main, :Integrators)     || include(joinpath(ROOT, "src", "Integrators.jl"))
-isdefined(Main, :JSONUtils)       || include(joinpath(ROOT, "src", "JSON_utils.jl"))
-isdefined(Main, :Transformations) || include(joinpath(ROOT, "src", "Transformations.jl"))
-isdefined(Main, :Attitude)        || include(joinpath(ROOT, "src", "Attitude", "Attitude.jl"))
-isdefined(Main, :Geometry)        || include(joinpath(ROOT, "src", "Geometry", "Geometry.jl"))
-isdefined(Main, :Scenario)        || include(joinpath(ROOT, "src", "Scenario", "Scenario.jl"))
-
-using .Constants, .Transformations, .Scenario
+using SIRIUS
+using SIRIUS.Constants, SIRIUS.Transformations, SIRIUS.Scenario
 const S = Scenario                     # acceso corto a las funciones internas
 
 # Spec mínima: un objetivo con órbita, actitud y forma aleatorias y una cámara en LEO

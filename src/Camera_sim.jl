@@ -33,7 +33,7 @@
 # Funciones principales: CameraIntrinsics, camera_intrinsics, distort, undistort,
 # sensor_fov_deg, prefilter_cone_deg, sun_exclusion_deg, load_hipparcos, prefilter_box, filter_cone, radec_to_pixels!,
 # prepare_render_dict, in_sensor, sources_in_view, gaussian_kernel, render_psf_gaussian!,
-# ruido (add_*), build_debris_catalog, err_meas!, star_frame, camera_sim! (punto de entrada)
+# ruido (add_*), build_debris_catalog, err_meas!, camera_sim! (punto de entrada)
 # y sus pasos: setup_star_field, frame_star_field!, start_frame!, paint_star_field!,
 # sky_background, frame_conditions, earth_coverage (con is_earth_near_view,
 # earth_coverage_rays, camera_ray y grid_centers), hide_stars_behind_earth, paint_earth! (con camera_rays,
@@ -57,7 +57,6 @@ using Statistics
 using StaticArrays
 using LinearAlgebra
 using CSV
-using Dates
 
 using ..Types
 using ..Constants: DATA_DIR, SUN_VMAG     # carpeta data/ (catálogo Hipparcos); magnitud del Sol
@@ -356,42 +355,11 @@ function radec_to_vec(ra_deg::Real, dec_deg::Real)
     )
 end
 
-function radec_box_square(ra0::Real, dec0::Real, fov_deg::Real)
-
-    half = fov_deg / 2
-
-    dec_min_raw = dec0 - half
-    dec_max_raw = dec0 + half
-
-    dec_min = max(dec_min_raw, -90.0)
-    dec_max = min(dec_max_raw,  90.0)
-
-    # If FOV contains pole
-    is_pole_in_fov = (dec_max_raw >= 90.0) || (dec_min_raw <= -90.0)
-
-    c = cos(deg2rad(dec0))
-    dra = is_pole_in_fov ? 180.0 : (half / max(c, 1e-12))  # 180 deg makes RA full-range
-
-    ra_min = wrap360(ra0 - dra)
-    ra_max = wrap360(ra0 + dra)
-
-    # If FOV contains RA = 0
-    is_ra_wrapped = ra_min > ra_max 
-
-    # If RA wraps, use full RA range to keep the output simple
-    ra_min = (is_pole_in_fov || is_ra_wrapped) ? 0.0 : ra_min
-    ra_max = (is_pole_in_fov || is_ra_wrapped) ? 360.0 : ra_max
-
-    return (ra_min = ra_min, ra_max = ra_max, 
-        dec_min = dec_min, dec_max = dec_max)
-end
-
-
 """
     prefilter_box(stars, boresight_vec, cone_deg) -> DataFrame
 
 Primer filtro, muy rápido: fuentes con declinación a menos de `cone_deg/2` de la del
-boresight (banda en Dec; el filtro en RA está desactivado).
+boresight (banda en Dec).
 
 # Argumentos
 - `stars::DataFrame`: fuentes con `ra`, `dec` (°).
@@ -405,20 +373,9 @@ boresight (banda en Dec; el filtro en RA está desactivado).
 - Ninguna.
 """
 function prefilter_box(stars, boresight_vec, cone_deg::Real)
-
-    # Convert camera pointing to RA/Dec center
-    ra0, dec0 = vec_to_radec(boresight_vec)
-
-    # Build bounding box in RA/Dec
-    box = radec_box_square(ra0, dec0, cone_deg)
-
-    # Apply declination bounds
-    mask = (stars.dec .>= box.dec_min) .& (stars.dec .<= box.dec_max)
-
-    # Apply RA bounds (may be full range if pole/wrap was detected)
-    # mask .&= (stars.ra .>= box.ra_min) .& (stars.ra .<= box.ra_max)
-
-    return stars[mask, :]
+    _, dec0 = vec_to_radec(boresight_vec)
+    half = cone_deg / 2
+    return stars[dec0 - half .<= stars.dec .<= dec0 + half, :]
 end
 
 """
@@ -585,13 +542,14 @@ end
 in_sensor(x::Integer, y::Integer, cam::CameraIntrinsics) = 1 <= x <= cam.resolution_x && 1 <= y <= cam.resolution_y
 
 """
-    sources_in_view(sources, C_ci, config) -> (DataFrame, NamedTuple)
+    sources_in_view(sources, C_ci, config) -> NamedTuple
 
 Fuentes (estrellas o RSOs) que caen en el sensor con una orientación de la cámara, y sus
 píxeles y flujos: cono de prefiltro (`prefilter_cone_deg`), proyección con los intrínsecos
 y selección de las que caen dentro del sensor (FOV rectangular).
 
-Por qué existe: es la misma selección para estrellas y RSOs.
+Por qué existe: es la misma selección para estrellas y RSOs. Con actitud constante en ECI
+las estrellas se calculan una sola vez; si la actitud cambia, una vez por imagen.
 
 # Argumentos
 - `sources::DataFrame`: fuentes con `ra`, `dec` (°) y `mag`.
@@ -599,7 +557,7 @@ Por qué existe: es la misma selección para estrellas y RSOs.
 - `config`: `camera_config` (usa `intrinsics`, `mag0` y `flux0`).
 
 # Devuelve
-- `(sources_in, render)`: filas de `sources` en el sensor y su `(x, y, flux)`.
+- `(stars, render)`: filas de `sources` en el sensor y su `(x, y, flux)`.
 
 # Excepciones
 - Ninguna.
@@ -611,7 +569,7 @@ function sources_in_view(sources::DataFrame, C_ci::AbstractMatrix, config)
     near = filter_cone(prefilter_box(sources, b, cone), b, cone)
     render = prepare_render_dict(near, C_ci, cam; mag0 = config.mag0, flux0 = config.flux0)
     keep = in_sensor.(render.x, render.y, Ref(cam))
-    return near[keep, :], (x = render.x[keep], y = render.y[keep], flux = render.flux[keep])
+    return (stars = near[keep, :], render = (x = render.x[keep], y = render.y[keep], flux = render.flux[keep]))
 end
 
 """
@@ -716,21 +674,8 @@ function render_psf_gaussian!(img::Matrix{Float64}, render::NamedTuple, cam::Cam
 end
 
 
-function add_background!(img::Matrix{Float64}, level::Real;
-                         grad_x::Real = 0.0, grad_y::Real = 0.0)
-
-    ny, nx = size(img)
-    b0 = Float64(level)
-    gx = Float64(grad_x)
-    gy = Float64(grad_y)
-
-    @inbounds for j in 1:ny
-        row_off = gy * (j - 1)
-        for i in 1:nx
-            img[j, i] += b0 + gx * (i - 1) + row_off
-        end
-    end
-
+function add_background!(img::Matrix{Float64}, level::Real)
+    img .+= level
     return nothing
 end
 
@@ -773,14 +718,12 @@ function add_poisson_noise!(rng::AbstractRNG, img::Matrix{Float64})
 end
 
 
-function add_read_noise!(rng::AbstractRNG, img::Matrix{Float64}, sigma::Real;
-                         clamp_to_zero::Bool = false)
+function add_read_noise!(rng::AbstractRNG, img::Matrix{Float64}, sigma::Real)
 
     σ = Float64(sigma)
 
     @inbounds for idx in eachindex(img)
-        v = img[idx] + σ * randn(rng)
-        img[idx] = clamp_to_zero ? (v < 0.0 ? 0.0 : v) : v
+        img[idx] += σ * randn(rng)
     end
 
     return nothing
@@ -920,31 +863,6 @@ end
 
 # Boresight de la cámara en ECI: fila 3 de C_ci (T6: las filas de una DCM son los ejes de llegada)
 boresight_eci(C_ci::AbstractMatrix) = SVector{3,Float64}(C_ci[3, 1], C_ci[3, 2], C_ci[3, 3])
-
-"""
-    star_frame(stars_all, C_ci, config) -> NamedTuple
-
-Estrellas que ve la cámara con una orientación dada: las que caen en el sensor y sus
-píxeles (`sources_in_view`).
-
-Por qué existe: con actitud constante en ECI se llama una sola vez; si la actitud
-cambia, una vez por imagen (las estrellas se mueven en la imagen).
-
-# Argumentos
-- `stars_all::DataFrame`: catálogo Hipparcos ya filtrado por magnitud.
-- `C_ci::AbstractMatrix`: DCM ECI -> cámara en este instante.
-- `config`: `camera_config` (usa `intrinsics`, `mag0` y `flux0`).
-
-# Devuelve
-- `(stars, render)`: estrellas en el sensor y sus `(x, y, flux)`.
-
-# Excepciones
-- Ninguna.
-"""
-function star_frame(stars_all::DataFrame, C_ci::AbstractMatrix, config)
-    stars, render = sources_in_view(stars_all, C_ci, config)
-    return (stars = stars, render = render)
-end
 
 """
     camera_sim!(data, los_measurements, photometry_data, C_ci, sun_dir, obs_name, obj_names, output_path, config, noise_rngs)
@@ -1283,7 +1201,7 @@ estrellas no pasan por ella. Con actitud constante, devolver el mismo objeto per
 usando la imagen de fondo precalculada en los instantes sin Tierra.
 
 # Argumentos
-- `field`: campo estelar (`star_frame`), o `nothing`.
+- `field`: campo estelar (`sources_in_view`), o `nothing`.
 - `r_obs::SVector{3,Float64}`: posición del observador en ECI (km).
 - `C_ci::AbstractMatrix`: DCM ECI -> cámara; `cam::CameraIntrinsics`.
 
@@ -1336,7 +1254,7 @@ function setup_star_field(C_ci::AbstractVector, outdir::AbstractString, config)
     is_static = all(C -> C == C_ci[1], C_ci)                   # actitud constante en ECI
     needs_stars = config.image_generation_flag || config.star_csv_flag
 
-    field = is_static && needs_stars ? star_frame(stars_all, C_ci[1], config) : nothing
+    field = is_static && needs_stars ? sources_in_view(stars_all, C_ci[1], config) : nothing
     field !== nothing && config.star_csv_flag &&
         CSV.write(joinpath(outdir, "observed_star_catalog.csv"), star_catalog_rows(field))
 
@@ -1366,7 +1284,7 @@ constante y variable.
 - `config`: `camera_config`.
 
 # Devuelve
-- El campo estelar (`star_frame`), o `nothing` si no hacen falta estrellas. Con actitud
+- El campo estelar (`sources_in_view`), o `nothing` si no hacen falta estrellas. Con actitud
   constante y sin estrellas tapadas, es el mismo objeto que `sky.field`.
 
 # Excepciones
@@ -1377,7 +1295,7 @@ function frame_star_field!(star_catalog::DataFrame, sky, C_ci::AbstractMatrix, r
     sky.needs_stars || return nothing
     cam = config.intrinsics
     sky.is_static && return hide_stars_behind_earth(sky.field, r_obs, C_ci, cam)
-    field = hide_stars_behind_earth(star_frame(sky.stars_all, C_ci, config), r_obs, C_ci, cam)
+    field = hide_stars_behind_earth(sources_in_view(sky.stars_all, C_ci, config), r_obs, C_ci, cam)
     if config.star_csv_flag
         rows = star_catalog_rows(field)
         insertcols!(rows, 1, :image_name => fill(image_name, nrow(rows)))   # primera columna: imagen
@@ -1426,7 +1344,7 @@ Por qué existe: es lo mismo con actitud constante (una vez) y variable (en cada
 
 # Argumentos
 - `img::Matrix{Float64}`: imagen (ny × nx); se modifica.
-- `star_field`: salida de `star_frame`.
+- `star_field`: salida de `sources_in_view`.
 - `config`: `camera_config` (usa `intrinsics`, `fwhm_deg`, `background_level`).
 
 # Devuelve
@@ -1452,7 +1370,7 @@ Por qué existe: con actitud constante el campo estelar se pinta una sola vez y 
 cada instante se copia, en lugar de recalcularlo.
 
 # Argumentos
-- `star_field`: salida de `star_frame`, o `nothing` si la actitud cambia.
+- `star_field`: salida de `sources_in_view`, o `nothing` si la actitud cambia.
 - `config`: `camera_config` (resolución, `intrinsics`, `fwhm_deg`, `background_level`).
 
 # Devuelve

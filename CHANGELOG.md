@@ -4,6 +4,13 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 
 ## [Sin publicar]
 
+### 2026-12-24 (limpieza del código, bloque 2)
+#### Cambiado
+- Las pruebas y `scripts/generate_config.jl` cargan el paquete entero con `using SIRIUS`, en lugar de incluir a mano los archivos de `src/` que necesitaban. Se ejecutan igual que antes.
+
+#### Eliminado
+- Código sin uso de la cámara: los límites en ascensión recta del primer filtro de estrellas, el gradiente del fondo del cielo, la opción de recortar a cero el ruido de lectura y `star_frame`, que repetía `sources_in_view`. Los resultados no cambian.
+
 ### 2026-12-24 (limpieza del código, bloque 1)
 #### Añadido
 - `docs/pendientes.md`: todo lo que falta por hacer y las posibles ampliaciones, con el motivo y por dónde empezar.

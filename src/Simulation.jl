@@ -29,12 +29,12 @@ module Simulation
 
 export run_simulation, run_spec
 
-using ..Types: AttitudeData, LOSMeasurement, TrajectoryData
+using ..Types: LOSMeasurement
 using ..Constants: DATA_DIR
 using ..Environment
 using ..Propagator: propagate
 using ..Attitude: bind_attitude, compute_attitude, camera_dcm_history
-using ..Geometry: DebrisModel, generate_debris
+using ..Geometry: generate_debris
 using ..Photometry: compute_apparent_magnitude
 using ..CameraSim: camera_sim!
 using ..Visualization: setup_scene, add_orbit!

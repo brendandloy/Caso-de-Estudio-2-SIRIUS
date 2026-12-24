@@ -11,7 +11,7 @@
 # Uso (desde la raíz del repositorio):
 #   julia --project=. test/test_visibility.jl
 #
-# Es ligero: solo carga Constants, Parameters y Visibility. Sol en +x ECI en todas las pruebas
+# Sol en +x ECI en todas las pruebas
 # de eclipse; distancias en km.
 #
 # Funciones: ninguna (solo pruebas)
@@ -21,14 +21,8 @@ using Test
 using LinearAlgebra
 using StaticArrays
 
-# Raíz del repositorio (este script vive en test/)
-const ROOT = normpath(joinpath(@__DIR__, ".."))
-
-isdefined(Main, :Constants)  || include(joinpath(ROOT, "src", "Constants.jl"))
-isdefined(Main, :Parameters) || include(joinpath(ROOT, "src", "Parameters.jl"))
-isdefined(Main, :Visibility) || include(joinpath(ROOT, "src", "Visibility.jl"))
-
-using .Constants, .Parameters, .Visibility
+using SIRIUS
+using SIRIUS.Constants, SIRIUS.Parameters, SIRIUS.Visibility
 
 const SUN_X = SVector(1.0, 0.0, 0.0)                 # dirección del Sol: +x ECI
 

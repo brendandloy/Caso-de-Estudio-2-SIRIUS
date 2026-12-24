@@ -9,7 +9,7 @@
 # Uso (desde la raíz del repositorio):
 #   julia --project=. test/test_transformations.jl
 #
-# Es ligero: solo carga Types, Constants y Transformations. Unidades: km, km/s, grados.
+# Unidades: km, km/s, grados.
 #
 # Funciones: elements (solo construye la entrada de kepler_to_cartesian)
 # =============================================================================
@@ -18,14 +18,8 @@ using Test
 using LinearAlgebra
 using StaticArrays
 
-# Raíz del repositorio (este script vive en test/)
-const ROOT = normpath(joinpath(@__DIR__, ".."))
-
-isdefined(Main, :Types)           || include(joinpath(ROOT, "src", "Types.jl"))
-isdefined(Main, :Constants)       || include(joinpath(ROOT, "src", "Constants.jl"))
-isdefined(Main, :Transformations) || include(joinpath(ROOT, "src", "Transformations.jl"))
-
-using .Types, .Constants, .Transformations
+using SIRIUS
+using SIRIUS.Types, SIRIUS.Constants, SIRIUS.Transformations
 
 # Elementos con los mismos campos que el JSON del simulador (SMA en km, ángulos en °)
 elements(a, e, i, Ω, ω, ν) = (SMA = a, ECC = e, INC = i, RAAN = Ω, AOP = ω, TA = ν)

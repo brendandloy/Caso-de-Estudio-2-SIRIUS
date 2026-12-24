@@ -9,29 +9,14 @@
 #
 # Por defecto: config/specs/ejemplo_leo.json -> config/generated/ejemplo_leo.json
 #
-# Es ligero a propósito: solo carga Types, Constants, Transformations, Parameters, Integrators, Attitude, Geometry y Scenario
-# (no GLMakie ni DifferentialEquations). Scenario hace `using ..Constants`,
-# `using ..Transformations` y `using ..Attitude`, que aquí resuelven a los módulos de Main.
-# Transformations aporta theta0_from_utc, la misma rotación terrestre que usa el simulador,
-# Attitude valida los bloques "attitude" y Geometry resuelve los bloques "shape" con el mismo
-# código que el simulador.
-#
 # Funciones: run_generator
 # =============================================================================
 
+using SIRIUS
+using SIRIUS.Scenario: generate_config_file
+
 # Raíz del repositorio (este script vive en scripts/)
 const ROOT = normpath(joinpath(@__DIR__, ".."))
-
-# Orden obligatorio: Transformations depende de Types y Constants
-isdefined(Main, :Types)           || include(joinpath(ROOT, "src", "Types.jl"))
-isdefined(Main, :Constants)       || include(joinpath(ROOT, "src", "Constants.jl"))
-isdefined(Main, :Transformations) || include(joinpath(ROOT, "src", "Transformations.jl"))
-isdefined(Main, :Parameters)      || include(joinpath(ROOT, "src", "Parameters.jl"))
-isdefined(Main, :Integrators)     || include(joinpath(ROOT, "src", "Integrators.jl"))
-isdefined(Main, :JSONUtils)       || include(joinpath(ROOT, "src", "JSON_utils.jl"))
-isdefined(Main, :Attitude)        || include(joinpath(ROOT, "src", "Attitude", "Attitude.jl"))
-isdefined(Main, :Geometry)        || include(joinpath(ROOT, "src", "Geometry", "Geometry.jl"))
-include(joinpath(ROOT, "src", "Scenario", "Scenario.jl"))
 
 """
     run_generator(args=ARGS) -> String
@@ -71,7 +56,7 @@ function run_generator(args = ARGS)
         abspath(args[2]) :
         joinpath(ROOT, "config", "generated", splitext(basename(spec_path))[1] * ".json")
 
-    return Scenario.generate_config_file(spec_path, out_path)
+    return generate_config_file(spec_path, out_path)
 end
 
 # Solo se ejecuta al lanzar el script directamente, no al hacer include desde el REPL

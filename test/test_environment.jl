@@ -10,8 +10,7 @@
 # Uso (desde la raíz del repositorio):
 #   julia --project=. test/test_environment.jl
 #
-# Carga los módulos de los que depende Environment (Attitude, Geometry, CameraSim...),
-# así que tarda algo más que las pruebas ligeras. Distancias en km.
+# Distancias en km.
 #
 # Funciones: ninguna (solo pruebas)
 # =============================================================================
@@ -22,23 +21,10 @@ using Statistics
 using StaticArrays
 using DataFrames
 
-# Raíz del repositorio (este script vive en test/)
-const ROOT = normpath(joinpath(@__DIR__, ".."))
-
-isdefined(Main, :Types)           || include(joinpath(ROOT, "src", "Types.jl"))
-isdefined(Main, :Constants)       || include(joinpath(ROOT, "src", "Constants.jl"))
-isdefined(Main, :Parameters)      || include(joinpath(ROOT, "src", "Parameters.jl"))
-isdefined(Main, :Integrators)     || include(joinpath(ROOT, "src", "Integrators.jl"))
-isdefined(Main, :JSONUtils)       || include(joinpath(ROOT, "src", "JSON_utils.jl"))
-isdefined(Main, :Transformations) || include(joinpath(ROOT, "src", "Transformations.jl"))
-isdefined(Main, :Attitude)        || include(joinpath(ROOT, "src", "Attitude", "Attitude.jl"))
-isdefined(Main, :Geometry)        || include(joinpath(ROOT, "src", "Geometry", "Geometry.jl"))
-isdefined(Main, :Visibility)      || include(joinpath(ROOT, "src", "Visibility.jl"))
-isdefined(Main, :CameraSim)       || include(joinpath(ROOT, "src", "Camera_sim.jl"))
-isdefined(Main, :Environment)     || include(joinpath(ROOT, "src", "Environment.jl"))
-
-using .Types
-const E = Environment
+using SIRIUS
+using SIRIUS.Types
+using SIRIUS: Attitude, Environment
+const E = Environment                  # acceso corto a las funciones internas
 const I3 = SMatrix{3,3,Float64,9}(I)
 const C_Y = @SMatrix [1.0 0 0; 0 0 -1; 0 1 0]          # cámara con el eje óptico en +y ECI (det = +1)
 
