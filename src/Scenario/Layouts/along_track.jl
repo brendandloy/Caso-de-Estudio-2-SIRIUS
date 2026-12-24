@@ -46,17 +46,16 @@ along_track_layout(chief, layout, ctx)      # TA = 0, 0.0819, 0.1637 grados (10 
 function along_track_layout(chief::AbstractDict, layout::AbstractDict, ctx)
     check_keys(layout, ("type", "n", "spacing_km"); who = "along_track")
 
-    nf = getreq(layout, "n")
-    (isinteger(nf) && nf >= 1) || error("'along_track': 'n' must be an integer >= 1 (got $nf).")
-    n = Int(nf)
-    spacing = getreq(layout, "spacing_km")
+    n_members = get_required(layout, "n")
+    (isinteger(n_members) && n_members >= 1) || error("'along_track': 'n' must be an integer >= 1 (got $n_members).")
+    spacing = get_required(layout, "spacing_km")
 
     ecc  = chief["ECC"]
     dM   = rad2deg(spacing / chief["SMA"])                       # desfase en anomalía media entre vecinos (deg)
     M0   = true_to_mean_anomaly_deg(chief["TA"], ecc)
 
     members = Dict{String,Any}[]
-    for k in 0:n-1
+    for k in 0:Int(n_members)-1
         el = Dict{String,Any}(chief)                             # copia: no se modifica el jefe
         # El jefe conserva su TA exacta; el resto se obtiene de M0 + k·ΔM
         k > 0 && (el["TA"] = mean_to_true_anomaly_deg(M0 + k * dM, ecc))

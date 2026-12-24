@@ -4,6 +4,60 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 
 ## [Sin publicar]
 
+### 2026-12-24 (limpieza del código, bloque 3)
+#### Cambiado
+- Variables internas con nombres completos en lugar de abreviaturas, y funciones y tipos con nombres que dicen lo que hacen. Los que se usan desde otros archivos o desde la terminal:
+
+  | Antes | Ahora |
+  |---|---|
+  | `generate_debris`, `DebrisModel` | `generate_target_model`, `TargetModel` |
+  | `calculateNormals` | `facet_normals` |
+  | `losECI` | `has_line_of_sight` |
+  | `θ_g`, `theta0_from_utc` | `earth_rotation_angle`, `initial_earth_rotation_angle` |
+  | `load_coefs_n4` | `load_gravity_coefficients` |
+  | `gs_positions` | `ground_station_positions_eci` |
+  | `nav_err!`, `gnss_nav_err!` | `add_propagated_nav_error!`, `add_gnss_nav_error!` |
+  | `err_meas!`, `perturb_los` | `add_los_measurements!`, `add_los_noise` |
+  | `sources_in_view`, `debris_in_view` | `light_sources_in_view`, `targets_in_view` |
+  | `build_debris_catalog`, `log_debris!` | `detected_targets_table`, `log_target_pixels!` |
+  | `prepare_render_dict`, `prefilter_box` | `compute_pixels_and_flux`, `filter_declination_band` |
+  | `getnum`, `getvec`, `getunit`, `getint`, `getreq`, `getopt`, `todict` | `get_number`, `get_vector`, `get_unit_vector`, `get_integer`, `get_required`, `get_optional`, `to_dict` |
+  | `triangulate_rso_position`, `compute_module` | `triangulate_target_position`, `error_magnitudes` |
+- El objeto observado se llama siempre `target` y quien lo observa, `observer`, en el código, el JSON y los CSV (antes había `objective`, `obj`, `debris` y `rso`, y `obs`). `r_obs` y `v_obs` se quedan, porque son símbolos de las ecuaciones.
+- Claves del JSON. Una spec con las claves antiguas da error hasta que se cambian:
+
+  | Archivo | Antes | Ahora |
+  |---|---|---|
+  | Spec | `objectives`; `objective` (en `tracking`) | `targets`; `target` |
+  | Spec | `Duration_hours`, `Data_time_step_seconds` | `duration_hours`, `time_step_s` |
+  | Spec | `Vmag_lim`, `sigma_read_noise` | `vmag_limit`, `read_noise_sigma` |
+  | `kalman_config.json` | `target_rso`, `filter_observers`, `max_vmag`, `init_date` | `target`, `observers`, `vmag_limit`, `init_epoch` |
+  | `kalman_config.json` | `accuracy_threshold_km`, `velocity_threshold_ms` | `position_threshold_km`, `velocity_threshold_m_s` |
+  | `mc_config.json` | `ukf_base_config`, `ukf_overrides`, `make_plots` | `kalman_config`, `kalman_overrides`, `plot_results` |
+
+- Los objetivos de las specs de ejemplo se llaman `target…` en lugar de `deb…` o `rso_…`. Las que tienen `seed` conservan las mismas formas y actitudes. En `ejemplo_kalman.json` cambia el orden de los objetivos y, con él, el ruido de cada medida.
+- Carpeta de resultados. Los datos son los mismos; cambian los nombres:
+
+  | Antes | Ahora |
+  |---|---|
+  | `config/generated/<spec>.json` | `run_config.json`, en la carpeta de resultados |
+  | `rso_states.csv` | `target_states.csv` |
+  | `obs_cam1/` | `observers/cam1/` |
+  | `state_measurements.csv` | `observer_states.csv` |
+  | `debris_positions.csv` | `target_pixels.csv` |
+  | `observed_star_catalog.csv` | `star_pixels.csv` |
+  | `18.0.png` | `images/frame_0010_t18.0s.png` |
+  | `kalman/position_module*`, `velocity_module*` | `kalman/position_error*`, `velocity_error*` |
+
+- Columnas de los CSV con la unidad en el nombre: `t` → `t_s`, `r_x_true` → `r_x_km_true`, `v_x_true` → `v_x_km_s_true`, `rho_eci_x_true` → `rho_eci_x_km_true`; además, `dir_x_*` → `los_eci_x_*`, `Vmag` → `vmag` y `x`, `y` → `x_pix`, `y_pix`. Los objetivos y observadores se llaman como en la spec, sin `obj_` ni `obs_`. Todos los CSV usan `;` y punto decimal (`frame_status.csv` y las estrellas usaban `,`, y la magnitud de `debris_positions.csv`, coma decimal). `target_pixels.csv` y, con actitud variable, `star_pixels.csv` tienen además la columna `t_s`.
+- En `los_measurements.csv` y `relative_vectors.csv`, los objetivos van en orden alfabético.
+- Las gráficas del filtro se guardan en `kalman/figures/`, por temas, y las del Monte Carlo en `figures/`; todas en PNG y en PDF.
+
+#### Eliminado
+
+- La carpeta `config/generated/`, que ya no se usa. Si está en tu copia, se puede borrar.
+- `obs_dir_prefix`, `state_file`, `los_file` y `rso_truth_file` de `kalman_config.json`: los nombres de los archivos los fija SIRIUS (`src/Result_files.jl`).
+
 ### 2026-12-24 (limpieza del código, bloque 2)
 #### Cambiado
 - Las pruebas y `scripts/generate_config.jl` cargan el paquete entero con `using SIRIUS`, en lugar de incluir a mano los archivos de `src/` que necesitaban. Se ejecutan igual que antes.

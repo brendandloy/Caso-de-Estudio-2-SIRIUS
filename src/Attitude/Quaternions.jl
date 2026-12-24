@@ -17,12 +17,12 @@
 #     q̇ = ½ Ω(ω) q,   Ω(ω) = [0 -ωᵀ; ω -[ω×]]
 #
 # Funciones:
-#   skew, quat_to_dcm, euler_to_dcm                  : parametrizaciones -> DCM
-#   dcm_to_quat                                     : DCM -> cuaternión, cualquier actitud (Markley, ec. 2.135)
-#   omega_matrix, quaternion_rate                   : cinemática del cuaternión (T6, diap. 49)
-#   attitude_substeps, quat_step                    : propagación paso a paso con RK4 y subpasos
-#   parse_orientation                               : lee "q" o "euler_deg" + "sequence" de un bloque
-#   random_quaternion, random_unit_vector           : sorteo uniforme de actitudes y ejes
+#   skew, quat_to_dcm, euler_to_dcm       : parametrizaciones -> DCM
+#   dcm_to_quat                           : DCM -> cuaternión, cualquier actitud (Markley, ec. 2.135)
+#   omega_matrix, quaternion_rate         : cinemática del cuaternión (T6, diap. 49)
+#   attitude_substeps, quat_step          : propagación paso a paso con RK4 y subpasos
+#   parse_orientation                     : lee "q" o "euler_deg" + "sequence" de un bloque
+#   random_quaternion, random_unit_vector : sorteo uniforme de actitudes y ejes
 # =============================================================================
 
 # Matriz antisimétrica [v×] tal que [v×] w = v × w
@@ -262,14 +262,14 @@ function euler_to_dcm(angles::AbstractVector, sequence::AbstractString)
 end
 
 """
-    parse_orientation(b, who; required) -> Union{SMatrix{3,3,Float64,9}, Nothing}
+    parse_orientation(block, who; required) -> Union{SMatrix{3,3,Float64,9}, Nothing}
 
 Lee una orientación de un bloque, escrita como cuaternión (`q`) o como ángulos
 de Euler (`euler_deg` + `sequence`). Es la orientación del cuerpo respecto al
 sistema de referencia del modo (ECI o LVLH), en las convenciones del T6.
 
 # Argumentos
-- `b::AbstractDict`: bloque leído del JSON.
+- `block::AbstractDict`: bloque leído del JSON.
 - `who::AbstractString`: texto que identifica el bloque en el mensaje de error.
 - `required::Bool`: si es `true`, falta de orientación es un error; si no, devuelve `nothing`.
 
@@ -282,16 +282,16 @@ sistema de referencia del modo (ECI o LVLH), en las convenciones del T6.
 
 # Ejemplo
 ```julia
-parse_orientation(Dict("euler_deg" => [90, 0, 0], "sequence" => "321"), "deb"; required = true)
-parse_orientation(Dict("q" => [1, 0, 0, 0]), "deb"; required = true)      # identidad
+parse_orientation(Dict("euler_deg" => [90, 0, 0], "sequence" => "321"), "target"; required = true)
+parse_orientation(Dict("q" => [1, 0, 0, 0]), "target"; required = true)      # identidad
 ```
 """
-function parse_orientation(b::AbstractDict, who::AbstractString; required::Bool)
-    has_q     = haskey(b, "q")
-    has_euler = haskey(b, "euler_deg")
+function parse_orientation(block::AbstractDict, who::AbstractString; required::Bool)
+    has_q     = haskey(block, "q")
+    has_euler = haskey(block, "euler_deg")
 
     has_q && has_euler && error("$who: give the orientation either as 'q' or as 'euler_deg', not both.")
-    !has_euler && haskey(b, "sequence") && error("$who: 'sequence' without 'euler_deg'.")
+    !has_euler && haskey(block, "sequence") && error("$who: 'sequence' without 'euler_deg'.")
 
     # Los errores de conversión se repiten con el nombre del objetivo delante
     with_who(f) = try
@@ -301,13 +301,13 @@ function parse_orientation(b::AbstractDict, who::AbstractString; required::Bool)
     end
 
     if has_q
-        q = getvec(b, "q", 4, who)
+        q = get_vector(block, "q", 4, who)
         return with_who(() -> quat_to_dcm(q))
     elseif has_euler
-        haskey(b, "sequence") || error("$who: 'euler_deg' needs a 'sequence' (e.g. \"321\").")
-        seq = b["sequence"]
+        haskey(block, "sequence") || error("$who: 'euler_deg' needs a 'sequence' (e.g. \"321\").")
+        seq = block["sequence"]
         seq isa AbstractString || error("$who: 'sequence' must be a text such as \"321\" (got $(repr(seq))).")
-        angles = deg2rad.(getvec(b, "euler_deg", 3, who))
+        angles = deg2rad.(get_vector(block, "euler_deg", 3, who))
         return with_who(() -> euler_to_dcm(angles, seq))
     end
 

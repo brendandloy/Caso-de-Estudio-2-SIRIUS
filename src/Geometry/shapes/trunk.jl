@@ -51,11 +51,11 @@ Medidas del tronco a escala 1: R = 1, r = 1/(R/r) con R/r uniforme en
 - Ninguna.
 """
 function unit_trunk(rng::AbstractRNG)
-    klo, khi = TRUNK_RADIUS_RATIO_RANGE
-    hlo, hhi = TRUNK_HR_RANGE
+    radius_ratio_min, radius_ratio_max = TRUNK_RADIUS_RATIO_RANGE
+    height_ratio_min, height_ratio_max = TRUNK_HR_RANGE
     return Dict{String,Float64}("radius_m" => 1.0,
-                                "top_radius_m" => 1 / (klo + (khi - klo) * rand(rng)),
-                                "height_m" => hlo + (hhi - hlo) * rand(rng))
+                                "top_radius_m" => 1 / (radius_ratio_min + (radius_ratio_max - radius_ratio_min) * rand(rng)),
+                                "height_m" => height_ratio_min + (height_ratio_max - height_ratio_min) * rand(rng))
 end
 
 # L_c = (2R + 2R + h)/3

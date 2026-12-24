@@ -11,10 +11,10 @@
 #   load_hipparcos     : catálogo filtrado por magnitud
 #   setup_star_field   : campo de estrellas antes de recorrer los instantes
 #   frame_star_field!  : campo de estrellas de un instante
-#   star_catalog_rows  : filas de observed_star_catalog.csv
+#   star_catalog_rows  : filas de star_pixels.csv
 # =============================================================================
 
-function load_hipparcos(path::AbstractString, mag_lim::Real)
+function load_hipparcos(path::AbstractString, vmag_limit::Real)
 
     f = FITS(path)
     hdu = f[2] 
@@ -29,7 +29,7 @@ function load_hipparcos(path::AbstractString, mag_lim::Real)
     close(f)
 
     # --- Filtro por magnitud ---
-    mask = (vmag .<= mag_lim) .& isfinite.(Float64.(vmag))
+    mask = (vmag .<= vmag_limit) .& isfinite.(Float64.(vmag))
 
     return DataFrame(
         ra  = ra[mask],
@@ -43,7 +43,7 @@ end
 
 Prepara lo que la cámara necesita de las estrellas antes del bucle temporal: carga
 el catálogo Hipparcos y, si la actitud es constante en ECI, calcula una sola vez el
-campo estelar, su imagen de fondo y `observed_star_catalog.csv`.
+campo estelar, su imagen de fondo y `star_pixels.csv`.
 
 Por qué existe: con actitud constante las estrellas no se mueven en la imagen y no
 hace falta recalcularlas en cada instante; con actitud variable se recalculan en
@@ -63,13 +63,13 @@ hace falta recalcularlas en cada instante; con actitud variable se recalculan en
 - Las de lectura del catálogo FITS (`load_hipparcos`).
 """
 function setup_star_field(C_ci::AbstractVector, outdir::AbstractString, config)
-    stars_all = load_hipparcos(joinpath(DATA_DIR, "I_239_vmag10_reduced.fits"), config.Vmag_lim)
+    stars_all = load_hipparcos(joinpath(DATA_DIR, "I_239_vmag10_reduced.fits"), config.vmag_limit)
     is_static = all(C -> C == C_ci[1], C_ci)                   # actitud constante en ECI
     needs_stars = config.image_generation_flag || config.star_csv_flag
 
-    field = is_static && needs_stars ? sources_in_view(stars_all, C_ci[1], config) : nothing
+    field = is_static && needs_stars ? light_sources_in_view(stars_all, C_ci[1], config) : nothing
     field !== nothing && config.star_csv_flag &&
-        CSV.write(joinpath(outdir, "observed_star_catalog.csv"), star_catalog_rows(field))
+        CSV.write(joinpath(outdir, STAR_PIXELS_FILE), star_catalog_rows(field); delim=';')
 
     img_static = config.image_generation_flag ? sky_background(field, config) : nothing
     img = config.image_generation_flag ? similar(img_static) : nothing    # imagen de trabajo, reutilizada
@@ -78,7 +78,7 @@ function setup_star_field(C_ci::AbstractVector, outdir::AbstractString, config)
 end
 
 """
-    frame_star_field!(star_catalog, sky, C_ci, r_obs, image_name, config) -> Union{NamedTuple, Nothing}
+    frame_star_field!(star_catalog, sky, C_ci, r_obs, t, image_name, config) -> Union{NamedTuple, Nothing}
 
 Campo estelar de un instante: el estático de `setup_star_field` o, con actitud
 variable, uno nuevo con la orientación de la cámara, sin las estrellas que tapa la
@@ -93,29 +93,29 @@ constante y variable.
 - `sky`: salida de `setup_star_field`.
 - `C_ci::AbstractMatrix`: DCM ECI -> cámara en este instante.
 - `r_obs::SVector{3,Float64}`: posición del observador en ECI (km).
-- `image_name::AbstractString`: imagen del instante.
+- `t::Real`, `image_name::AbstractString`: instante (s) y nombre de su imagen.
 - `config`: `camera_config`.
 
 # Devuelve
-- El campo estelar (`sources_in_view`), o `nothing` si no hacen falta estrellas. Con actitud
+- El campo estelar (`light_sources_in_view`), o `nothing` si no hacen falta estrellas. Con actitud
   constante y sin estrellas tapadas, es el mismo objeto que `sky.field`.
 
 # Excepciones
 - Ninguna.
 """
 function frame_star_field!(star_catalog::DataFrame, sky, C_ci::AbstractMatrix, r_obs::SVector{3,Float64},
-                           image_name::AbstractString, config)
+                           t::Real, image_name::AbstractString, config)
     sky.needs_stars || return nothing
     cam = config.intrinsics
     sky.is_static && return hide_stars_behind_earth(sky.field, r_obs, C_ci, cam)
-    field = hide_stars_behind_earth(sources_in_view(sky.stars_all, C_ci, config), r_obs, C_ci, cam)
+    field = hide_stars_behind_earth(light_sources_in_view(sky.stars_all, C_ci, config), r_obs, C_ci, cam)
     if config.star_csv_flag
         rows = star_catalog_rows(field)
-        insertcols!(rows, 1, :image_name => fill(image_name, nrow(rows)))   # primera columna: imagen
+        insertcols!(rows, 1, :t_s => Float64(t), :image_name => image_name)   # primeras columnas: instante e imagen
         append!(star_catalog, rows)
     end
     return field
 end
 
-# Filas de observed_star_catalog.csv para un campo estelar: píxel (x, y) y magnitud de cada estrella
-star_catalog_rows(star_field) = DataFrame(x = star_field.render.x, y = star_field.render.y, Vmag = star_field.stars.mag)
+# Filas de star_pixels.csv para un campo estelar: píxel (x, y) y magnitud de cada estrella
+star_catalog_rows(star_field) = DataFrame(x_pix = star_field.pixels.x, y_pix = star_field.pixels.y, vmag = star_field.light_sources.mag)

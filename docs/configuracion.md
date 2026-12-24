@@ -16,7 +16,7 @@ Cómo se escribe una *spec*, qué bloques admite y cómo añadir tipos nuevos. L
 ## Crear una spec
 
 1. Copiar `config/specs/plantilla.json` con otro nombre. Contiene todas las opciones con su valor por defecto.
-2. Cambiar lo necesario. Con `"image_generation_flag": true` conviene subir `Data_time_step_seconds`, porque se genera un PNG por paso y por cámara.
+2. Cambiar lo necesario. Con `"image_generation_flag": true` conviene subir `time_step_s`, porque se genera un PNG por paso y por cámara.
 3. Borrar, si se quiere, las claves que no cambien: el generador usa el mismo valor por defecto.
 
 Una clave mal escrita en la spec, en `scenario` o en `member_fields` da un error que lista las claves admitidas.
@@ -25,8 +25,8 @@ Ejemplo con un observador en LEO polar y un objetivo en órbita kepleriana:
 
 ```json
 {
-  "scenario":   {"init_epoch": "2000-01-01T11:59:28", "Duration_hours": 0.2, "Data_time_step_seconds": 2},
-  "objectives": {"deb":  {"orbit": {"type": "keplerian", "SMA": 8800, "ECC": 0.2, "INC": 90, "RAAN": 10, "AOP": 0, "TA": 357.5},
+  "scenario":   {"init_epoch": "2000-01-01T11:59:28", "duration_hours": 0.2, "time_step_s": 2},
+  "targets": {"target":  {"orbit": {"type": "keplerian", "SMA": 8800, "ECC": 0.2, "INC": 90, "RAAN": 10, "AOP": 0, "TA": 357.5},
                           "attitude": {"type": "spin", "w_deg_s": 0},
                           "shape":    {"type": "cylinder", "radius_m": 1.5, "height_m": 8.0}}},
   "observers":  {"cam1": {"orbit": {"type": "LEO", "altitude_km": 620, "INC": 90, "RAAN": 0, "TA": 0},
@@ -53,7 +53,7 @@ Ejemplo con un observador en LEO polar y un objetivo en órbita kepleriana:
 
 ## Órbitas y grupos
 
-Cada entrada de `objectives` y `observers` es un grupo. Su `pattern` dice cuántos miembros tiene y cómo se colocan; su actitud, forma y montaje de cámara se aplican a todos.
+Cada entrada de `targets` y `observers` es un grupo. Su `pattern` dice cuántos miembros tiene y cómo se colocan; su actitud, forma y montaje de cámara se aplican a todos.
 
 | Bloque | Qué define | Tipos |
 |---|---|---|
@@ -71,7 +71,7 @@ Obligatorio en objetivos y observadores. En los observadores describe la actitud
 | `random` (solo objetivos) | `seed` opcional | Orientación, eje y \|ω\| sorteados; luego, como `spin` |
 | `fixed` | `frame` (`ECI` o `LVLH`), orientación | Orientación constante respecto a ECI o a la órbita |
 | `pointing` | `primary` y `secondary`: `body_axis` + `direction` | El eje primario apunta a `direction`; el secundario fija el giro |
-| `tracking` (solo observadores) | `objective`; `roll`: `body_axis` + `direction` | La cámara apunta siempre al objetivo indicado; `roll` fija el giro alrededor de ese eje |
+| `tracking` (solo observadores) | `target`; `roll`: `body_axis` + `direction` | La cámara apunta siempre al objetivo indicado; `roll` fija el giro alrededor de ese eje |
 
 - `direction` es `nadir`, `zenith`, `velocity`, `orbit_normal`, `sun` (con `-` delante para invertir) o un vector ECI.
 - La orientación se da como cuaternión `q` (escalar primero) o como `euler_deg` + `sequence`.
@@ -104,7 +104,7 @@ Obligatorio en los objetivos. Lleva `type` y, opcionalmente, sus medidas en metr
 - **Sin medidas** (`{"type": "cylinder"}`): se sortean el tamaño, según la clase de la última columna, y las proporciones.
 - **`{"type": "random"}`:** se sortean la clase de objeto, la forma y las medidas según la [población real](modelos.md#modelo-de-población).
 
-El JSON generado contiene las medidas ya sorteadas. Los paneles solares y los modelos STP/STL/OBJ están [pendientes](pendientes.md#forma-de-los-objetivos). Detalle: `?parse_shape`, `?resolve_shape`, `?generate_debris`.
+El JSON generado contiene las medidas ya sorteadas. Los paneles solares y los modelos STP/STL/OBJ están [pendientes](pendientes.md#forma-de-los-objetivos). Detalle: `?parse_shape`, `?resolve_shape`, `?generate_target_model`.
 
 ## Cámara: `camera_config`
 
@@ -117,7 +117,7 @@ Se escribe dentro de `scenario` y vale para todos los observadores.
 | `u0_px`, `v0_px` | Punto principal; `null` = centro, (N + 1)/2 |
 | `skew_px` | Oblicuidad de los ejes, α |
 | `distortion` | `k1`, `k2`, `k3` (radial) y `p1`, `p2` (tangencial), como en MATLAB |
-| `Vmag_lim` | Magnitud más débil que detecta la cámara, para estrellas y RSOs (por defecto, 10) |
+| `vmag_limit` | Magnitud más débil que detecta la cámara, para estrellas y RSOs (por defecto, 10) |
 | `sun_exclusion_deg` | Semiángulo de exclusión solar (por defecto, 30°) |
 | `fwhm_deg` | Anchura a media altura de la PSF (°) |
 | `los_sigma_arcsec` | σ del error de las medidas LOS (″) |

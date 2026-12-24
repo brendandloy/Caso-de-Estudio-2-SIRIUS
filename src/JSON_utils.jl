@@ -8,11 +8,11 @@
 # Funciones:
 #   read_json        : archivo JSON -> Dict{String,Any}
 #   deep_merge!      : fusión recursiva de diccionarios
-#   todict           : objeto JSON3 -> Dict{String,Any} / Vector{Any}, recursivo
+#   to_dict          : objeto JSON3 -> Dict{String,Any} / Vector{Any}, recursivo
 #   check_keys       : rechaza claves no admitidas (y las calculadas por el tipo)
-#   getnum           : número obligatorio y finito
-#   getvec           : vector numérico obligatorio de n componentes
-#   getunit          : vector de 3 componentes normalizado
+#   get_number       : número obligatorio y finito
+#   get_vector       : vector numérico obligatorio de n componentes
+#   get_unit_vector  : vector de 3 componentes normalizado
 #   get_or_draw_seed : semilla del bloque o una nueva sorteada (con aviso)
 #
 # Dependencias: ninguna del proyecto; se incluye antes que Attitude.
@@ -20,7 +20,7 @@
 
 module JSONUtils
 
-export read_json, deep_merge!, todict, check_keys, getnum, getvec, getunit, get_or_draw_seed
+export read_json, deep_merge!, to_dict, check_keys, get_number, get_vector, get_unit_vector, get_or_draw_seed
 
 using JSON3
 using LinearAlgebra
@@ -45,7 +45,7 @@ Lee un archivo JSON y lo devuelve como diccionario.
 # Ejemplo
 ```julia
 spec = read_json("config/specs/ejemplo_leo.json")
-keys(spec)        # "scenario", "objectives", "observers"
+keys(spec)        # "scenario", "targets", "observers"
 ```
 """
 function read_json(path::AbstractString)
@@ -95,7 +95,7 @@ function deep_merge!(base::AbstractDict, over::AbstractDict)
 end
 
 """
-    todict(x)
+    to_dict(x)
 
 Convierte recursivamente un objeto JSON en tipos base de Julia: diccionarios a
 `Dict{String,Any}` y vectores a `Vector{Any}`.
@@ -114,17 +114,17 @@ generador con `Dict{String,Any}`. Así los modos leen siempre el mismo tipo.
 
 # Ejemplo
 ```julia
-todict(JSON3.read("{\\"type\\": \\"spin\\"}"))     # Dict{String,Any}("type" => "spin")
+to_dict(JSON3.read("{\\"type\\": \\"spin\\"}"))    # Dict{String,Any}("type" => "spin")
 ```
 """
-function todict(x)
-    x isa AbstractDict   && return Dict{String,Any}(String(k) => todict(v) for (k, v) in x)
-    x isa AbstractVector && return Any[todict(v) for v in x]
+function to_dict(x)
+    x isa AbstractDict   && return Dict{String,Any}(String(k) => to_dict(v) for (k, v) in x)
+    x isa AbstractVector && return Any[to_dict(v) for v in x]
     return x
 end
 
 """
-    check_keys(b, allowed; who, computed=()) -> Nothing
+    check_keys(block, allowed; who, computed=()) -> Nothing
 
 Comprueba que un bloque del JSON no tiene claves fuera de las admitidas.
 
@@ -134,7 +134,7 @@ impide además fijar a mano un valor que el tipo calcula solo (p. ej. `INC` en u
 órbita SSO). La usan Attitude, Geometry y Scenario.
 
 # Argumentos
-- `b::AbstractDict`: bloque leído del JSON (claves `String` o `Symbol`).
+- `block::AbstractDict`: bloque leído del JSON (claves `String` o `Symbol`).
 - `allowed`: colección de claves admitidas.
 - `who::AbstractString`: texto que identifica el bloque en el mensaje de error.
 - `computed`: claves que el tipo de órbita calcula por sí mismo; si aparecen, el error lo explica.
@@ -148,13 +148,13 @@ impide además fijar a mano un valor que el tipo calcula solo (p. ej. `INC` en u
 
 # Ejemplo
 ```julia
-check_keys(Dict("type" => "spin", "w_deg" => 1), ("type", "w_deg_s"); who = "deb")
-# error: deb: unknown key(s) w_deg. Allowed: type, w_deg_s
+check_keys(Dict("type" => "spin", "w_deg" => 1), ("type", "w_deg_s"); who = "target")
+# error: target: unknown key(s) w_deg. Allowed: type, w_deg_s
 ```
 """
-function check_keys(b::AbstractDict, allowed; who::AbstractString, computed = ())
+function check_keys(block::AbstractDict, allowed; who::AbstractString, computed = ())
     allowed_set = Set(String.(collect(allowed)))
-    bad = sort!([String(k) for k in keys(b) if !(String(k) in allowed_set)])   # claves no admitidas
+    bad = sort!([String(k) for k in keys(block) if !(String(k) in allowed_set)])  # claves no admitidas
     isempty(bad) && return nothing
 
     # Claves que el tipo calcula solo: error específico, con la alternativa
@@ -166,12 +166,12 @@ function check_keys(b::AbstractDict, allowed; who::AbstractString, computed = ()
 end
 
 """
-    getnum(b, key, who) -> Float64
+    get_number(block, key, who) -> Float64
 
 Lee un número obligatorio de un bloque.
 
 # Argumentos
-- `b::AbstractDict`: bloque leído del JSON.
+- `block::AbstractDict`: bloque leído del JSON.
 - `key::AbstractString`: nombre del parámetro.
 - `who::AbstractString`: texto que identifica el bloque en el mensaje de error.
 
@@ -181,21 +181,21 @@ Lee un número obligatorio de un bloque.
 # Excepciones
 - `ErrorException`: si falta, no es un número o no es finito.
 """
-function getnum(b::AbstractDict, key::AbstractString, who::AbstractString)
-    haskey(b, key) || error("$who: missing '$key'.")
-    x = b[key]
+function get_number(block::AbstractDict, key::AbstractString, who::AbstractString)
+    haskey(block, key) || error("$who: missing '$key'.")
+    x = block[key]
     (x isa Real && !(x isa Bool)) || error("$who: '$key' must be a number (got $(repr(x))).")
     isfinite(x) || error("$who: '$key' must be finite.")
     return Float64(x)
 end
 
 """
-    getvec(b, key, n, who) -> Vector{Float64}
+    get_vector(block, key, n, who) -> Vector{Float64}
 
 Lee un vector numérico obligatorio de `n` componentes.
 
 # Argumentos
-- `b::AbstractDict`: bloque leído del JSON.
+- `block::AbstractDict`: bloque leído del JSON.
 - `key::AbstractString`: nombre del parámetro.
 - `n::Int`: número de componentes esperado.
 - `who::AbstractString`: texto que identifica el bloque en el mensaje de error.
@@ -206,9 +206,9 @@ Lee un vector numérico obligatorio de `n` componentes.
 # Excepciones
 - `ErrorException`: si falta, no es un vector de `n` números o tiene valores no finitos.
 """
-function getvec(b::AbstractDict, key::AbstractString, n::Int, who::AbstractString)
-    haskey(b, key) || error("$who: missing '$key'.")
-    v = b[key]
+function get_vector(block::AbstractDict, key::AbstractString, n::Int, who::AbstractString)
+    haskey(block, key) || error("$who: missing '$key'.")
+    v = block[key]
     (v isa AbstractVector && length(v) == n && all(x -> x isa Real && !(x isa Bool), v)) ||
         error("$who: '$key' must be a list of $n numbers (got $(repr(v))).")
     out = Float64.(v)
@@ -217,12 +217,12 @@ function getvec(b::AbstractDict, key::AbstractString, n::Int, who::AbstractStrin
 end
 
 """
-    getunit(b, key, who) -> SVector{3,Float64}
+    get_unit_vector(block, key, who) -> SVector{3,Float64}
 
 Lee un vector de 3 componentes y lo normaliza.
 
 # Argumentos
-- `b::AbstractDict`: bloque leído del JSON.
+- `block::AbstractDict`: bloque leído del JSON.
 - `key::AbstractString`: nombre del parámetro.
 - `who::AbstractString`: texto que identifica el bloque en el mensaje de error.
 
@@ -232,15 +232,15 @@ Lee un vector de 3 componentes y lo normaliza.
 # Excepciones
 - `ErrorException`: si falta, no tiene 3 componentes o su norma es cero.
 """
-function getunit(b::AbstractDict, key::AbstractString, who::AbstractString)
-    v = SVector{3,Float64}(getvec(b, key, 3, who))
+function get_unit_vector(block::AbstractDict, key::AbstractString, who::AbstractString)
+    v = SVector{3,Float64}(get_vector(block, key, 3, who))
     n = norm(v)
     n > 0 || error("$who: '$key' has zero norm.")
     return v / n
 end
 
 """
-    get_or_draw_seed(b, who; hint) -> Int
+    get_or_draw_seed(block, who; hint) -> Int
 
 Lee la semilla `"seed"` de un bloque o, si no la tiene, sortea una nueva y la
 imprime para que se pueda repetir el resultado.
@@ -249,7 +249,7 @@ Por qué existe: la actitud `random`, la forma de cada objetivo y la spec comple
 siguen la misma regla con la semilla; así se valida y se avisa igual en todos.
 
 # Argumentos
-- `b::AbstractDict`: bloque leído del JSON.
+- `block::AbstractDict`: bloque leído del JSON.
 - `who::AbstractString`: texto que identifica el bloque en los mensajes.
 - `hint::AbstractString`: dónde añadir la semilla, para el aviso (p. ej. `"to its 'shape' block"`).
 
@@ -261,12 +261,12 @@ siguen la misma regla con la semilla; así se valida y se avisa igual en todos.
 
 # Ejemplo
 ```julia
-get_or_draw_seed(Dict("seed" => 42), "deb"; hint = "to its 'shape' block")   # 42
+get_or_draw_seed(Dict("seed" => 42), "target"; hint = "to its 'shape' block")   # 42
 ```
 """
-function get_or_draw_seed(b::AbstractDict, who::AbstractString; hint::AbstractString)
-    if haskey(b, "seed")
-        s = b["seed"]
+function get_or_draw_seed(block::AbstractDict, who::AbstractString; hint::AbstractString)
+    if haskey(block, "seed")
+        s = block["seed"]
         (s isa Real && !(s isa Bool) && isinteger(s) && s >= 0) ||
             error("$who: 'seed' must be an integer >= 0 (got $(repr(s))).")
         return Int(s)

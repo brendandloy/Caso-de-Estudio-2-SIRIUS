@@ -7,7 +7,7 @@
 # Monte Carlo.
 #
 # Funciones:
-#   save_detailed_csvs      : state_component_errors.csv, position_module.csv, velocity_module.csv
+#   save_detailed_csvs      : state_component_errors.csv, position_error.csv, velocity_error.csv
 #   post_convergence_stats  : media, desviación típica y RMS tras la convergencia
 #   save_summary_csv        : summary.csv
 #
@@ -30,12 +30,12 @@ using ..Diagnostics
     save_detailed_csvs(output_dir, evaluation, P_est, thresholds) -> nothing
 
 Escribe `state_component_errors.csv` (error y σ del filtro por componente, km y
-km/s), `position_module.csv` (km y m) y `velocity_module.csv` (km/s y m/s), con
+km/s), `position_error.csv` (km y m) y `velocity_error.csv` (km/s y m/s), con
 el tiempo desde el primer instante evaluado.
 
 # Argumentos
 - `evaluation`: NamedTuple de `evaluate_filter` (`t`, `err_r`, `err_v`, `valid_idx`,
-  `position_module_km`, `velocity_module_m_s`).
+  `position_error_km`, `velocity_error_m_s`).
 - `P_est`: covarianzas estimadas del filtro, indexadas como `evaluation.valid_idx`.
 - `thresholds`: `(position_km, velocity_m_s)` de convergencia.
 """
@@ -66,22 +66,22 @@ function save_detailed_csvs(output_dir::AbstractString, evaluation, P_est, thres
     position_df = DataFrame(
         time_s = t_s,
         time_min = t_min,
-        position_module_km = evaluation.position_module_km,
-        position_module_m = 1000.0 .* evaluation.position_module_km,
+        position_error_km = evaluation.position_error_km,
+        position_error_m = 1000.0 .* evaluation.position_error_km,
         threshold_km = fill(Float64(thresholds.position_km), length(t_s))
     )
 
     velocity_df = DataFrame(
         time_s = t_s,
         time_min = t_min,
-        velocity_module_km_s = evaluation.velocity_module_m_s ./ 1000.0,
-        velocity_module_m_s = evaluation.velocity_module_m_s,
+        velocity_error_km_s = evaluation.velocity_error_m_s ./ 1000.0,
+        velocity_error_m_s = evaluation.velocity_error_m_s,
         threshold_m_s = fill(Float64(thresholds.velocity_m_s), length(t_s))
     )
 
     CSV.write(joinpath(output_dir, "state_component_errors.csv"), component_df; delim=';')
-    CSV.write(joinpath(output_dir, "position_module.csv"), position_df; delim=';')
-    CSV.write(joinpath(output_dir, "velocity_module.csv"), velocity_df; delim=';')
+    CSV.write(joinpath(output_dir, "position_error.csv"), position_df; delim=';')
+    CSV.write(joinpath(output_dir, "velocity_error.csv"), velocity_df; delim=';')
     return nothing
 end
 
@@ -128,9 +128,9 @@ function save_summary_csv(output_dir::AbstractString, evaluation, dop, threshold
     mean_dop === missing || @printf("Mean DOP: %.3f km\n", mean_dop)
 
     last_idx = evaluation.last_measurement_idx
-    pos = post_convergence_stats(evaluation.position_module_km, evaluation.position_convergence, last_idx;
+    pos = post_convergence_stats(evaluation.position_error_km, evaluation.position_convergence, last_idx;
                                  scale = 1000.0)
-    vel = post_convergence_stats(evaluation.velocity_module_m_s, evaluation.velocity_convergence, last_idx)
+    vel = post_convergence_stats(evaluation.velocity_error_m_s, evaluation.velocity_convergence, last_idx)
 
     summary_df = DataFrame(
         metric = ["position", "velocity"],

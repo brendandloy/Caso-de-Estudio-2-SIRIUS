@@ -12,7 +12,7 @@
 #   sphere_mesh               : esfera UV con un vértice en cada polo
 #   cylinder_mesh             : cilindro cerrado (lateral + dos tapas)
 #   hollow_cone               : superficie lateral de un cono o de un tronco de cono
-#   calculateNormals          : normales unitarias hacia fuera y áreas de los triángulos
+#   facet_normals             : normales unitarias hacia fuera y áreas de los triángulos
 #   generate_points_in_sphere : puntos uniformes dentro de la esfera unidad
 #   convex_hull               : envolvente convexa de una nube de puntos pequeña
 #   principal_axes            : rota una nube de puntos a sus ejes principales
@@ -86,7 +86,7 @@ los triángulos que los tocan tienen área nula y normal NaN.
 
 # Devuelve
 - `V::Matrix{Float64}` (Nv × 3) con los vértices y `F::Matrix{Int}` (Nf × 3) con los
-  triángulos. La orientación de cada normal la fija `calculateNormals`.
+  triángulos. La orientación de cada normal la fija `facet_normals`.
 
 # Excepciones
 - `ErrorException`: si `nθ < 3` o `nφ < 3`.
@@ -101,16 +101,16 @@ function sphere_mesh(radius::Real, nθ::Int, nφ::Int)
 
     θs = range(0, 2π, length = nθ + 1)[1:end-1]            # longitudes (sin repetir 2π)
     φs = range(-π / 2, π / 2, length = nφ)[2:end-1]        # latitudes de los anillos (sin los polos)
-    nring = length(θs)
-    nrings = length(φs)
+    points_per_ring = length(θs)
+    n_rings = length(φs)
 
     # Vértices de los anillos y, al final, polo sur y polo norte
-    V = zeros(Float64, nrings * nring + 2, 3)
-    idx = (i, j) -> (i - 1) * nring + j                    # vértice j del anillo i
+    V = zeros(Float64, n_rings * points_per_ring + 2, 3)
+    idx = (i, j) -> (i - 1) * points_per_ring + j          # vértice j del anillo i
     for (i, φ) in enumerate(φs), (j, θ) in enumerate(θs)
         V[idx(i, j), :] .= (radius * cos(φ) * cos(θ), radius * cos(φ) * sin(θ), radius * sin(φ))
     end
-    south = nrings * nring + 1
+    south = n_rings * points_per_ring + 1
     north = south + 1
     V[south, :] .= (0.0, 0.0, -radius)
     V[north, :] .= (0.0, 0.0,  radius)
@@ -118,16 +118,16 @@ function sphere_mesh(radius::Real, nθ::Int, nφ::Int)
     F = Int[]
 
     # Bandas entre anillos consecutivos: dos triángulos por cuadrilátero
-    for i in 1:(nrings - 1), j in 1:nring
-        j2 = (j % nring) + 1
+    for i in 1:(n_rings - 1), j in 1:points_per_ring
+        j2 = (j % points_per_ring) + 1
         append!(F, (idx(i, j), idx(i, j2), idx(i + 1, j), idx(i, j2), idx(i + 1, j2), idx(i + 1, j)))
     end
 
     # Casquetes: abanicos de triángulos desde cada polo a su anillo más cercano
-    for j in 1:nring
-        j2 = (j % nring) + 1
+    for j in 1:points_per_ring
+        j2 = (j % points_per_ring) + 1
         append!(F, (south, idx(1, j2), idx(1, j)))
-        append!(F, (north, idx(nrings, j), idx(nrings, j2)))
+        append!(F, (north, idx(n_rings, j), idx(n_rings, j2)))
     end
 
     return V, Matrix{Int}(reshape(F, 3, :)')
@@ -174,18 +174,18 @@ function cylinder_mesh(R::Real, H::Real; Nt::Int = 20, Nz::Int = 1)
 
     V = reduce(vcat, (collect(p)' for p in verts))
 
-    nring = length(θs)
-    nrings = length(zs)
-    idx = (ring, j) -> (ring - 1) * nring + j               # vértice j del anillo ring
+    points_per_ring = length(θs)
+    n_rings = length(zs)
+    idx = (ring, j) -> (ring - 1) * points_per_ring + j     # vértice j del anillo ring
     bottom_center = size(V, 1) - 1
     top_center = size(V, 1)
 
     F = Int[]
 
     # Superficie lateral: dos triángulos por cuadrilátero
-    for r in 1:(nrings - 1)
-        for j in 1:nring
-            j2 = (j % nring) + 1
+    for r in 1:(n_rings - 1)
+        for j in 1:points_per_ring
+            j2 = (j % points_per_ring) + 1
             v1 = idx(r, j)
             v2 = idx(r, j2)
             v3 = idx(r + 1, j)
@@ -195,15 +195,15 @@ function cylinder_mesh(R::Real, H::Real; Nt::Int = 20, Nz::Int = 1)
     end
 
     # Tapa inferior
-    for j in 1:nring
-        j2 = (j % nring) + 1
+    for j in 1:points_per_ring
+        j2 = (j % points_per_ring) + 1
         append!(F, (bottom_center, idx(1, j2), idx(1, j)))
     end
 
     # Tapa superior
-    for j in 1:nring
-        j2 = (j % nring) + 1
-        append!(F, (top_center, idx(nrings, j), idx(nrings, j2)))
+    for j in 1:points_per_ring
+        j2 = (j % points_per_ring) + 1
+        append!(F, (top_center, idx(n_rings, j), idx(n_rings, j2)))
     end
 
     F = reshape(F, 3, :)'
@@ -219,7 +219,7 @@ está en `z = 0` y la menor (o el vértice) en `z = height`. No incluye bases: s
 superficies abiertas (decisión confirmada con el tutor).
 
 Solo se mallan las caras exteriores: unas caras "interiores" con los mismos vértices
-duplicarían la superficie, porque `calculateNormals` las orienta hacia fuera, y el
+duplicarían la superficie, porque `facet_normals` las orienta hacia fuera, y el
 modelo de Phong no calcula ocultaciones entre caras.
 
 Antes el radio superior del tronco se sorteaba aquí dentro (base / k, k entre 2 y 10);
@@ -280,7 +280,7 @@ function hollow_cone(base_radius::Real, height::Real; top_radius::Real = 0.0)
 end
 
 """
-    calculateNormals(V, F) -> (normals, areas, tot_area)
+    facet_normals(V, F) -> (normals, areas, tot_area)
 
 Normales unitarias y áreas de los triángulos de una malla. Cada normal se orienta
 hacia fuera respecto al centroide de los vértices (válido para cuerpos convexos o
@@ -303,10 +303,10 @@ indefinida) se descartan con un aviso, para que no aparezcan normales NaN.
 # Ejemplo
 ```julia
 V, F = cube_vertices_faces(1.0, 1.0, 1.0)
-normals, areas, A = calculateNormals(V, F)      # 12 triángulos, A = 6.0
+normals, areas, A = facet_normals(V, F)         # 12 triángulos, A = 6.0
 ```
 """
-function calculateNormals(V::AbstractMatrix{<:Real}, F::AbstractMatrix{<:Integer})
+function facet_normals(V::AbstractMatrix{<:Real}, F::AbstractMatrix{<:Integer})
     M = size(F, 1)
     normals = zeros(Float64, 3, M)
     areas = zeros(Float64, M)
@@ -335,21 +335,21 @@ function calculateNormals(V::AbstractMatrix{<:Real}, F::AbstractMatrix{<:Integer
             continue
         end
 
-        Atri = 0.5 * norm(n)
-        fc = (p1 .+ p2 .+ p3) ./ 3
+        facet_area = 0.5 * norm(n)
+        facet_center = (p1 .+ p2 .+ p3) ./ 3
 
         # La normal se gira si apunta hacia el centroide
-        if dot(n, fc .- center) < 0
+        if dot(n, facet_center .- center) < 0
             n .= -n
         end
 
         normals[:, i] .= n ./ norm(n)
-        areas[i] = Atri
+        areas[i] = facet_area
     end
 
-    ndeg = count(!, is_valid)
-    ndeg == M && error("calculateNormals: all $M triangles are degenerate.")
-    ndeg > 0 && @warn "calculateNormals: $ndeg degenerate triangle(s) (zero area) discarded."
+    n_degenerate = count(!, is_valid)
+    n_degenerate == M && error("facet_normals: all $M triangles are degenerate.")
+    n_degenerate > 0 && @warn "facet_normals: $n_degenerate degenerate triangle(s) (zero area) discarded."
 
     return normals[:, is_valid], areas[is_valid], sum(areas[is_valid])
 end
@@ -374,10 +374,10 @@ function generate_points_in_sphere(rng::AbstractRNG, num_points::Int)
     count = 0
 
     while count < num_points
-        cand = 2.0 .* rand(rng, 3) .- 1.0                  # punto uniforme en el cubo
-        if sum(cand .^ 2) <= 1.0                           # se acepta si cae dentro de la esfera
+        candidate = 2.0 .* rand(rng, 3) .- 1.0             # punto uniforme en el cubo
+        if sum(candidate .^ 2) <= 1.0                      # se acepta si cae dentro de la esfera
             count += 1
-            P[count, :] .= cand
+            P[count, :] .= candidate
         end
     end
 
@@ -400,7 +400,7 @@ es un triángulo y no se duplica.
 - `P::AbstractMatrix{<:Real}`: puntos (N × 3), N ≥ 4, no coplanares.
 
 # Devuelve
-- `Matrix{Int}` (Nf × 3): triángulos de la envolvente (la orientación la fija `calculateNormals`).
+- `Matrix{Int}` (Nf × 3): triángulos de la envolvente (la orientación la fija `facet_normals`).
 
 # Excepciones
 - `ErrorException`: si hay menos de 4 puntos o no se encuentra ninguna cara (puntos coplanares).
@@ -418,10 +418,10 @@ function convex_hull(P::AbstractMatrix{<:Real})
 
     F = Int[]
     for i in 1:N-2, j in i+1:N-1, k in j+1:N
-        nrm = cross(P[j, :] .- P[i, :], P[k, :] .- P[i, :])   # normal del plano (i, j, k)
-        norm(nrm) > 0 || continue
-        d = (P .- P[i:i, :]) * nrm                         # distancia (con signo) × |nrm| al plano
-        tol = 1e-10 * norm(nrm) * scale                    # tolerancia relativa al tamaño
+        normal = cross(P[j, :] .- P[i, :], P[k, :] .- P[i, :])  # normal del plano (i, j, k)
+        norm(normal) > 0 || continue
+        d = (P .- P[i:i, :]) * normal                      # distancia (con signo) × |normal| al plano
+        tol = 1e-10 * norm(normal) * scale                 # tolerancia relativa al tamaño
         d[[i, j, k]] .= 0.0
         # Cara de la envolvente: ningún punto a los dos lados del plano
         (all(<=(tol), d) || all(>=(-tol), d)) && append!(F, (i, j, k))
@@ -432,7 +432,7 @@ function convex_hull(P::AbstractMatrix{<:Real})
 end
 
 """
-    principal_axes(P) -> (Pr, extents)
+    principal_axes(P) -> (rotated_points, extents)
 
 Expresa una nube de puntos centrada en sus ejes principales (autovectores de la
 matriz de covarianza), ordenados de mayor a menor extensión: x es la dimensión
@@ -442,7 +442,7 @@ mayor, y la siguiente y z la menor. La rotación es propia (det = +1).
 - `P::AbstractMatrix{<:Real}`: puntos (N × 3), ya centrados en su centroide.
 
 # Devuelve
-- `Pr::Matrix{Float64}` (N × 3): puntos en los ejes principales.
+- `rotated_points::Matrix{Float64}` (N × 3): puntos en los ejes principales.
 - `extents::Vector{Float64}`: extensión (máx - mín) según x, y, z, de mayor a menor.
 
 # Excepciones
@@ -451,15 +451,15 @@ mayor, y la siguiente y z la menor. La rotación es propia (det = +1).
 function principal_axes(P::AbstractMatrix{<:Real})
     vecs = eigen(Symmetric(P' * P)).vectors                # columnas: ejes principales
     proj = P * vecs
-    ext = vec(maximum(proj, dims = 1) .- minimum(proj, dims = 1))
+    extents = vec(maximum(proj, dims = 1) .- minimum(proj, dims = 1))
 
     # Columnas ordenadas de mayor a menor extensión; se corrige el signo si sale una reflexión
-    perm = sortperm(ext; rev = true)
+    perm = sortperm(extents; rev = true)
     R = vecs[:, perm]
     det(R) < 0 && (R[:, 3] .*= -1)
 
-    Pr = P * R
-    return Pr, ext[perm]
+    rotated_points = P * R
+    return rotated_points, extents[perm]
 end
 
 """

@@ -54,7 +54,7 @@ camera_mount_block(Dict("SMA" => 7000), "cam1")
 ```
 """
 function camera_mount_block(entry, name::AbstractString)
-    e = todict(entry)
+    e = to_dict(entry)
     if !haskey(e, "camera_mount")
         println("Observer '$name': no 'camera_mount' block; assuming boresight = body +z ",
                 "and image up = body -y (camera axes = body axes).")
@@ -122,14 +122,14 @@ Lee y valida un bloque `camera_mount` y devuelve la DCM C_cb.
 parse_camera_mount(Dict{String,Any}("boresight" => [1, 0, 0], "up" => [0, 0, 1]), "cam1")
 ```
 """
-function parse_camera_mount(block, name::AbstractString)
+function parse_camera_mount(raw_block, name::AbstractString)
     who = "Observer '$name' (camera_mount)"
-    b = todict(block)
-    b isa Dict{String,Any} || error("$who: must be a block {...}.")
-    check_keys(b, CAMERA_MOUNT_KEYS; who = who)
+    block = to_dict(raw_block)
+    block isa Dict{String,Any} || error("$who: must be a block {...}.")
+    check_keys(block, CAMERA_MOUNT_KEYS; who = who)
 
-    bs = getunit(b, "boresight", who)
-    up = getunit(b, "up", who)
+    bs = get_unit_vector(block, "boresight", who)
+    up = get_unit_vector(block, "up", who)
     # Se repite el error de camera_mount_dcm con el nombre del observador delante
     return try
         camera_mount_dcm(bs, up)

@@ -146,11 +146,11 @@ const C = CameraSim                    # acceso corto a las funciones internas
         corner = normalize(SVector(450 / f, 450 / f, 1.0))       # 450 px en x e y: dentro del sensor
         outside = normalize(SVector(tand(11.0), 0.0, 1.0))       # 11° en x: fuera del sensor
         radec = [C.vec_to_radec(corner), C.vec_to_radec(outside)]
-        stars = DataFrame(ra = first.(radec), dec = last.(radec), mag = [5.0, 5.0])
+        light_sources = DataFrame(ra = first.(radec), dec = last.(radec), mag = [5.0, 5.0])
         config = (intrinsics = cam, mag0 = 8.0, flux0 = 20000.0)
-        kept, render = C.sources_in_view(stars, SMatrix{3,3,Float64,9}(I), config)
+        kept, pixels = C.light_sources_in_view(light_sources, SMatrix{3,3,Float64,9}(I), config)
         @test acosd(corner[3]) > 10                               # fuera del antiguo cono
-        @test nrow(kept) == 1 && (render.x[1], render.y[1]) == (951, 951)
+        @test nrow(kept) == 1 && (pixels.x[1], pixels.y[1]) == (951, 951)
         @test C.in_sensor(1, 1001, cam) && !C.in_sensor(0, 500, cam) && !C.in_sensor(C.OFF_IMAGE, 500, cam)
     end
 
@@ -178,8 +178,8 @@ const C = CameraSim                    # acceso corto a las funciones internas
 
     @testset "Cono del FOV" begin
         # Boresight +x y FOV de 20°: una estrella a 0° entra y otra a 15° (> 10°) no
-        stars = DataFrame(ra = [0.0, 0.0], dec = [0.0, 15.0], mag = [5.0, 5.0])
-        kept = C.filter_cone(stars, SVector(1.0, 0, 0), 20.0)
+        light_sources = DataFrame(ra = [0.0, 0.0], dec = [0.0, 15.0], mag = [5.0, 5.0])
+        kept = C.filter_cone(light_sources, SVector(1.0, 0, 0), 20.0)
         @test nrow(kept) == 1 && kept.dec[1] == 0.0
     end
 
@@ -187,14 +187,14 @@ const C = CameraSim                    # acceso corto a las funciones internas
         # Dos objetivos visibles con V = 9 y V = 11 y límite de 10: solo se detecta el primero;
         # con límite de 12, los dos (el mismo corte que a las estrellas del catálogo)
         traj(r) = TrajectoryData([r], [SVector(0.0, 0.0, 0.0)], [0.0])
-        names = [:obj_a, :obj_b]
+        names = [:target_a, :target_b]
         trajs = [traj(SVector(8000.0, 0.0, 0.0)), traj(SVector(0.0, 8000.0, 0.0))]
-        phot = Dict((:obs, :obj_a) => (is_visible = [true], Vmag = [9.0]),
-                    (:obs, :obj_b) => (is_visible = [true], Vmag = [11.0]))
+        phot = Dict((:obs, :target_a) => (is_visible = [true], vmag = [9.0]),
+                    (:obs, :target_b) => (is_visible = [true], vmag = [11.0]))
         r_obs = SVector(7000.0, 0.0, 0.0)
-        cat = C.build_debris_catalog(names, trajs, phot, :obs, r_obs, 1, 10.0)
-        @test cat.obj_name == [:obj_a] && cat.mag == [9.0]
-        @test nrow(C.build_debris_catalog(names, trajs, phot, :obs, r_obs, 1, 12.0)) == 2
+        cat = C.detected_targets_table(names, trajs, phot, :obs, r_obs, 1, 10.0)
+        @test cat.target_name == [:target_a] && cat.mag == [9.0]
+        @test nrow(C.detected_targets_table(names, trajs, phot, :obs, r_obs, 1, 12.0)) == 2
     end
 
     @testset "Exclusión solar" begin
@@ -258,17 +258,17 @@ const C = CameraSim                    # acceso corto a las funciones internas
 
         # Estrellas cerca del polo sur (-z): las tapa la Tierra vista desde +z; mirando al otro lado
         # desde -z la Tierra queda detrás y el campo se devuelve sin copiar
-        field = (stars = DataFrame(ra = [0.0, 90.0], dec = [-89.0, -88.0], mag = [5.0, 6.0]),
-                 render = (x = [1, 2], y = [3, 4], flux = [1.0, 2.0]))
+        field = (light_sources = DataFrame(ra = [0.0, 90.0], dec = [-89.0, -88.0], mag = [5.0, 6.0]),
+                 pixels = (x = [1, 2], y = [3, 4], flux = [1.0, 2.0]))
         hidden = C.hide_stars_behind_earth(field, r_leo, C_nadir, cam)
-        @test nrow(hidden.stars) == 0 && isempty(hidden.render.x)
+        @test nrow(hidden.light_sources) == 0 && isempty(hidden.pixels.x)
         @test C.hide_stars_behind_earth(field, SVector(0.0, 0, -7000.0), C_nadir, cam) === field
     end
 
     @testset "Ruido con semilla" begin
         u = SVector(0.0, 0, 1)
-        @test C.perturb_los(Xoshiro(1), u, 1e-4) == C.perturb_los(Xoshiro(1), u, 1e-4) != u
-        @test C.perturb_los(Xoshiro(1), u, 0.0) == u                 # σ = 0: sin error
+        @test C.add_los_noise(Xoshiro(1), u, 1e-4) == C.add_los_noise(Xoshiro(1), u, 1e-4) != u
+        @test C.add_los_noise(Xoshiro(1), u, 0.0) == u               # σ = 0: sin error
 
         # Misma semilla, misma imagen; otra semilla, otra. Media 100 y varianza 100 + 5² = 125
         function noisy_image(seed)

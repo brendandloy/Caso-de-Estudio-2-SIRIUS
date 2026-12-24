@@ -10,14 +10,14 @@
 #
 # Funciones:
 #   save_json, resolve_path : utilidades de JSON y rutas
-#   with_log                 : ejecuta una función con la salida a un archivo
-#   reset_mc_directory       : vacía y crea la carpeta del Monte Carlo
-#   validate_observer_cases  : comprueba que los observadores de los casos existen
-#   run_simulation_case      : simulación de una ejecución
-#   run_kalman_case          : filtro de un caso de observadores
-#   prepare_mc_directory     : carpeta de resultados, con las configuraciones usadas
-#   run_observer_case!       : filtro de un caso y su fila en mc_summary.csv
-#   run_montecarlo           : todo el proceso a partir de mc_config.json
+#   with_log                : ejecuta una función con la salida a un archivo
+#   reset_mc_directory      : vacía y crea la carpeta del Monte Carlo
+#   validate_observer_cases : comprueba que los observadores de los casos existen
+#   run_simulation_case     : simulación de una ejecución
+#   run_kalman_case         : filtro de un caso de observadores
+#   prepare_mc_directory    : carpeta de resultados, con las configuraciones usadas
+#   run_observer_case!      : filtro de un caso y su fila en mc_summary.csv
+#   run_montecarlo          : todo el proceso a partir de mc_config.json
 #
 # Convenio: las rutas de mc_config.json son relativas a la carpeta del propio
 # archivo. La simulación y el filtro se llaman directamente (run_simulation de
@@ -36,6 +36,7 @@ using DataFrames
 using JSON3
 using Printf
 using SIRIUS.JSONUtils: read_json, deep_merge!
+using SIRIUS.ResultFiles: RUN_CONFIG_FILE
 using SIRIUS.Scenario: generate_config, write_config
 using SIRIUS.Simulation: run_simulation
 using ..KalmanRun
@@ -106,7 +107,7 @@ end
 """
     run_simulation_case(sim_cfg, sim_output, seed) -> String
 
-Guarda `sim_cfg` en `sim_output/sim_config.json`, con `seed` como semilla del ruido
+Guarda `sim_cfg` en `sim_output/run_config.json`, con `seed` como semilla del ruido
 (`noise_seed`), y simula, con la salida en `simulation.log`.
 
 # Devuelve
@@ -114,7 +115,7 @@ Guarda `sim_cfg` en `sim_output/sim_config.json`, con `seed` como semilla del ru
 """
 function run_simulation_case(sim_cfg::Dict{String,Any}, sim_output::AbstractString, seed::Int)
     mkpath(sim_output)
-    sim_cfg_path = joinpath(sim_output, "sim_config.json")
+    sim_cfg_path = joinpath(sim_output, RUN_CONFIG_FILE)
     save_json(sim_cfg_path, merge(sim_cfg, Dict{String,Any}("noise_seed" => seed)))
 
     try
@@ -165,14 +166,14 @@ function load_mc_setup(config_path::AbstractString)
     validate_observer_cases(sim_base_cfg, observer_cases)
     sim_overrides = Dict{String,Any}(get(mc_cfg, "sim_overrides", Dict{String,Any}()))
 
-    ukf_base_config_path = resolve_path(String(mc_cfg["ukf_base_config"]), cfg_dir)
-    ukf_base_cfg = deep_merge!(read_json(ukf_base_config_path),
-                               Dict{String,Any}(get(mc_cfg, "ukf_overrides", Dict{String,Any}())))
+    kalman_config_path = resolve_path(String(mc_cfg["kalman_config"]), cfg_dir)
+    base_kalman_cfg = deep_merge!(read_json(kalman_config_path),
+                               Dict{String,Any}(get(mc_cfg, "kalman_overrides", Dict{String,Any}())))
 
     return (n_runs = n_runs, base_seed = Int(mc_cfg["base_seed"]), observer_cases = observer_cases,
-            make_plots = Bool(get(mc_cfg, "make_plots", true)), sim_spec_path = sim_spec_path,
+            plot_results = Bool(get(mc_cfg, "plot_results", true)), sim_spec_path = sim_spec_path,
             sim_base_cfg = sim_base_cfg, sim_overrides = sim_overrides,
-            ukf_base_config_path = ukf_base_config_path, ukf_base_cfg = ukf_base_cfg,
+            kalman_config_path = kalman_config_path, base_kalman_cfg = base_kalman_cfg,
             output_root = resolve_path(String(mc_cfg["output_root"]), cfg_dir))
 end
 
@@ -180,8 +181,8 @@ end
     run_montecarlo(config_path) -> DataFrame
 
 Ejecuta el Monte Carlo descrito en `mc_config.json` (`n_runs`, `base_seed`,
-`sim_spec`, `ukf_base_config`, `output_root`, `observer_cases`,
-`sim_overrides`, `ukf_overrides`, `make_plots`). La ejecución k usa la semilla
+`sim_spec`, `kalman_config`, `output_root`, `observer_cases`,
+`sim_overrides`, `kalman_overrides`, `plot_results`). La ejecución k usa la semilla
 `base_seed + k − 1`; el filtro dibuja sus gráficas solo en la primera.
 
 # Devuelve
@@ -214,7 +215,7 @@ function run_montecarlo(config_path::AbstractString)
     stats_df = build_mc_statistics(summary_df)
     stats_path = joinpath(mc_dir, "mc_statistics.csv")
     CSV.write(stats_path, stats_df; delim = ';')
-    setup.make_plots && save_mc_figures(mc_dir, stats_df)
+    setup.plot_results && save_mc_figures(joinpath(mc_dir, "figures"), stats_df)
 
     print_banner("Monte Carlo batch completed.", "Run summary: $summary_path", "Statistics: $stats_path")
     return stats_df
@@ -225,7 +226,7 @@ function prepare_mc_directory(setup, config_path::AbstractString)
     mc_dir = reset_mc_directory(setup.output_root, splitext(basename(setup.sim_spec_path))[1])
     cp(config_path, joinpath(mc_dir, "mc_config.json"); force = true)
     write_config(joinpath(mc_dir, "sim_base_config.json"), setup.sim_base_cfg)
-    cp(setup.ukf_base_config_path, joinpath(mc_dir, "kalman_base_config.json"); force = true)
+    cp(setup.kalman_config_path, joinpath(mc_dir, "kalman_base_config.json"); force = true)
     return mc_dir
 end
 
@@ -241,8 +242,8 @@ function run_observer_case!(summary_df::DataFrame, setup, run, case, sim_status:
     observers = String.(case["observers"])
     ukf_output = joinpath(run.dir, "kalman_" * case_tag)
 
-    ukf_cfg = deepcopy(setup.ukf_base_cfg)
-    ukf_cfg["filter_observers"] = observers
+    ukf_cfg = deepcopy(setup.base_kalman_cfg)
+    ukf_cfg["observers"] = observers
     ukf_cfg["plot_results"] = run.id == 1   # gráficas del filtro solo en la primera ejecución
 
     ukf_status = "not_run"

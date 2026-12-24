@@ -39,13 +39,13 @@ const FIXED_KEYS = ("type", "frame", "q", "euler_deg", "sequence")
 const FIXED_FRAMES = ("ECI", "LVLH")
 
 """
-    parse_fixed(b, name) -> FixedSpec
+    parse_fixed(block, name) -> FixedSpec
 
 Lee y valida un bloque `attitude` de tipo `fixed`.
 
 # Argumentos
-- `b::Dict{String,Any}`: bloque `attitude`.
-- `name::AbstractString`: miembro que lo usa (p. ej. `"Objective 'deb'"`), para los mensajes de error.
+- `block::Dict{String,Any}`: bloque `attitude`.
+- `name::AbstractString`: miembro que lo usa (p. ej. `"Target 'target'"`), para los mensajes de error.
 
 # Devuelve
 - `FixedSpec`.
@@ -57,19 +57,19 @@ Lee y valida un bloque `attitude` de tipo `fixed`.
 # Ejemplo
 ```julia
 parse_fixed(Dict{String,Any}("type" => "fixed", "frame" => "LVLH",
-                             "euler_deg" => [0, 30, 0], "sequence" => "321"), "deb")
+                             "euler_deg" => [0, 30, 0], "sequence" => "321"), "target")
 ```
 """
-function parse_fixed(b::Dict{String,Any}, name::AbstractString)
+function parse_fixed(block::Dict{String,Any}, name::AbstractString)
     who = "$name (attitude 'fixed')"
-    check_keys(b, FIXED_KEYS; who = who)
+    check_keys(block, FIXED_KEYS; who = who)
 
-    haskey(b, "frame") || error("$who: missing 'frame' (\"ECI\" or \"LVLH\").")
-    frame = b["frame"]
+    haskey(block, "frame") || error("$who: missing 'frame' (\"ECI\" or \"LVLH\").")
+    frame = block["frame"]
     (frame isa AbstractString && frame in FIXED_FRAMES) ||
         error("$who: 'frame' must be \"ECI\" or \"LVLH\" (got $(repr(frame))).")
 
-    C_bf = parse_orientation(b, who; required = true)
+    C_bf = parse_orientation(block, who; required = true)
     return FixedSpec(Symbol(frame), Mat3(C_bf'))
 end
 

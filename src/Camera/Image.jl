@@ -52,16 +52,16 @@ function gaussian_kernel(fwhm_x_pix::Real, fwhm_y_pix::Real; k_sigma::Real = 4.0
 end
 
 """
-    render_psf_gaussian!(img, render, cam, fwhm_deg; k_sigma=4.0) -> Nothing
+    render_psf_gaussian!(img, pixels, cam, fwhm_deg; k_sigma=4.0) -> Nothing
 
-Suma a `img` la PSF gaussiana de cada fuente de `render`. La FWHM angular se pasa a
+Suma a `img` la PSF gaussiana de cada fuente de `pixels`. La FWHM angular se pasa a
 píxeles con la escala del centro de la imagen en cada eje: `f_x · fwhm` y `f_y · fwhm`
 (fwhm en rad); con píxeles cuadrados la mancha es circular. El skew no se tiene en cuenta
 en la PSF (α ≈ 0 en sensores reales).
 
 # Argumentos
 - `img::Matrix{Float64}`: imagen (ny × nx); se modifica.
-- `render::NamedTuple`: `(x, y, flux)` de las fuentes (`sources_in_view`).
+- `pixels::NamedTuple`: `(x, y, flux)` de las fuentes (`light_sources_in_view`).
 - `cam::CameraIntrinsics`: intrínsecos.
 - `fwhm_deg::Real`: FWHM de la PSF (°).
 
@@ -71,12 +71,12 @@ en la PSF (α ≈ 0 en sensores reales).
 # Excepciones
 - Ninguna.
 """
-function render_psf_gaussian!(img::Matrix{Float64}, render::NamedTuple, cam::CameraIntrinsics,
+function render_psf_gaussian!(img::Matrix{Float64}, pixels::NamedTuple, cam::CameraIntrinsics,
                               fwhm_deg::Real; k_sigma::Real = 4.0)
 
-    x = render.x
-    y = render.y
-    flux = render.flux
+    x = pixels.x
+    y = pixels.y
+    flux = pixels.flux
 
     ny, nx = size(img)
 
@@ -164,12 +164,12 @@ function add_read_noise!(rng::AbstractRNG, img::Matrix{Float64}, sigma::Real)
     return nothing
 end
 
-function prepare_display!(img::Matrix{Float64}, percu::Real, percl::Real)
+function prepare_display!(img::Matrix{Float64}, upper_percentile::Real, lower_percentage::Real)
 
     v = vec(img)
-    vmax = quantile(v, percu/100)
+    vmax = quantile(v, upper_percentile/100)
     # Lower level defined from zero, not from the image minimum
-    vmin = (percl / 100) * vmax
+    vmin = (lower_percentage / 100) * vmax
 
     scale = max(vmax - vmin, eps(Float64))
 
@@ -187,8 +187,9 @@ function save_frame(img::Matrix{Float64}, image_name::AbstractString, outdir::Ab
     return nothing
 end
 
-# Nombre del PNG de un instante t (s): "120.0.png"
-frame_name(t) = replace(string(t), ":" => "", " " => "_") * ".png"
+# Nombre del PNG del instante número i (desde 1), t en s: "frame_0010_t18.0s.png". El número, con
+# ceros delante, hace que los archivos salgan en orden de tiempo al ordenarlos por nombre
+frame_name(i::Int, t::Real) = "frame_$(lpad(i, 4, '0'))_t$(t)s.png"
 
 """
     start_frame!(sky, star_field, config) -> Nothing
@@ -230,7 +231,7 @@ Por qué existe: es lo mismo con actitud constante (una vez) y variable (en cada
 
 # Argumentos
 - `img::Matrix{Float64}`: imagen (ny × nx); se modifica.
-- `star_field`: salida de `sources_in_view`.
+- `star_field`: salida de `light_sources_in_view`.
 - `config`: `camera_config` (usa `intrinsics`, `fwhm_deg`, `background_level`).
 
 # Devuelve
@@ -240,7 +241,7 @@ Por qué existe: es lo mismo con actitud constante (una vez) y variable (en cada
 - Ninguna.
 """
 function paint_star_field!(img::Matrix{Float64}, star_field, config)
-    render_psf_gaussian!(img, star_field.render, config.intrinsics, config.fwhm_deg)
+    render_psf_gaussian!(img, star_field.pixels, config.intrinsics, config.fwhm_deg)
     add_background!(img, config.background_level)
     return nothing
 end
@@ -256,7 +257,7 @@ Por qué existe: con actitud constante el campo estelar se pinta una sola vez y 
 cada instante se copia, en lugar de recalcularlo.
 
 # Argumentos
-- `star_field`: salida de `sources_in_view`, o `nothing` si la actitud cambia.
+- `star_field`: salida de `light_sources_in_view`, o `nothing` si la actitud cambia.
 - `config`: `camera_config` (resolución, `intrinsics`, `fwhm_deg`, `background_level`).
 
 # Devuelve
@@ -284,8 +285,8 @@ estrellas y RSOs.
 - `rng::AbstractRNG`: generador aleatorio del ruido de imagen de este observador.
 - `img::Matrix{Float64}`: imagen sin ruido; se modifica.
 - `image_name::AbstractString`: nombre del PNG (instante).
-- `outdir::AbstractString`: carpeta del observador.
-- `config`: `camera_config` (usa `sigma_read_noise` y los percentiles de `save_frame`).
+- `outdir::AbstractString`: carpeta de imágenes del observador.
+- `config`: `camera_config` (usa `read_noise_sigma` y los percentiles de `save_frame`).
 
 # Devuelve
 - `nothing`.
@@ -295,7 +296,7 @@ estrellas y RSOs.
 """
 function finish_frame!(rng::AbstractRNG, img::Matrix{Float64}, image_name::AbstractString, outdir::AbstractString, config)
     add_poisson_noise!(rng, img)
-    add_read_noise!(rng, img, config.sigma_read_noise)
+    add_read_noise!(rng, img, config.read_noise_sigma)
     save_frame(img, image_name, outdir, config)
     return nothing
 end

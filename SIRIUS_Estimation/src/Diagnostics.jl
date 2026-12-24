@@ -8,7 +8,7 @@
 # Funciones:
 #   compute_state_component_errors : error estimado − verdad en los instantes comunes
 #   extract_component_sigmas       : σ = √diag(P) en esos instantes
-#   compute_module                 : módulo del error de posición (km) y velocidad (m/s)
+#   error_magnitudes               : módulo del error de posición (km) y velocidad (m/s)
 #   compute_dop, los_information   : DOP de posición (km) de las LOS de un instante
 #   rotate_dop_geometry            : giro pequeño para evitar la singularidad del acimut
 #   find_convergence_time          : instante desde el que el error queda bajo el umbral
@@ -19,7 +19,7 @@
 
 module Diagnostics
 
-export compute_state_component_errors, extract_component_sigmas, compute_module
+export compute_state_component_errors, extract_component_sigmas, error_magnitudes
 export compute_dop, rotate_dop_geometry, find_convergence_time, CONVERGENCE_WINDOW_S
 
 using LinearAlgebra
@@ -101,7 +101,7 @@ function extract_component_sigmas(P_hist, valid_idx)
 end
 
 """
-    compute_module(err_r, err_v) -> (position_module_km, velocity_module_m_s)
+    error_magnitudes(err_r, err_v) -> (position_error_km, velocity_error_m_s)
 
 Módulo euclídeo de cada fila de los errores de posición (km) y velocidad (km/s),
 este último pasado a m/s.
@@ -109,14 +109,14 @@ este último pasado a m/s.
 # Excepciones
 - `ErrorException`: si las matrices no tienen tres columnas.
 """
-function compute_module(err_r::AbstractMatrix, err_v::AbstractMatrix)
+function error_magnitudes(err_r::AbstractMatrix, err_v::AbstractMatrix)
     size(err_r, 2) == 3 || error("Position error matrix must have three columns.")
     size(err_v, 2) == 3 || error("Velocity error matrix must have three columns.")
 
-    position_module_km = vec(sqrt.(sum(abs2, err_r; dims=2)))
-    velocity_module_km_s = vec(sqrt.(sum(abs2, err_v; dims=2)))
+    position_error_km = vec(sqrt.(sum(abs2, err_r; dims=2)))
+    velocity_error_km_s = vec(sqrt.(sum(abs2, err_v; dims=2)))
 
-    return position_module_km, 1000.0 .* velocity_module_km_s
+    return position_error_km, 1000.0 .* velocity_error_km_s
 end
 
 """
@@ -133,7 +133,7 @@ function rotate_dop_geometry(dr_list; angle_deg::Float64 = 0.1)
 end
 
 """
-    compute_dop(inputs, measurements, t, r_rso, los_sigma_rad) -> Float64
+    compute_dop(inputs, measurements, t, r_target, los_sigma_rad) -> Float64
 
 DOP de posición (km) de las LOS de un instante: con cada vector observador → RSO
 en acimut β y elevación α, suma la información J = Σ Hᵢ R⁻¹ Hᵢᵀ, con Hᵢ el
@@ -141,14 +141,14 @@ jacobiano de (β, α) respecto a la posición y R = diag(σ²/cos²α, σ²), y 
 √traza(J⁻¹), el error de posición que daría solo la geometría.
 
 # Argumentos
-- `r_rso`: posición prevista del RSO (km, ECI); `los_sigma_rad`: σ de la LOS (rad).
+- `r_target`: posición prevista del RSO (km, ECI); `los_sigma_rad`: σ de la LOS (rad).
 
 # Devuelve
 - `NaN` con menos de dos LOS o si J es casi singular (LOS casi paralelas).
 """
-function compute_dop(inputs::KalmanInputs, measurements, t::Float64, r_rso, los_sigma_rad::Real)
+function compute_dop(inputs::KalmanInputs, measurements, t::Float64, r_target, los_sigma_rad::Real)
     measurements === nothing && return NaN
-    dr_list = SVector{3,Float64}[r_rso - get_observer_position_at_time(inputs, m.obs_name, t) for m in measurements]
+    dr_list = SVector{3,Float64}[r_target - get_observer_position_at_time(inputs, m.observer_name, t) for m in measurements]
     filter!(dr -> norm(dr) > 0.0, dr_list)
     length(dr_list) >= 2 || return NaN
 

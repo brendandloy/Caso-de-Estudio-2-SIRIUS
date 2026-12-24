@@ -7,7 +7,7 @@
 # Funciones:
 #   parse_arguments                       : argumentos de la línea de comandos
 #   load_config                           : JSON completo -> configuración de la simulación
-#   camera_settings, parse_objectives!,
+#   camera_settings, parse_targets!,
 #   parse_observers!                      : lectura de cada sección
 #   print_config_summary                  : resumen en la terminal
 #
@@ -19,7 +19,7 @@ module Config
 
 export parse_arguments, load_config
 
-using ..Types: GroundStationLLH, State
+using ..Types: GroundStationLLH, State, to_target_key, to_observer_key
 using ..Transformations: kepler_to_cartesian
 using ..Attitude: AttitudeSpec, parse_member_attitude    # lectura del bloque "attitude" de cada miembro
 using ..Attitude: camera_mount_block, parse_camera_mount # montaje de la cámara de cada observador (C_cb)
@@ -76,13 +76,13 @@ Por qué existe: es el único punto en el que el simulador lee el JSON; el resto
 módulos trabaja con los tipos ya validados.
 
 # Argumentos
-- `path::AbstractString`: JSON completo (normalmente en `config/generated/`).
+- `path::AbstractString`: JSON completo (normalmente el `run_config.json` de unos resultados).
 
 # Devuelve
-- `NamedTuple` con los tiempos (`Duration_hours`, `Data_time_step_seconds`,
+- `NamedTuple` con los tiempos (`duration_hours`, `time_step_s`,
   `init_epoch`), los flags, `navigation_error_type`, `camera_config`, `photometry_config`, `objects`
-  (estado inicial de cada miembro), `obj_keys`, `obj_attitude`, `obj_shape`,
-  `obs_keys`, `obs_attitude`, `obs_mount`, `obs_pos_sigma`, `obs_vel_sigma`,
+  (estado inicial de cada miembro), `target_keys`, `target_attitude`, `target_shape`,
+  `observer_keys`, `observer_attitude`, `observer_mount`, `observer_position_sigma`, `observer_velocity_sigma`,
   `noise_rngs` (`observer_noise_rngs`) y `stations_llh`.
 
 # Excepciones
@@ -97,14 +97,14 @@ function load_config(path::AbstractString)
     cfg = JSON3.read(read(path, String))
 
     objects = Dict{Symbol, State}()                 # estado inicial de objetivos y observadores (ECI)
-    objectives = parse_objectives!(objects, cfg.objectives)
+    targets = parse_targets!(objects, cfg.targets)
     observers = parse_observers!(objects, cfg.observers)
     stations_llh = Dict{Symbol, GroundStationLLH}(
         Symbol(name) => GroundStationLLH(s.lat, s.lon, s.h) for (name, s) in cfg.stations_llh)
 
     env = (
-        Duration_hours         = cfg.Duration_hours,
-        Data_time_step_seconds = cfg.Data_time_step_seconds,
+        duration_hours         = cfg.duration_hours,
+        time_step_s = cfg.time_step_s,
         init_epoch             = DateTime(cfg.init_epoch),
         navigation_error_flag  = cfg.navigation_error_flag,
         navigation_error_type  = check_navigation_error_type(cfg.navigation_error_type),
@@ -112,15 +112,15 @@ function load_config(path::AbstractString)
         camera_config          = camera_settings(cfg),
         photometry_config      = cfg.photometry_config,
         objects                = objects,
-        obs_attitude           = observers.attitude,
-        obs_mount              = observers.mount,
-        obs_pos_sigma          = observers.pos_sigma,
-        obs_vel_sigma          = observers.vel_sigma,
-        obs_keys               = observers.keys,
+        observer_attitude           = observers.attitude,
+        observer_mount              = observers.mount,
+        observer_position_sigma          = observers.pos_sigma,
+        observer_velocity_sigma          = observers.vel_sigma,
+        observer_keys               = observers.keys,
         noise_rngs             = observer_noise_rngs(cfg.noise_seed, observers.keys),
-        obj_keys               = objectives.keys,
-        obj_attitude           = objectives.attitude,
-        obj_shape              = objectives.shape,
+        target_keys               = targets.keys,
+        target_attitude           = targets.attitude,
+        target_shape              = targets.shape,
         stations_llh           = stations_llh
     )
     print_config_summary(env)
@@ -138,16 +138,16 @@ camera_settings(cfg) = merge(NamedTuple(cfg.camera_config), (
     image_generation_flag            = Bool(cfg.image_generation_flag)))
 
 """
-    parse_objectives!(objects, entries) -> NamedTuple
+    parse_targets!(objects, entries) -> NamedTuple
 
-Lee la sección `objectives` del JSON: añade a `objects` el estado inicial de cada
-objetivo (clave `obj_<nombre>`) y valida sus bloques `attitude` y `shape`.
+Lee la sección `targets` del JSON: añade a `objects` el estado inicial de cada
+objetivo (clave `target_<nombre>`) y valida sus bloques `attitude` y `shape`.
 
 Por qué existe: separa la lectura de cada sección de `load_config`.
 
 # Argumentos
 - `objects::Dict{Symbol,State}`: estados iniciales; se modifica.
-- `entries`: sección `objectives` del JSON (JSON3).
+- `entries`: sección `targets` del JSON (JSON3).
 
 # Devuelve
 - `(keys, attitude, shape)`: claves en el orden del JSON y `Dict` clave -> `AttitudeSpec` / `ShapeSpec`.
@@ -155,13 +155,13 @@ Por qué existe: separa la lectura de cada sección de `load_config`.
 # Excepciones
 - Las de `parse_member_attitude` y `parse_member_shape` (bloques ausentes o no válidos).
 """
-function parse_objectives!(objects::Dict{Symbol,State}, entries)
+function parse_targets!(objects::Dict{Symbol,State}, entries)
     member_keys = Symbol[]                          # claves en el orden del JSON
     attitude = Dict{Symbol, AttitudeSpec}()         # actitud de cada objetivo (modo + parámetros)
     shape = Dict{Symbol, ShapeSpec}()               # forma de cada objetivo (tipo + medidas + semilla)
 
     for (name, dict) in entries
-        key = Symbol("obj_$name")
+        key = to_target_key(name)
         objects[key] = kepler_to_cartesian(dict)
         attitude[key] = parse_member_attitude(dict, String(name))
         shape[key] = parse_member_shape(dict, String(name))   # si aún hay algo por sortear, se sortea aquí
@@ -174,7 +174,7 @@ end
     parse_observers!(objects, entries) -> NamedTuple
 
 Lee la sección `observers` del JSON: añade a `objects` el estado inicial de cada
-observador (clave `obs_<nombre>`) y valida su actitud, el montaje de su cámara y
+observador (clave `observer_<nombre>`) y valida su actitud, el montaje de su cámara y
 sus errores de navegación.
 
 Por qué existe: separa la lectura de cada sección de `load_config`.
@@ -198,7 +198,7 @@ function parse_observers!(objects::Dict{Symbol,State}, entries)
     vel_sigma = Dict{Symbol, SVector{3,Float64}}()
 
     for (name, dict) in entries
-        key = Symbol("obs_$name")
+        key = to_observer_key(name)
         objects[key] = kepler_to_cartesian(dict)
         attitude[key] = parse_member_attitude(dict, String(name); role = "Observer")
         # "camera_mount" opcional: por defecto C_cb = I, con aviso
@@ -213,8 +213,8 @@ end
 # Resumen de la configuración leída, en la terminal
 print_config_summary(env) = println("""
     Loaded config:
-    - Duration (h): $(env.Duration_hours)h
-    - Step (s): $(env.Data_time_step_seconds)s
+    - Duration (h): $(env.duration_hours)h
+    - Step (s): $(env.time_step_s)s
     - Epoch: $(env.init_epoch)
     - Navigation error: $(env.navigation_error_flag ? env.navigation_error_type : "none")
     - Graphics: $(env.graphic_display_flag)

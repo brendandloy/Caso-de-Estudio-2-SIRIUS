@@ -1,15 +1,10 @@
 {
-    "obs_dir_prefix": "obs_",
-    "state_file": "state_measurements.csv",
-    "los_file": "los_measurements.csv",
-    "rso_truth_file": "rso_states.csv",
-
     "load_truth": true,
-    "target_rso": "filter_target",
-    "max_vmag": 10,
-    "filter_observers": ["cam1", "cam2", "cam3", "cam4", "cam5"],
+    "target": "filter_target",
+    "vmag_limit": 10,
+    "observers": ["cam1", "cam2", "cam3", "cam4", "cam5"],
 
-    "init_date": "2000-01-01T11:59:28",
+    "init_epoch": "2000-01-01T11:59:28",
 
     "orbit_state_type": "modified_equinoctial",
 
@@ -31,8 +26,8 @@
 
     "covariance_jitter": 1e-12,
 
-    "accuracy_threshold_km": 5,
-    "velocity_threshold_ms": 10,
+    "position_threshold_km": 5,
+    "velocity_threshold_m_s": 10,
 
     "plot_results": true,
     "save_detailed_csv": true,

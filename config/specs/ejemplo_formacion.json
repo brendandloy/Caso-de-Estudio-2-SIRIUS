@@ -1,13 +1,13 @@
 {
   "scenario": {
     "init_epoch": "2000-01-01T11:59:28",
-    "Duration_hours": 0.2,
-    "Data_time_step_seconds": 2,
+    "duration_hours": 0.2,
+    "time_step_s": 2,
     "graphic_display_flag": false
   },
 
-  "objectives": {
-    "deb": {
+  "targets": {
+    "target": {
       "pattern": "formation",
       "chief": {"type": "LEO", "perigee_km": 614.8637, "apogee_km": 628.8637, "INC": 90, "RAAN": 0, "AOP": 0, "TA": 0.5},
       "layout": {"type": "element_offsets", "offsets": [

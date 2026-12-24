@@ -26,10 +26,10 @@ track(t, r, v) = StateTrack(t, SVector{3,Float64}.(r), SVector{3,Float64}.(v))
         @test err_r[1, :] == [3.0, 4.0, 0.0]
         @test err_r[2, :] == [0.0, 0.0, -1.0]
 
-        pos_km, vel_m_s = compute_module(err_r, err_v)
+        pos_km, vel_m_s = error_magnitudes(err_r, err_v)
         @test pos_km ≈ [5.0, 1.0]
         @test vel_m_s ≈ [5.0, 0.0]                    # 0,005 km/s = 5 m/s
-        @test_throws ErrorException compute_module(zeros(2, 2), zeros(2, 3))
+        @test_throws ErrorException error_magnitudes(zeros(2, 2), zeros(2, 3))
 
         P_hist = [Matrix(Diagonal(fill(k^2, 6))) for k in 1.0:3.0]
         sigma_r, sigma_v = extract_component_sigmas(P_hist, [2, 3])
@@ -43,16 +43,16 @@ track(t, r, v) = StateTrack(t, SVector{3,Float64}.(r), SVector{3,Float64}.(v))
         # Observadores en (−d, 0, 0) y (0, −d, 0) mirando al RSO en el origen:
         # J = diag(1, 1, 2)/(σ d)² ⇒ DOP = σ d √(1 + 1 + 1/2)
         d, σ = 1000.0, 1e-5
-        obs = Dict(:obs_a => StateTrack([0.0], [SVector(-d, 0.0, 0.0)], [ZERO3]),
-                   :obs_b => StateTrack([0.0], [SVector(0.0, -d, 0.0)], [ZERO3]),
-                   :obs_c => StateTrack([0.0], [SVector(-2d, 0.0, 0.0)], [ZERO3]))
+        obs = Dict(:a => StateTrack([0.0], [SVector(-d, 0.0, 0.0)], [ZERO3]),
+                   :b => StateTrack([0.0], [SVector(0.0, -d, 0.0)], [ZERO3]),
+                   :c => StateTrack([0.0], [SVector(-2d, 0.0, 0.0)], [ZERO3]))
         inputs = KalmanInputs(obs, Dict{Tuple{Symbol,Symbol},LosTrack}(), Dict{Float64,Vector{LosDatum}}())
-        los(o) = LosDatum(0.0, o, :obj_deb, SVector(1.0, 0.0, 0.0), 8.0)  # la dirección medida no interviene
+        los(o) = LosDatum(0.0, o, :target, SVector(1.0, 0.0, 0.0), 8.0)  # la dirección medida no interviene
 
-        @test compute_dop(inputs, [los(:obs_a), los(:obs_b)], 0.0, ZERO3, σ) ≈ σ * d * sqrt(2.5) rtol = 1e-9
-        @test isnan(compute_dop(inputs, [los(:obs_a)], 0.0, ZERO3, σ))                 # una sola LOS
+        @test compute_dop(inputs, [los(:a), los(:b)], 0.0, ZERO3, σ) ≈ σ * d * sqrt(2.5) rtol = 1e-9
+        @test isnan(compute_dop(inputs, [los(:a)], 0.0, ZERO3, σ))                 # una sola LOS
         @test isnan(compute_dop(inputs, nothing, 0.0, ZERO3, σ))
-        @test isnan(compute_dop(inputs, [los(:obs_a), los(:obs_c)], 0.0, ZERO3, σ))   # LOS paralelas
+        @test isnan(compute_dop(inputs, [los(:a), los(:c)], 0.0, ZERO3, σ))   # LOS paralelas
 
         rotated = rotate_dop_geometry([SVector(0.0, 0.0, 1.0)]; angle_deg = 90.0)
         @test rotated[1] ≈ SVector(0.0, -1.0, 0.0) atol = 1e-15

@@ -68,8 +68,8 @@ function sso_elements(p::AbstractDict, ctx)
         "ECC"  => ecc,
         "INC"  => inc,
         "RAAN" => raan,
-        "AOP"  => get_aop(p, ecc),
-        "TA"   => getreq(p, "TA")
+        "AOP"  => argument_of_perigee(p, ecc),
+        "TA"   => get_required(p, "TA")
     )
 end
 

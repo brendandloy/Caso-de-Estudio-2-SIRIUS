@@ -21,7 +21,7 @@ module Constants
 export MU_EARTH, R_EARTH, J2_EARTH, OMEGA_EARTH, JD_J2000, DATA_DIR
 export WGS84_A, WGS84_F, WGS84_E2, R_SUN, D_SUN, TROPICAL_YEAR_DAYS, SUN_VMAG
 
-# Campo gravitatorio terrestre (EGM2008); J2_EARTH = -C20 de la tabla de Propagator.load_coefs_n4
+# Campo gravitatorio terrestre (EGM2008); J2_EARTH = -C20 de la tabla de Propagator.load_gravity_coefficients
 const MU_EARTH = 398600.4415       # km³/s²
 const R_EARTH  = 6378.1363         # km, radio de referencia del modelo de gravedad
 const J2_EARTH = 1.0826261739e-3   # adimensional, sin normalizar

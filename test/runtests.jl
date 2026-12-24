@@ -27,6 +27,7 @@ const TEST_FILES = [
     "test_photometry.jl",
     "test_camera.jl",
     "test_navigation_error.jl",
+    "test_result_files.jl",
     "test_outputs.jl",
     "test_scenario.jl",
 ]

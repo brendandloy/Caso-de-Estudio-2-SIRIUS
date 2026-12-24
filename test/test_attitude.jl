@@ -146,16 +146,16 @@ maxerr(A1, A2) = maximum(maximum(abs.(a - b)) for (a, b) in zip(A1, A2))
     @testset "spin" begin
         # Compatibilidad: mismo resultado que el antiguo propagate_attitude (rotación exacta).
         # 30 °/s durante 720 s son 21 600 subpasos de RK4 de 1°: error esperado ≈ 2e-8
-        spec = parse_attitude(Dict("type" => "spin", "w_deg_s" => 30, "w_dir" => [1, 0, 0]), "deb")
+        spec = parse_attitude(Dict("type" => "spin", "w_deg_s" => 30, "w_dir" => [1, 0, 0]), "target")
         @test maxerr(compute_attitude(spec, TRAJ, SUN).DCM_b2i, old_propagate_attitude(deg2rad(30), SVector(1.0, 0, 0), T)) < 1e-7
 
         # Sin giro: identidad constante (como los JSON antiguos con w_deg_s = 0)
-        spec0 = parse_attitude(Dict("type" => "spin", "w_deg_s" => 0), "deb")
+        spec0 = parse_attitude(Dict("type" => "spin", "w_deg_s" => 0), "target")
         @test all(D -> D ≈ I, compute_attitude(spec0, TRAJ, SUN).DCM_b2i)
 
         # Ecuación cinemática dC_ib/dt = C_ib [ω_b×] (diferencias centradas con paso h pequeño)
         spec2 = parse_attitude(Dict("type" => "spin", "w_deg_s" => 3, "w_dir" => [1, 2, 2],
-                                    "euler_deg" => [10, 20, 30], "sequence" => "321"), "deb")
+                                    "euler_deg" => [10, 20, 30], "sequence" => "321"), "target")
         h = 1e-3
         Dh = compute_attitude(spec2, circular_traj(7000.0, 98.0, [0.0, 200.0 - h, 200.0, 200.0 + h]), SUN).DCM_b2i
         ωb = deg2rad(3) * SVector(1.0, 2.0, 2.0) / 3
@@ -165,23 +165,23 @@ maxerr(A1, A2) = maximum(maximum(abs.(a - b)) for (a, b) in zip(A1, A2))
         # Actitud inicial = transpuesta de la C_bi dada con Euler
         @test D[1] ≈ A.euler_to_dcm(deg2rad.([10, 20, 30]), "321")'
 
-        @test_throws ErrorException parse_attitude(Dict("type" => "spin", "w_deg_s" => 2), "deb")   # falta w_dir
+        @test_throws ErrorException parse_attitude(Dict("type" => "spin", "w_deg_s" => 2), "target")   # falta w_dir
     end
 
     @testset "random" begin
         b = Dict{String,Any}("type" => "random", "seed" => 7)
-        D1 = compute_attitude(parse_attitude(b, "deb"), TRAJ, SUN).DCM_b2i
-        D2 = compute_attitude(parse_attitude(b, "deb"), TRAJ, SUN).DCM_b2i
-        D3 = compute_attitude(parse_attitude(merge(b, Dict("seed" => 8)), "deb"), TRAJ, SUN).DCM_b2i
+        D1 = compute_attitude(parse_attitude(b, "target"), TRAJ, SUN).DCM_b2i
+        D2 = compute_attitude(parse_attitude(b, "target"), TRAJ, SUN).DCM_b2i
+        D3 = compute_attitude(parse_attitude(merge(b, Dict("seed" => 8)), "target"), TRAJ, SUN).DCM_b2i
         @test maxerr(D1, D2) == 0                       # misma semilla -> mismo resultado
         @test maxerr(D1, D3) > 1e-3                     # otra semilla -> otra actitud
 
         # |ω| dentro del rango del parámetro maestro, para muchas semillas
         wmin, wmax = deg2rad.(RANDOM_W_RANGE_DEG_S)
-        @test all(wmin <= A.sample_random_state(parse_attitude(merge(b, Dict("seed" => s)), "deb")).w_rad_s <= wmax for s in 1:500)
+        @test all(wmin <= A.sample_random_state(parse_attitude(merge(b, Dict("seed" => s)), "target")).w_rad_s <= wmax for s in 1:500)
 
         # El rango ya no se da en el JSON
-        @test_throws ErrorException parse_attitude(merge(b, Dict("w_range_deg_s" => [0, 5])), "deb")
+        @test_throws ErrorException parse_attitude(merge(b, Dict("w_range_deg_s" => [0, 5])), "target")
 
         # Solo objetivos: en un observador es un error
         @test_throws ErrorException parse_attitude(b, "cam1"; role = "Observer")
@@ -215,10 +215,10 @@ maxerr(A1, A2) = maximum(maximum(abs.(a - b)) for (a, b) in zip(A1, A2))
 
         # En spin, un giro de 180° vale dado como "q" o con ángulos de Euler
         q180 = SVector(0.0, 0.0, 1.0, 0.0)                              # 180° alrededor de y
-        s180 = parse_attitude(Dict("type" => "spin", "w_deg_s" => 0, "q" => [0, 0, 1, 0]), "deb")
+        s180 = parse_attitude(Dict("type" => "spin", "w_deg_s" => 0, "q" => [0, 0, 1, 0]), "target")
         @test compute_attitude(s180, TRAJ, SUN).DCM_b2i[1] ≈ A.quat_to_dcm(q180)'
         s180_euler = parse_attitude(Dict("type" => "spin", "w_deg_s" => 0,
-                                         "euler_deg" => [180, 0, 0], "sequence" => "321"), "deb")
+                                         "euler_deg" => [180, 0, 0], "sequence" => "321"), "target")
         @test compute_attitude(s180_euler, TRAJ, SUN).DCM_b2i[1] ≈ A.elementary_dcm(3, π)'
 
         # RK4 paso a paso ≈ solución analítica de salto único C_ib(t) = C_ib(0)·R(ê, ωt) (ω constante).
@@ -248,21 +248,21 @@ maxerr(A1, A2) = maximum(maximum(abs.(a - b)) for (a, b) in zip(A1, A2))
 
     @testset "fixed" begin
         # ECI: constante
-        s = parse_attitude(Dict("type" => "fixed", "frame" => "ECI", "q" => [0.5, 0.5, 0.5, 0.5]), "deb")
+        s = parse_attitude(Dict("type" => "fixed", "frame" => "ECI", "q" => [0.5, 0.5, 0.5, 0.5]), "target")
         D = compute_attitude(s, TRAJ, SUN).DCM_b2i
         @test all(Dk -> Dk == D[1], D)
         @test D[1] ≈ A.quat_to_dcm([0.5, 0.5, 0.5, 0.5])'
 
         # LVLH con orientación identidad: ejes cuerpo = (radial, traza, normal)
-        s = parse_attitude(Dict("type" => "fixed", "frame" => "LVLH", "q" => [1, 0, 0, 0]), "deb")
+        s = parse_attitude(Dict("type" => "fixed", "frame" => "LVLH", "q" => [1, 0, 0, 0]), "target")
         D = compute_attitude(s, TRAJ, SUN).DCM_b2i
         r, v = TRAJ.r[50], TRAJ.v[50]
         @test D[50] * SVector(1, 0, 0) ≈ r / norm(r)
         @test D[50] * SVector(0, 0, 1) ≈ normalize(cross(r, v))
         @test D[50] * SVector(0, 1, 0) ≈ v / norm(v) atol = 1e-12     # órbita circular: traza = velocidad
 
-        @test_throws ErrorException parse_attitude(Dict("type" => "fixed", "frame" => "LVLH"), "deb")          # sin orientación
-        @test_throws ErrorException parse_attitude(Dict("type" => "fixed", "frame" => "RTN", "q" => [1, 0, 0, 0]), "deb")
+        @test_throws ErrorException parse_attitude(Dict("type" => "fixed", "frame" => "LVLH"), "target")          # sin orientación
+        @test_throws ErrorException parse_attitude(Dict("type" => "fixed", "frame" => "RTN", "q" => [1, 0, 0, 0]), "target")
     end
 
     @testset "pointing" begin
@@ -313,15 +313,15 @@ maxerr(A1, A2) = maximum(maximum(abs.(a - b)) for (a, b) in zip(A1, A2))
     @testset "tracking" begin
         # Objetivo en una órbita circular algo más alta y desfasada: la línea de visión cambia con el tiempo
         obj = circular_traj(7100.0, 97.0, T .+ 30.0)
-        trajs = Dict("deb1" => obj)
-        b = Dict("type" => "tracking", "objective" => "deb1",
+        trajs = Dict("target1" => obj)
+        b = Dict("type" => "tracking", "target" => "target1",
                  "roll" => Dict("body_axis" => [0, -1, 0], "direction" => [0, 0, 1]))
         spec = parse_attitude(b, "cam1"; role = "Observer")
 
         for mount in (Dict("boresight" => [0, 0, 1], "up" => [0, -1, 0]),   # cámara por defecto
                       Dict("boresight" => [1, 0, 0], "up" => [0, 0, 1]))    # cámara mirando a +x cuerpo
             C_cb = A.parse_camera_mount(mount, "cam1")
-            bound = bind_attitude(spec, (camera_mount = C_cb, objective_names = keys(trajs), trajectories = trajs))
+            bound = bind_attitude(spec, (camera_mount = C_cb, target_names = keys(trajs), trajectories = trajs))
             att = compute_attitude(bound, TRAJ, SUN)
             C_ci = camera_dcm_history(C_cb, att)
             b_body = SVector{3,Float64}(mount["boresight"])
@@ -339,15 +339,15 @@ maxerr(A1, A2) = maximum(maximum(abs.(a - b)) for (a, b) in zip(A1, A2))
         end
 
         # Errores: en un objetivo, sin cámara, objetivo desconocido, roll paralelo al boresight, sin bind
-        @test_throws ErrorException parse_attitude(b, "deb")                     # solo observadores
+        @test_throws ErrorException parse_attitude(b, "target")                     # solo observadores
         C_cb = A.parse_camera_mount(A.DEFAULT_CAMERA_MOUNT, "cam1")
-        @test_throws ErrorException bind_attitude(spec, (camera_mount = nothing, objective_names = nothing, trajectories = nothing))
-        @test_throws ErrorException bind_attitude(spec, (camera_mount = C_cb, objective_names = ["deb2"], trajectories = nothing))
+        @test_throws ErrorException bind_attitude(spec, (camera_mount = nothing, target_names = nothing, trajectories = nothing))
+        @test_throws ErrorException bind_attitude(spec, (camera_mount = C_cb, target_names = ["target2"], trajectories = nothing))
         bpar = merge(b, Dict("roll" => Dict("body_axis" => [0, 0, 1], "direction" => [0, 0, 1])))
         @test_throws ErrorException bind_attitude(parse_attitude(bpar, "cam1"; role = "Observer"),
-                                                  (camera_mount = C_cb, objective_names = nothing, trajectories = nothing))
+                                                  (camera_mount = C_cb, target_names = nothing, trajectories = nothing))
         @test_throws ErrorException compute_attitude(spec, TRAJ, SUN)
-        @test_throws ErrorException parse_attitude(merge(b, Dict("target" => "deb1")), "cam1"; role = "Observer")   # clave no admitida
+        @test_throws ErrorException parse_attitude(merge(b, Dict("objective" => "target1")), "cam1"; role = "Observer")   # clave no admitida
     end
 
     @testset "Orientación de la imagen" begin
@@ -376,8 +376,8 @@ maxerr(A1, A2) = maximum(maximum(abs.(a - b)) for (a, b) in zip(A1, A2))
         end
         @test occursin("Observer 'cam1'", err)
 
-        @test_throws ErrorException parse_member_attitude(Dict("SMA" => 7000), "deb")                     # sin actitud
-        @test_throws ErrorException parse_attitude(Dict("type" => "tumbling"), "deb")                    # modo desconocido
-        @test_throws ErrorException parse_attitude(Dict("type" => "spin", "w_deg_s" => 0, "w_deg" => 1), "deb")   # errata
+        @test_throws ErrorException parse_member_attitude(Dict("SMA" => 7000), "target")                     # sin actitud
+        @test_throws ErrorException parse_attitude(Dict("type" => "tumbling"), "target")                    # modo desconocido
+        @test_throws ErrorException parse_attitude(Dict("type" => "spin", "w_deg_s" => 0, "w_deg" => 1), "target")   # errata
     end
 end

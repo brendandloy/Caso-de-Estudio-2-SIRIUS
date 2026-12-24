@@ -20,8 +20,8 @@ toy_evaluation(; position_convergence = (index = 2, time_s = 10.0, time_min = 10
     err_r = [3.0 4.0 0.0; 0.0 3.0 0.0; 0.0 0.0 2.0; 1.0 0.0 0.0],
     err_v = [0.003 0.0 0.004; 0.0 0.001 0.0; 0.0 0.0 0.002; 0.0 0.0 0.0],
     valid_idx = [1, 2, 3, 4],
-    position_module_km = [5.0, 3.0, 2.0, 1.0],
-    velocity_module_m_s = [5.0, 1.0, 2.0, 0.0],
+    position_error_km = [5.0, 3.0, 2.0, 1.0],
+    velocity_error_m_s = [5.0, 1.0, 2.0, 0.0],
     last_measurement_idx = 3,
     position_convergence = position_convergence,
     velocity_convergence = NO_CONVERGENCE,
@@ -51,11 +51,11 @@ read_csv(path) = CSV.read(path, DataFrame; delim = ';')
         @test comp.position_error_y_km == [4.0, 3.0, 0.0, 0.0]
         @test comp.position_sigma_x_km == [1.0, 2.0, 3.0, 4.0]
         @test names(comp)[end] == "velocity_sigma_z_km_s"
-        pos = read_csv(joinpath(dir, "position_module.csv"))
-        @test pos.position_module_m == [5000.0, 3000.0, 2000.0, 1000.0]
+        pos = read_csv(joinpath(dir, "position_error.csv"))
+        @test pos.position_error_m == [5000.0, 3000.0, 2000.0, 1000.0]
         @test all(pos.threshold_km .== 4.0)
-        vel = read_csv(joinpath(dir, "velocity_module.csv"))
-        @test vel.velocity_module_km_s ≈ [0.005, 0.001, 0.002, 0.0]
+        vel = read_csv(joinpath(dir, "velocity_error.csv"))
+        @test vel.velocity_error_km_s ≈ [0.005, 0.001, 0.002, 0.0]
 
         save_summary_csv(dir, evaluation, [NaN, 2.0, 4.0, NaN], THRESHOLDS)
         summary = read_csv(joinpath(dir, "summary.csv"))

@@ -13,7 +13,7 @@ module Attitude
 #   "attitude": {"type": "fixed",    "frame": "LVLH", "euler_deg": [30, 0, 0], "sequence": "321"}
 #   "attitude": {"type": "pointing", "primary":   {"body_axis": [0, 0, 1], "direction": "nadir"},
 #                                    "secondary": {"body_axis": [1, 0, 0], "direction": "velocity"}}
-#   "attitude": {"type": "tracking", "objective": "deb1",                       (solo observadores)
+#   "attitude": {"type": "tracking", "target": "target1",                       (solo observadores)
 #                                    "roll": {"body_axis": [0, -1, 0], "direction": [0, 0, 1]}}
 #
 # Los observadores llevan además un bloque "camera_mount" (Mount.jl) con el montaje de la
@@ -39,10 +39,10 @@ module Attitude
 #
 # Contrato de un modo (para añadir uno nuevo basta con crear un archivo en modes/):
 #   1. struct NuevoSpec <: AttitudeSpec ... end                    parámetros ya validados
-#   2. parse_nuevo(b::Dict{String,Any}, who) -> NuevoSpec           lee y valida el bloque
-#      (who = "Objective 'deb'" u "Observer 'cam1'", para los mensajes de error)
+#   2. parse_nuevo(block::Dict{String,Any}, who) -> NuevoSpec           lee y valida el bloque
+#      (who = "Target 'target'" u "Observer 'cam1'", para los mensajes de error)
 #   3. compute_attitude(spec::NuevoSpec, traj, sun_dir) -> AttitudeData
-#   4. register_attitude!("nuevo", parse_nuevo), o con roles = ("Objective",) u ("Observer",)
+#   4. register_attitude!("nuevo", parse_nuevo), o con roles = ("Target",) u ("Observer",)
 #      si el modo solo tiene sentido para objetivos u observadores (por defecto, ambos)
 #   5. (opcional) bind_attitude(spec::NuevoSpec, ctx) -> NuevoSpec, si el modo necesita
 #      datos de fuera de su trayectoria (montaje de la cámara, trayectorias de otros objetos)
@@ -63,7 +63,7 @@ using ..Parameters: RANDOM_W_RANGE_DEG_S         # rango de |ω| del modo "rando
 using ..Parameters: ATTITUDE_MAX_STEP_DEG        # ángulo máximo por subpaso del RK4 (parámetro maestro)
 using ..Transformations: elementary_dcm           # matrices elementales C_x, C_y, C_z
 using ..Integrators: runge_kutta_4                # paso de la cinemática del cuaternión
-using ..JSONUtils     # lectores de bloques: todict, check_keys, getnum, getvec, getunit, get_or_draw_seed
+using ..JSONUtils     # lectores de bloques: to_dict, check_keys, get_number, get_vector, get_unit_vector, get_or_draw_seed
 
 using LinearAlgebra
 using Random
@@ -83,19 +83,19 @@ abstract type AttitudeSpec end
 # Nombre del modo ("spin", "random"...) -> función que lee su bloque
 const ATTITUDES = Dict{String,Function}()
 
-# Nombre del modo -> roles que lo pueden usar ("Objective", "Observer")
+# Nombre del modo -> roles que lo pueden usar ("Target", "Observer")
 const ATTITUDE_ROLES = Dict{String,Tuple{Vararg{String}}}()
 
 """
-    register_attitude!(name, f; roles=("Objective", "Observer")) -> Nothing
+    register_attitude!(name, f; roles=("Target", "Observer")) -> Nothing
 
-Registra la función `f(b, who)` que lee el bloque de un modo de actitud y los roles
+Registra la función `f(block, who)` que lee el bloque de un modo de actitud y los roles
 (objetivos, observadores o ambos) que lo pueden usar.
 
 # Argumentos
 - `name::AbstractString`: valor de `type` en el bloque `attitude` (p. ej. `"spin"`).
 - `f::Function`: función que lee y valida el bloque.
-- `roles`: `"Objective"` y/o `"Observer"`; por defecto, los dos.
+- `roles`: `"Target"` y/o `"Observer"`; por defecto, los dos.
 
 # Devuelve
 - `nothing`.
@@ -103,7 +103,7 @@ Registra la función `f(b, who)` que lee el bloque de un modo de actitud y los r
 # Excepciones
 - Ninguna.
 """
-function register_attitude!(name::AbstractString, f::Function; roles = ("Objective", "Observer"))
+function register_attitude!(name::AbstractString, f::Function; roles = ("Target", "Observer"))
     ATTITUDES[String(name)] = f
     ATTITUDE_ROLES[String(name)] = Tuple(String.(roles))
     return nothing
@@ -114,14 +114,14 @@ end
 # -----------------------------------------------------------------------------
 
 """
-    parse_attitude(block, name; role="Objective") -> AttitudeSpec
+    parse_attitude(block, name; role="Target") -> AttitudeSpec
 
 Lee y valida un bloque `attitude` con el modo indicado en su campo `type`.
 
 # Argumentos
 - `block::AbstractDict`: bloque `attitude` (de JSON3 o de un `Dict`).
 - `name::AbstractString`: nombre del objetivo u observador, para los mensajes de error.
-- `role::AbstractString`: `"Objective"` u `"Observer"`: texto de los mensajes y modos admitidos.
+- `role::AbstractString`: `"Target"` u `"Observer"`: texto de los mensajes y modos admitidos.
 
 # Devuelve
 - Un subtipo de `AttitudeSpec` (`SpinSpec`, `RandomSpec`, `FixedSpec`, `PointingSpec`, `TrackingSpec`...).
@@ -133,29 +133,29 @@ Lee y valida un bloque `attitude` con el modo indicado en su campo `type`.
 
 # Ejemplo
 ```julia
-parse_attitude(Dict("type" => "spin", "w_deg_s" => 2, "w_dir" => [0, 0, 1]), "deb")
+parse_attitude(Dict("type" => "spin", "w_deg_s" => 2, "w_dir" => [0, 0, 1]), "target")
 parse_attitude(Dict("type" => "fixed", "frame" => "ECI", "q" => [1, 0, 0, 0]), "cam1"; role = "Observer")
 ```
 """
-function parse_attitude(block, name::AbstractString; role::AbstractString = "Objective")
+function parse_attitude(raw_block, name::AbstractString; role::AbstractString = "Target")
     who = "$role '$name'"                           # p. ej. "Observer 'cam1'"
-    b = todict(block)
-    b isa Dict{String,Any} || error("$who: 'attitude' must be a block {...} (got $(repr(block))).")
-    haskey(b, "type") || error("$who: 'attitude' block without 'type'.")
+    block = to_dict(raw_block)
+    block isa Dict{String,Any} || error("$who: 'attitude' must be a block {...} (got $(repr(raw_block))).")
+    haskey(block, "type") || error("$who: 'attitude' block without 'type'.")
 
     # El modo se busca en el registro; si no existe se listan los disponibles
-    mode = String(b["type"])
+    mode = String(block["type"])
     haskey(ATTITUDES, mode) || error(
         "$who: unknown attitude type '$mode'. Available: " * join(sort!(collect(keys(ATTITUDES))), ", "))
     role in ATTITUDE_ROLES[mode] || error(
         "$who: attitude type '$mode' is not available for this role. Available: " *
         join(sort!([m for (m, r) in ATTITUDE_ROLES if role in r]), ", "))
 
-    return ATTITUDES[mode](b, who)
+    return ATTITUDES[mode](block, who)
 end
 
 """
-    attitude_block(entry, name; role="Objective") -> Dict{String,Any}
+    attitude_block(entry, name; role="Target") -> Dict{String,Any}
 
 Devuelve el bloque `attitude` de un objetivo u observador (del JSON del simulador
 o de un grupo de la spec) tras comprobar que existe y es un bloque `{...}`.
@@ -166,7 +166,7 @@ y los mismos mensajes de error.
 # Argumentos
 - `entry::AbstractDict`: entrada del miembro (o grupo de la spec).
 - `name::AbstractString`: nombre del miembro, para los mensajes de error.
-- `role::AbstractString`: `"Objective"` u `"Observer"`; solo cambia el texto de los mensajes.
+- `role::AbstractString`: `"Target"` u `"Observer"`; solo cambia el texto de los mensajes.
 
 # Devuelve
 - `Dict{String,Any}`: copia del bloque `attitude` (sin validar sus parámetros).
@@ -176,12 +176,12 @@ y los mismos mensajes de error.
 
 # Ejemplo
 ```julia
-attitude_block(Dict("attitude" => Dict("type" => "spin", "w_deg_s" => 0)), "deb")
+attitude_block(Dict("attitude" => Dict("type" => "spin", "w_deg_s" => 0)), "target")
 # Dict("type" => "spin", "w_deg_s" => 0)
 ```
 """
-function attitude_block(entry, name::AbstractString; role::AbstractString = "Objective")
-    e = todict(entry)
+function attitude_block(entry, name::AbstractString; role::AbstractString = "Target")
+    e = to_dict(entry)
     haskey(e, "attitude") || error(
         "$role '$name': missing 'attitude' block (e.g. \"attitude\": {\"type\": \"spin\", \"w_deg_s\": 0}).")
     e["attitude"] isa Dict{String,Any} || error("$role '$name': 'attitude' must be a block {...}.")
@@ -189,15 +189,15 @@ function attitude_block(entry, name::AbstractString; role::AbstractString = "Obj
 end
 
 """
-    parse_member_attitude(entry, name; role="Objective") -> AttitudeSpec
+    parse_member_attitude(entry, name; role="Target") -> AttitudeSpec
 
 Lee la actitud de un objetivo u observador del JSON del simulador: comprueba el
 bloque con `attitude_block` y lo valida con `parse_attitude`.
 
 # Argumentos
-- `entry::AbstractDict`: entrada del miembro en la sección `objectives` u `observers`.
+- `entry::AbstractDict`: entrada del miembro en la sección `targets` u `observers`.
 - `name::AbstractString`: nombre del miembro, para los mensajes de error.
-- `role::AbstractString`: `"Objective"` u `"Observer"`.
+- `role::AbstractString`: `"Target"` u `"Observer"`.
 
 # Devuelve
 - Un subtipo de `AttitudeSpec`.
@@ -208,10 +208,10 @@ bloque con `attitude_block` y lo valida con `parse_attitude`.
 # Ejemplo
 ```julia
 entry = Dict("SMA" => 7000, "attitude" => Dict("type" => "spin", "w_deg_s" => 0))
-parse_member_attitude(entry, "deb")       # SpinSpec sin giro
+parse_member_attitude(entry, "target")       # SpinSpec sin giro
 ```
 """
-function parse_member_attitude(entry, name::AbstractString; role::AbstractString = "Objective")
+function parse_member_attitude(entry, name::AbstractString; role::AbstractString = "Target")
     return parse_attitude(attitude_block(entry, name; role = role), name; role = role)
 end
 
@@ -234,7 +234,7 @@ firma en todos los modos y no hay que tocar los modos existentes.
 - `spec::AttitudeSpec`: actitud leída con `parse_attitude`.
 - `ctx`: `NamedTuple` con
   - `camera_mount`: C_cb del observador (`SMatrix{3,3}`), o `nothing` si es un objetivo.
-  - `objective_names`: nombres de los objetivos del escenario (para validar), o `nothing`.
+  - `target_names`: nombres de los objetivos del escenario (para validar), o `nothing`.
   - `trajectories`: `Dict` nombre del objetivo -> `TrajectoryData`, o `nothing` (generador).
 
 # Devuelve
@@ -245,7 +245,7 @@ firma en todos los modos y no hay que tocar los modos existentes.
 
 # Ejemplo
 ```julia
-spec = bind_attitude(spec, (camera_mount = C_cb, objective_names = keys(trajs), trajectories = trajs))
+spec = bind_attitude(spec, (camera_mount = C_cb, target_names = keys(trajs), trajectories = trajs))
 ```
 """
 function bind_attitude(spec::AttitudeSpec, ctx)

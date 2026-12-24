@@ -7,7 +7,7 @@
 #
 # Funciones:
 #   shadow_function         : fracción ν del disco solar que ve un punto (1 iluminado, 0 umbra)
-#   losECI                  : ¿hay línea de visión entre dos puntos, sin que la Tierra la corte?
+#   has_line_of_sight       : ¿hay línea de visión entre dos puntos, sin que la Tierra la corte?
 #   sun_boresight_angle_deg : ángulo entre el eje óptico de la cámara y el Sol (exclusión solar)
 #   earth_occulting_radius  : radio de la esfera que tapa la línea de visión (Tierra + atmósfera)
 #   earth_angular_radius_deg: semiángulo del disco de la Tierra visto desde un punto
@@ -25,7 +25,7 @@
 
 module Visibility
 
-export shadow_function, losECI, sun_boresight_angle_deg
+export shadow_function, has_line_of_sight, sun_boresight_angle_deg
 export earth_occulting_radius, earth_angular_radius_deg, earth_ray_hit, is_earth_occulted
 
 using ..Constants: R_EARTH, R_SUN, D_SUN
@@ -43,7 +43,7 @@ const TOL = 1e-9
 const MAX_PROJECT_DEPTH_KM = 100.0
 
 """
-    shadow_function(r_obj, u_sun) -> Float64
+    shadow_function(r_target, u_sun) -> Float64
 
 Función de sombra ν de la Tierra: fracción del disco solar que ve un punto, de 1
 (iluminado) a 0 (umbra), con valores intermedios en penumbra. Se modela como el solape de
@@ -67,7 +67,7 @@ Por qué existe: el flujo que refleja el objetivo es proporcional a la luz solar
 llega, así que la fotometría lo multiplica por ν (la magnitud aumenta en -2,5 log₁₀ ν).
 
 # Argumentos
-- `r_obj::SVector{3,Float64}`: posición del punto en ECI (km).
+- `r_target::SVector{3,Float64}`: posición del punto en ECI (km).
 - `u_sun::SVector{3,Float64}`: dirección unitaria Tierra -> Sol en ECI.
 
 # Devuelve
@@ -81,12 +81,12 @@ llega, así que la fotometría lo multiplica por ν (la magnitud aumenta en -2,5
 shadow_function(SVector(-7000.0, 0, 0), SVector(1.0, 0, 0))   # 0.0: en el eje de la sombra (umbra)
 ```
 """
-function shadow_function(r_obj::SVector{3,Float64}, u_sun::SVector{3,Float64})
-    r_sun_rel = D_SUN * u_sun - r_obj                  # del punto al Sol
-    d_sun, d_earth = norm(r_sun_rel), norm(r_obj)
+function shadow_function(r_target::SVector{3,Float64}, u_sun::SVector{3,Float64})
+    r_sun_rel = D_SUN * u_sun - r_target               # del punto al Sol
+    d_sun, d_earth = norm(r_sun_rel), norm(r_target)
     a = asin(R_SUN / d_sun)
     b = asin(min(R_EARTH / d_earth, 1.0))
-    c = acos(clamp(-dot(r_obj, r_sun_rel) / (d_earth * d_sun), -1.0, 1.0))
+    c = acos(clamp(-dot(r_target, r_sun_rel) / (d_earth * d_sun), -1.0, 1.0))
 
     c >= a + b && return 1.0                           # sin ocultación
     c <= b - a && return 0.0                           # umbra
@@ -122,15 +122,15 @@ negativa) cortaría siempre la esfera y nunca tendría LOS.
 - Ninguna.
 """
 function project_to_surface(r::SVector{3,Float64})
-    rn = norm(r)
-    depth = R_EARTH - rn                                   # > 0 si está bajo la superficie
+    r_norm = norm(r)
+    depth = R_EARTH - r_norm                               # > 0 si está bajo la superficie
     depth <= TOL && return r
-    depth <= MAX_PROJECT_DEPTH_KM && return (R_EARTH / rn) * r
+    depth <= MAX_PROJECT_DEPTH_KM && return (R_EARTH / r_norm) * r
     return nothing
 end
 
 """
-    losECI(r1, r2) -> Bool
+    has_line_of_sight(r1, r2) -> Bool
 
 Indica si hay línea de visión entre dos puntos, es decir, si el segmento que los une
 no atraviesa la Tierra (esfera de radio R = `earth_occulting_radius(r1, r2)`: la Tierra
@@ -157,10 +157,10 @@ Por qué existe: un objetivo detrás de la Tierra no se ve aunque esté iluminad
 
 # Ejemplo
 ```julia
-losECI(SVector(7000.0, 0, 0), SVector(-7000.0, 0, 0))   # false: la Tierra está en medio
+has_line_of_sight(SVector(7000.0, 0, 0), SVector(-7000.0, 0, 0))  # false: la Tierra está en medio
 ```
 """
-function losECI(r1::SVector{3,Float64}, r2::SVector{3,Float64})
+function has_line_of_sight(r1::SVector{3,Float64}, r2::SVector{3,Float64})
     p1 = project_to_surface(r1)
     p2 = project_to_surface(r2)
     (p1 === nothing || p2 === nothing) && return false   # extremo demasiado bajo la superficie
@@ -224,7 +224,7 @@ c = |r_obs|² - R²; hay choque delante del observador si c > 0, b < 0 y b² - c
 s = -b - √(b² - c). Una tangencia no cuenta como choque.
 
 Por qué existe: decide qué estrellas tapa la Tierra (están en el infinito, así que no sirve
-`losECI`) y en qué punto de la Tierra cae cada píxel, para saber si es de día.
+`has_line_of_sight`) y en qué punto de la Tierra cae cada píxel, para saber si es de día.
 
 # Argumentos
 - `r_obs::AbstractVector{<:Real}`: posición del observador en ECI (km).

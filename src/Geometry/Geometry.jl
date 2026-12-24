@@ -13,7 +13,7 @@ module Geometry
 #
 # Scripts que contiene:
 #   Geometry.jl   : este archivo; tipo ShapeSpec, registro de formas, lectura del
-#                   bloque, sorteo (resolve_shape), ópticas y generate_debris
+#                   bloque, sorteo (resolve_shape), ópticas y generate_target_model
 #   Meshes.jl     : mallas (prisma, esfera, cilindro, cono, fragmento) y normales
 #   Population.jl : modelo de población (clases de ESA, tamaños) para los sorteos
 #   shapes/       : un archivo por forma: sphere, prism, plate, cylinder, cone,
@@ -61,28 +61,28 @@ module Geometry
 #
 # Unidades: medidas del bloque en m; mallas en km y áreas en km² (las de la fotometría).
 # Dependencias: Parameters (parámetros maestros de la forma) y JSONUtils (lectores de
-# bloques todict, check_keys, getnum, get_or_draw_seed), que deben estar cargados antes.
+# bloques to_dict, check_keys, get_number, get_or_draw_seed), que deben estar cargados antes.
 # =============================================================================
 
-export ShapeSpec, DebrisModel, register_shape!, shape_block, parse_shape, parse_member_shape
-export resolve_shape, char_length, generate_debris
+export ShapeSpec, TargetModel, register_shape!, shape_block, parse_shape, parse_member_shape
+export resolve_shape, char_length, generate_target_model
 
 using ..Parameters
-using ..JSONUtils: todict, check_keys, getnum, get_or_draw_seed   # mismos lectores de bloques que la actitud
+using ..JSONUtils: to_dict, check_keys, get_number, get_or_draw_seed  # mismos lectores de bloques que la actitud
 
 using LinearAlgebra
 using Random
 using Statistics
 
 """
-    DebrisModel
+    TargetModel
 
 Modelo de un objetivo que recibe la fotometría: forma, facetas en ejes cuerpo y
-propiedades ópticas. Lo crea `generate_debris`.
+propiedades ópticas. Lo crea `generate_target_model`.
 
 Por qué existe: con un tipo con campos fijos, Julia conoce el tipo de cada campo
-(antes era un `Dict{Symbol,Any}`) y la fotometría lee `debris.normals` en vez de
-`debris[:normals]`, con errores claros si un campo no existe.
+(antes era un `Dict{Symbol,Any}`) y la fotometría lee `target_model.normals` en vez de
+`target_model[:normals]`, con errores claros si un campo no existe.
 
 # Campos
 - `shape_name::Symbol`, `dims_m::Dict{String,Float64}`, `char_length_m::Float64`, `seed::Int`.
@@ -91,7 +91,7 @@ Por qué existe: con un tipo con campos fijos, Julia conoce el tipo de cada camp
 - `C_abs`, `C_spec`, `C_diff`: coeficientes de absorción, reflexión especular y difusa.
 - `alpha::Float64`: exponente especular del modelo de Phong.
 """
-struct DebrisModel
+struct TargetModel
     shape_name::Symbol
     dims_m::Dict{String,Float64}
     char_length_m::Float64
@@ -252,21 +252,21 @@ la spec) tras comprobar que existe, es un bloque `{...}` y tiene `type`.
 
 # Ejemplo
 ```julia
-shape_block(Dict("shape" => Dict("type" => "random")), "deb")     # Dict("type" => "random")
+shape_block(Dict("shape" => Dict("type" => "random")), "target")     # Dict("type" => "random")
 ```
 """
 function shape_block(entry, name::AbstractString)
-    e = todict(entry)
+    e = to_dict(entry)
     haskey(e, "shape") || error(
-        "Objective '$name': missing 'shape' block (e.g. \"shape\": {\"type\": \"random\"} or " *
+        "Target '$name': missing 'shape' block (e.g. \"shape\": {\"type\": \"random\"} or " *
         "\"shape\": {\"type\": \"cylinder\", \"radius_m\": 1.5, \"height_m\": 8.0}).")
-    e["shape"] isa Dict{String,Any} || error("Objective '$name': 'shape' must be a block {...}.")
-    haskey(e["shape"], "type") || error("Objective '$name': 'shape' block without 'type'.")
+    e["shape"] isa Dict{String,Any} || error("Target '$name': 'shape' must be a block {...}.")
+    haskey(e["shape"], "type") || error("Target '$name': 'shape' block without 'type'.")
     return e["shape"]
 end
 
 # Medidas que trae el bloque, de entre las de la forma
-given_dims(b::AbstractDict, entry) = [k for k in entry.dims if haskey(b, k)]
+given_dims(block::AbstractDict, entry) = [k for k in entry.dims if haskey(block, k)]
 
 """
     parse_shape(block, name) -> ShapeSpec
@@ -289,37 +289,37 @@ de que el objetivo probablemente no se verá en la imagen, pero lo acepta.
 
 # Ejemplo
 ```julia
-parse_shape(Dict("type" => "cylinder", "radius_m" => 1.5, "height_m" => 8.0, "seed" => 1), "deb")
+parse_shape(Dict("type" => "cylinder", "radius_m" => 1.5, "height_m" => 8.0, "seed" => 1), "target")
 ```
 """
-function parse_shape(block, name::AbstractString)
-    b = todict(block)
-    type = String(b["type"])
-    who = "Objective '$name' (shape '$type')"
+function parse_shape(raw_block, name::AbstractString)
+    block = to_dict(raw_block)
+    type = String(block["type"])
+    who = "Target '$name' (shape '$type')"
     type == "random" && error("$who: a 'random' shape must be resolved first (resolve_shape).")
     entry = shape_entry(type)
 
     # Claves admitidas y medidas completas
-    check_keys(b, ("type", "class", "seed", entry.dims...); who = who)
-    missing_dims = [k for k in entry.dims if !haskey(b, k)]
+    check_keys(block, ("type", "class", "seed", entry.dims...); who = who)
+    missing_dims = [k for k in entry.dims if !haskey(block, k)]
     isempty(missing_dims) || error("$who: missing $(join(missing_dims, ", ")) " *
         "(give all of $(join(entry.dims, ", ")) or none to draw them at random).")
 
     # Medidas positivas y comprobaciones propias de la forma
     dims = Dict{String,Float64}()
     for k in entry.dims
-        v = getnum(b, k, who)
+        v = get_number(block, k, who)
         v > 0 || error("$who: '$k' must be > 0 (got $v).")
         dims[k] = v
     end
     entry.check(dims, who)
 
     # Clase informativa: tiene que ser una de las del modelo de población
-    haskey(b, "class") && !(Symbol(b["class"]) in SHAPE_CLASSES) &&
-        error("$who: unknown 'class' '$(b["class"])'. Available: $(join(SHAPE_CLASSES, ", ")).")
+    haskey(block, "class") && !(Symbol(block["class"]) in SHAPE_CLASSES) &&
+        error("$who: unknown 'class' '$(block["class"])'. Available: $(join(SHAPE_CLASSES, ", ")).")
 
     # Semilla de la malla y de las ópticas: la del bloque o una nueva que se imprime
-    seed = get_or_draw_seed(b, who; hint = "to its 'shape' block")
+    seed = get_or_draw_seed(block, who; hint = "to its 'shape' block")
 
     # Aviso (no error) si es más pequeño que el mínimo de los sorteos
     lc = entry.lc(dims)
@@ -354,33 +354,33 @@ En todos los casos se añade `seed`. El resultado se valida con `parse_shape`.
 
 # Ejemplo
 ```julia
-resolve_shape(Dict("type" => "random"), "deb1"; seed = 42)
+resolve_shape(Dict("type" => "random"), "target1"; seed = 42)
 # Dict("type" => "cylinder", "class" => "rocket_body", "radius_m" => ..., "height_m" => ..., "seed" => 42)
 ```
 """
-function resolve_shape(block, name::AbstractString; seed::Integer)
-    b = todict(block)
-    type = String(b["type"])
-    who = "Objective '$name' (shape '$type')"
+function resolve_shape(raw_block, name::AbstractString; seed::Integer)
+    block = to_dict(raw_block)
+    type = String(block["type"])
+    who = "Target '$name' (shape '$type')"
     rng = MersenneTwister(seed)
     out = Dict{String,Any}()
 
     if type == "random"
         # Forma y medidas aleatorias según la población real
-        check_keys(b, ("type", "seed"); who = who)
+        check_keys(block, ("type", "seed"); who = who)
         class = sample_class(rng)
         type = sample_shape_type(rng, class)
         merge!(out, round_dims(sample_dims(rng, type, class)))
         out["class"] = String(class)
     else
         entry = shape_entry(type)
-        if isempty(given_dims(b, entry))
+        if isempty(given_dims(block, entry))
             # Forma elegida, medidas aleatorias con el tamaño de su clase
-            check_keys(b, ("type", "seed"); who = who)
+            check_keys(block, ("type", "seed"); who = who)
             merge!(out, round_dims(sample_dims(rng, type, entry.size_class)))
         else
             # Medidas concretas: se copian (parse_shape avisa si falta alguna)
-            for (k, v) in b
+            for (k, v) in block
                 k in ("type", "seed") || (out[k] = v)
             end
         end
@@ -403,7 +403,7 @@ sortear (`random` o sin medidas, p. ej. un JSON escrito a mano), lo resuelve con
 `seed` o con una nueva que se imprime.
 
 # Argumentos
-- `entry::AbstractDict`: entrada del objetivo en la sección `objectives`.
+- `entry::AbstractDict`: entrada del objetivo en la sección `targets`.
 - `name::AbstractString`: nombre del objetivo, para los mensajes.
 
 # Devuelve
@@ -415,20 +415,20 @@ sortear (`random` o sin medidas, p. ej. un JSON escrito a mano), lo resuelve con
 # Ejemplo
 ```julia
 entry = Dict("SMA" => 7000, "shape" => Dict("type" => "random", "seed" => 3))
-parse_member_shape(entry, "deb")       # ShapeSpec con forma y medidas sorteadas
+parse_member_shape(entry, "target")       # ShapeSpec con forma y medidas sorteadas
 ```
 """
 function parse_member_shape(entry, name::AbstractString)
-    b = shape_block(entry, name)
-    type = String(b["type"])
-    needs_draw = type == "random" || isempty(given_dims(b, shape_entry(type)))
+    block = shape_block(entry, name)
+    type = String(block["type"])
+    needs_draw = type == "random" || isempty(given_dims(block, shape_entry(type)))
 
     if needs_draw
-        who = "Objective '$name' (shape '$type')"
-        seed = get_or_draw_seed(b, who; hint = "to its 'shape' block")      # semilla del sorteo
-        b = resolve_shape(b, name; seed = seed)
+        who = "Target '$name' (shape '$type')"
+        seed = get_or_draw_seed(block, who; hint = "to its 'shape' block")  # semilla del sorteo
+        block = resolve_shape(block, name; seed = seed)
     end
-    return parse_shape(b, name)
+    return parse_shape(block, name)
 end
 
 # L_c (m) de una forma ya validada
@@ -439,7 +439,7 @@ char_length(s::ShapeSpec) = shape_entry(s.type).lc(s.dims_m)
 # -----------------------------------------------------------------------------
 
 """
-    generate_debris(spec::ShapeSpec) -> DebrisModel
+    generate_target_model(spec::ShapeSpec) -> TargetModel
 
 Genera el modelo de un objetivo para la fotometría: malla en ejes cuerpo, normales
 y áreas de las facetas, coeficientes ópticos y exponente especular `alpha`. Todo lo
@@ -450,32 +450,32 @@ spec da siempre el mismo objeto.
 - `spec::ShapeSpec`: forma validada (`parse_shape` o `parse_member_shape`).
 
 # Devuelve
-- `DebrisModel` (ver `?DebrisModel`).
+- `TargetModel` (ver `?TargetModel`).
 
 # Excepciones
-- Las de la malla de la forma (p. ej. `calculateNormals` si fuera degenerada).
+- Las de la malla de la forma (p. ej. `facet_normals` si fuera degenerada).
 
 # Ejemplo
 ```julia
-spec = parse_shape(Dict("type" => "sphere", "radius_m" => 0.5, "seed" => 1), "deb")
-d = generate_debris(spec)
+spec = parse_shape(Dict("type" => "sphere", "radius_m" => 0.5, "seed" => 1), "target")
+d = generate_target_model(spec)
 d.total_area            # ≈ 4π (0.5e-3)² km²
 ```
 """
-function generate_debris(spec::ShapeSpec)
+function generate_target_model(spec::ShapeSpec)
     entry = shape_entry(spec.type)
     rng = MersenneTwister(spec.seed)
 
     # Malla en km (unidades de la fotometría) y facetas en ejes cuerpo
     dims_km = Dict{String,Float64}(k => 1e-3 * v for (k, v) in spec.dims_m)
     V, F = entry.mesh(dims_km, rng)
-    normals, areas, total_area = calculateNormals(V, F)
+    normals, areas, total_area = facet_normals(V, F)
 
     # Propiedades ópticas y exponente especular (Phong), con la misma semilla
     Cabs, Cspec, Cdiff = entry.optics(rng, spec.dims_m)
     alpha = max(0.1, 1.2 + 0.1 * randn(rng))
 
-    return DebrisModel(Symbol(spec.type), copy(spec.dims_m), entry.lc(spec.dims_m), spec.seed,
+    return TargetModel(Symbol(spec.type), copy(spec.dims_m), entry.lc(spec.dims_m), spec.seed,
                        normals, areas, total_area, Cabs, Cspec, Cdiff, alpha)
 end
 

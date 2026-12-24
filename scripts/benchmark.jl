@@ -30,11 +30,12 @@ spec_path = length(ARGS) >= 1 ? abspath(ARGS[1]) :
 spec_name = splitext(basename(spec_path))[1]
 
 # JSON completo generado a partir de la spec (con semilla en la spec sale siempre igual)
-cfg_path = normpath(joinpath(@__DIR__, "..", "config", "generated", spec_name * ".json"))
+output_dir = mktempdir()                                  # carpeta temporal, se borra al salir
+cfg_path = joinpath(output_dir, "run_config.json")
 generate_config_file(spec_path, cfg_path)
 env = load_config(cfg_path)
-duration_s = env.Duration_hours * 3600                    # duración de la simulación (s)
-step_s = env.Data_time_step_seconds                       # paso de salida (s)
+duration_s = env.duration_hours * 3600                    # duración de la simulación (s)
+step_s = env.time_step_s                                  # paso de salida (s)
 
 # --- Propagación de todas las órbitas del escenario ---
 propagate(env.objects, env.init_epoch, duration_s, step_s)          # primera vez: compila
@@ -42,7 +43,6 @@ println("\n=== propagate ($spec_name) ===")
 @time propagate(env.objects, env.init_epoch, duration_s, step_s)
 
 # --- Simulación completa (propagación, fotometría, cámara, CSV) ---
-output_dir = mktempdir()                                  # carpeta temporal, se borra al salir
 run_simulation(cfg_path, output_dir)                      # primera vez: compila
 println("\n=== run_simulation ($spec_name) ===")
 @time run_simulation(cfg_path, output_dir)

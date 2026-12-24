@@ -15,7 +15,7 @@
 #   5. Exportación de CSV (Outputs), incluidos los vectores relativos observador-objetivo
 #
 # Funciones:
-#   run_spec                   : spec -> JSON completo en config/generated/ -> simulación
+#   run_spec                   : spec -> JSON completo (run_config.json) -> simulación
 #   run_simulation             : simulación a partir de un JSON completo
 #   propagate_scenario         : paso 2
 #   show_orbits                : figura 3D de las órbitas (si graphic_display_flag)
@@ -29,15 +29,16 @@ module Simulation
 
 export run_simulation, run_spec
 
-using ..Types: LOSMeasurement
+using ..Types: LOSMeasurement, name_from_key
+using ..ResultFiles: RUN_CONFIG_FILE
 using ..Constants: DATA_DIR
 using ..Config: load_config
-using ..Ephemeris: load_kernels, sun_dir_eci, gs_positions
-using ..NavigationError: nav_err!, gnss_nav_err!
+using ..Ephemeris: load_kernels, sun_dir_eci, ground_station_positions_eci
+using ..NavigationError: add_propagated_nav_error!, add_gnss_nav_error!
 using ..Outputs: export_data_csvs!
 using ..Propagator: propagate
 using ..Attitude: bind_attitude, compute_attitude, camera_dcm_history
-using ..Geometry: generate_debris
+using ..Geometry: generate_target_model
 using ..Photometry: compute_apparent_magnitude
 using ..CameraSim: camera_sim!
 using ..Visualization: setup_scene, add_orbit!
@@ -50,8 +51,8 @@ using StaticArrays
 """
     run_simulation(cfg_path, output_path) -> Nothing
 
-Simula un escenario a partir de su JSON completo (el que escribe el generador en
-`config/generated/`) y escribe los resultados en `output_path`.
+Simula un escenario a partir de su JSON completo (el que escribe el generador,
+`run_config.json`) y escribe los resultados en `output_path`.
 
 Por qué existe: es el punto de entrada común de la simulación; `run_spec` la llama
 tras generar el JSON y el Monte Carlo de `SIRIUS_Estimation` la llama directamente
@@ -75,10 +76,10 @@ function run_simulation(cfg_path::AbstractString, output_path::AbstractString)
     data, sun_dir = propagate_scenario(env)
     env.graphic_display_flag && show_orbits(data)
 
-    photometry_data, obj_attitude = compute_targets_photometry(env, data, sun_dir)
+    photometry_data, target_attitude = compute_targets_photometry(env, data, sun_dir)
     los_data, cam_dcm = simulate_observers!(env, data, photometry_data, sun_dir, output_path)
 
-    geometry = (sun_dir = sun_dir, C_ci = cam_dcm, attitude_b2i = obj_attitude)
+    geometry = (sun_dir = sun_dir, C_ci = cam_dcm, attitude_b2i = target_attitude)
     export_data_csvs!(data, los_data, env, geometry; output_root = output_path)
     println("Execution time: ", time() - t0, " s")
     return nothing
@@ -106,16 +107,16 @@ la fotometría.
 - Las de `propagate` y SPICE (kernels no cargados).
 """
 function propagate_scenario(env)
-    duration_s = env.Duration_hours * 3600                      # duración (s)
-    t_samples = 0.0:env.Data_time_step_seconds:duration_s       # misma malla que propagate
+    duration_s = env.duration_hours * 3600                      # duración (s)
+    t_samples = 0.0:env.time_step_s:duration_s                  # misma malla que propagate
 
     # "propagated": error en el estado inicial, antes de propagar; "gnss": en cada instante, después
     error_type = env.navigation_error_flag ? env.navigation_error_type : "none"
-    error_type == "propagated" && nav_err!(env.objects, env.obs_keys, env.obs_pos_sigma, env.obs_vel_sigma, env.noise_rngs)
-    data = propagate(env.objects, env.init_epoch, duration_s, env.Data_time_step_seconds)
-    error_type == "gnss" && gnss_nav_err!(data, env.obs_keys, env.obs_pos_sigma, env.obs_vel_sigma, env.noise_rngs)
+    error_type == "propagated" && add_propagated_nav_error!(env.objects, env.observer_keys, env.observer_position_sigma, env.observer_velocity_sigma, env.noise_rngs)
+    data = propagate(env.objects, env.init_epoch, duration_s, env.time_step_s)
+    error_type == "gnss" && add_gnss_nav_error!(data, env.observer_keys, env.observer_position_sigma, env.observer_velocity_sigma, env.noise_rngs)
 
-    merge!(data, gs_positions(env.stations_llh, env.init_epoch, t_samples))
+    merge!(data, ground_station_positions_eci(env.stations_llh, env.init_epoch, t_samples))
     sun_dir = sun_dir_eci.(Ref(utc2et(env.init_epoch)), t_samples)
     return data, sun_dir
 end
@@ -161,30 +162,30 @@ las cámaras.
 - `data`, `sun_dir`: salida de `propagate_scenario`.
 
 # Devuelve
-- `(photometry_data, obj_attitude)`: `Dict` (observador, objetivo) -> resultado de
+- `(photometry_data, target_attitude)`: `Dict` (observador, objetivo) -> resultado de
   `compute_apparent_magnitude`, y `Dict` objetivo -> su C_ib (cuerpo -> ECI) en cada instante,
   para `relative_vectors.csv`.
 
 # Excepciones
-- Las de `generate_debris`, `compute_attitude` y `compute_apparent_magnitude`.
+- Las de `generate_target_model`, `compute_attitude` y `compute_apparent_magnitude`.
 """
 function compute_targets_photometry(env, data, sun_dir)
     photometry_data = Dict{Tuple{Symbol,Symbol}, NamedTuple}()
-    obj_attitude = Dict{Symbol, AbstractVector}()
-    no_context = (camera_mount = nothing, objective_names = nothing, trajectories = nothing)
+    target_attitude = Dict{Symbol, AbstractVector}()
+    no_context = (camera_mount = nothing, target_names = nothing, trajectories = nothing)
 
-    for obj_name in env.obj_keys
-        debris = generate_debris(env.obj_shape[obj_name])          # malla, áreas y ópticas
-        spec = bind_attitude(env.obj_attitude[obj_name], no_context)   # los objetivos no tienen cámara
-        attitude = compute_attitude(spec, data[obj_name], sun_dir)
-        obj_attitude[obj_name] = attitude.DCM_b2i
+    for target_name in env.target_keys
+        target_model = generate_target_model(env.target_shape[target_name])  # malla, áreas y ópticas
+        spec = bind_attitude(env.target_attitude[target_name], no_context)  # los objetivos no tienen cámara
+        attitude = compute_attitude(spec, data[target_name], sun_dir)
+        target_attitude[target_name] = attitude.DCM_b2i
 
-        for obs_name in env.obs_keys
-            photometry_data[(obs_name, obj_name)] = compute_apparent_magnitude(
-                data[obs_name], data[obj_name], sun_dir, debris, env.photometry_config, attitude.DCM_b2i)
+        for observer_name in env.observer_keys
+            photometry_data[(observer_name, target_name)] = compute_apparent_magnitude(
+                data[observer_name], data[target_name], sun_dir, target_model, env.photometry_config, attitude.DCM_b2i)
         end
     end
-    return photometry_data, obj_attitude
+    return photometry_data, target_attitude
 end
 
 """
@@ -216,17 +217,17 @@ function simulate_observers!(env, data, photometry_data, sun_dir, output_path)
     los_data = Dict{Symbol, Dict{Symbol, Vector{LOSMeasurement}}}()
     cam_dcm = Dict{Symbol, AbstractVector}()
 
-    # Trayectorias de los objetivos por su nombre del JSON (sin "obj_"), para el modo "tracking"
-    obj_trajs = Dict(String(k)[length("obj_")+1:end] => data[k] for k in env.obj_keys)
+    # Trayectorias de los objetivos por su nombre del JSON (sin prefijo), para el modo "tracking"
+    target_trajs = Dict(name_from_key(k) => data[k] for k in env.target_keys)
 
-    for obs_name in env.obs_keys
-        C_cb = env.obs_mount[obs_name]                             # montaje de la cámara (cuerpo -> cámara)
-        context = (camera_mount = C_cb, objective_names = keys(obj_trajs), trajectories = obj_trajs)
-        spec = bind_attitude(env.obs_attitude[obs_name], context)
-        C_ci = camera_dcm_history(C_cb, compute_attitude(spec, data[obs_name], sun_dir))   # ECI -> cámara
-        cam_dcm[obs_name] = C_ci
-        camera_sim!(data, los_data, photometry_data, C_ci, sun_dir, obs_name, env.obj_keys, output_path, env.camera_config,
-                    env.noise_rngs[obs_name])
+    for observer_name in env.observer_keys
+        C_cb = env.observer_mount[observer_name]                   # montaje de la cámara (cuerpo -> cámara)
+        context = (camera_mount = C_cb, target_names = keys(target_trajs), trajectories = target_trajs)
+        spec = bind_attitude(env.observer_attitude[observer_name], context)
+        C_ci = camera_dcm_history(C_cb, compute_attitude(spec, data[observer_name], sun_dir))  # ECI -> cámara
+        cam_dcm[observer_name] = C_ci
+        camera_sim!(data, los_data, photometry_data, C_ci, sun_dir, observer_name, env.target_keys, output_path, env.camera_config,
+                    env.noise_rngs[observer_name])
     end
     return los_data, cam_dcm
 end
@@ -234,8 +235,9 @@ end
 """
     run_spec(spec_path, output_path=nothing) -> Nothing
 
-Ejecuta la simulación completa a partir de una spec: genera el JSON completo en
-`config/generated/<nombre de la spec>.json` y simula con él.
+Ejecuta la simulación completa a partir de una spec: genera el JSON completo,
+`run_config.json`, en la carpeta de resultados y simula con él. Así cada resultado guarda la
+configuración y las semillas con las que se obtuvo.
 
 Por qué existe: es lo que se usa normalmente (terminal, VS Code, REPL); la spec es
 lo único que se escribe a mano.
@@ -248,8 +250,8 @@ lo único que se escribe a mano.
 - `nothing`.
 
 # Excepciones
-- `ErrorException`: si el archivo no existe, no es una spec (p. ej. un JSON completo
-  de `config/generated/`) o la spec no es válida.
+- `ErrorException`: si el archivo no existe, no es una spec (p. ej. un
+  `run_config.json`) o la spec no es válida.
 - Cualquier error de la simulación.
 
 # Ejemplo
@@ -267,17 +269,18 @@ function run_spec(spec_path::AbstractString, output_path::Union{AbstractString,N
 
     # Un JSON completo tiene los elementos (SMA...) en cada objetivo; una spec tiene "orbit"/"pattern"
     spec = read_json(spec_path)
-    objs = get(spec, "objectives", Dict{String,Any}())
-    any(o -> o isa AbstractDict && haskey(o, "SMA"), values(objs)) && error(
+    targets = get(spec, "targets", Dict{String,Any}())
+    any(o -> o isa AbstractDict && haskey(o, "SMA"), values(targets)) && error(
         "'$spec_path' is a full scenario JSON, not a spec. Pass the spec from config/specs/ " *
         "(or call run_simulation(path, output_path) to simulate a full JSON).")
 
-    # 1. Spec -> JSON completo en config/generated/ (mismo nombre que la spec)
-    cfg_path = joinpath(root, "config", "generated", name * ".json")
+    # 1. Spec -> JSON completo, en la carpeta de resultados
+    output_path = normpath(abspath(output_path))
+    cfg_path = joinpath(output_path, RUN_CONFIG_FILE)
     generate_config_file(spec_path, cfg_path)
 
     # 2. Simulación con el JSON generado
-    run_simulation(cfg_path, normpath(abspath(output_path)))
+    run_simulation(cfg_path, output_path)
     return nothing
 end
 

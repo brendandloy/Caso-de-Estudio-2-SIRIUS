@@ -4,7 +4,7 @@
 # Pruebas del módulo Inputs con CSV pequeños escritos a mano en una carpeta
 # temporal, con la misma estructura que output/<spec>/ de SIRIUS: conversión de
 # valores, comprobación de columnas, lectura de estados y LOS (orden por tiempo,
-# filtro por RSO y por Vmag, normalización), índice por instante (con las cámaras en
+# filtro por RSO y por vmag, normalización), índice por instante (con las cámaras en
 # el mismo orden sea cual sea el nombre del objeto) y errores.
 # =============================================================================
 
@@ -20,37 +20,34 @@ function write_csv(path, header, rows)
     end
 end
 
-const STATE_HEADER = "t;r_x_meas;r_y_meas;r_z_meas;v_x_meas;v_y_meas;v_z_meas;" *
-                     "r_x_true;r_y_true;r_z_true;v_x_true;v_y_true;v_z_true"
+const STATE_HEADER = "t_s;r_x_km_meas;r_y_km_meas;r_z_km_meas;v_x_km_s_meas;v_y_km_s_meas;v_z_km_s_meas;" *
+                     "r_x_km_true;r_y_km_true;r_z_km_true;v_x_km_s_true;v_y_km_s_true;v_z_km_s_true"
 
-# Carpeta de resultados de juguete: un observador (cam1), un RSO (deb) y otro objeto
+# Carpeta de resultados de juguete: un observador (cam1), un RSO (target) y otro objeto
 function write_toy_output(dir)
-    obs_dir = mkpath(joinpath(dir, "obs_cam1"))
+    observer_dir = mkpath(joinpath(dir, "observers", "cam1"))
     # Filas desordenadas a propósito: el lector debe ordenarlas por t
-    write_csv(joinpath(obs_dir, "state_measurements.csv"), STATE_HEADER, [
+    write_csv(joinpath(observer_dir, "observer_states.csv"), STATE_HEADER, [
         "10.0;7001;1;2;0.1;7.5;0.2;7000;0;0;0;7.5;0",
         "0.0;6999;0;1;0;7.4;0.1;7000;0;0;0;7.5;0",
     ])
-    write_csv(joinpath(obs_dir, "los_measurements.csv"),
-              "t;obj_name;dir_x_meas;dir_y_meas;dir_z_meas;Vmag", [
-        "10.0;obj_deb;0;0;2;9.0",      # válida; dirección sin normalizar
-        "0.0;obj_deb;3;4;0;8.0",       # válida; llega antes en el tiempo
-        "5.0;obj_deb;1;0;0;11.0",      # Vmag > max_vmag: se descarta
-        "0.0;obj_otro;1;0;0;5.0",      # otro objeto: se descarta
+    write_csv(joinpath(observer_dir, "los_measurements.csv"),
+              "t_s;target_name;los_eci_x_meas;los_eci_y_meas;los_eci_z_meas;vmag", [
+        "10.0;target;0;0;2;9.0",      # válida; dirección sin normalizar
+        "0.0;target;3;4;0;8.0",       # válida; llega antes en el tiempo
+        "5.0;target;1;0;0;11.0",      # vmag > vmag_limit: se descarta
+        "0.0;otro;1;0;0;5.0",      # otro objeto: se descarta
     ])
-    write_csv(joinpath(dir, "rso_states.csv"), "t;obj_name;r_x;r_y;r_z;v_x;v_y;v_z", [
-        "10.0;obj_deb;7100;0;0;0;7.4;0",
-        "0.0;obj_deb;7000;0;0;0;7.5;0",
-        "0.0;obj_otro;8000;0;0;0;7.0;0",
+    write_csv(joinpath(dir, "target_states.csv"), "t_s;target_name;r_x_km;r_y_km;r_z_km;v_x_km_s;v_y_km_s;v_z_km_s", [
+        "10.0;target;7100;0;0;0;7.4;0",
+        "0.0;target;7000;0;0;0;7.5;0",
+        "0.0;otro;8000;0;0;0;7.0;0",
     ])
     return dir
 end
 
-toy_cfg(; kwargs...) = (obs_dir_prefix = "obs_", filter_observers = ["cam1"],
-                        state_file = "state_measurements.csv",
-                        los_file = "los_measurements.csv",
-                        rso_truth_file = "rso_states.csv",
-                        load_truth = true, target_rso = "deb", max_vmag = 10.0,
+toy_cfg(; kwargs...) = (observers = ["cam1"],
+                        load_truth = true, target = "target", vmag_limit = 10.0,
                         kwargs...)
 
 @testset "Inputs" begin
@@ -83,37 +80,37 @@ toy_cfg(; kwargs...) = (obs_dir_prefix = "obs_", filter_observers = ["cam1"],
     @testset "Lectores de cada CSV" begin
         mktempdir() do dir
             write_toy_output(dir)
-            obs_dir = joinpath(dir, "obs_cam1")
+            observer_dir = joinpath(dir, "observers", "cam1")
 
-            measured, truth = parse_observer_state_file(joinpath(obs_dir, "state_measurements.csv"))
+            measured, truth = parse_observer_state_file(joinpath(observer_dir, "observer_states.csv"))
             @test measured.t == [0.0, 10.0]                     # ordenado por t
             @test measured.r[1] == SVector(6999.0, 0.0, 1.0)    # columnas *_meas
             @test measured.v[2] == SVector(0.1, 7.5, 0.2)
             @test truth.r[2] == SVector(7000.0, 0.0, 0.0)       # columnas *_true
 
-            los = parse_los_file(joinpath(obs_dir, "los_measurements.csv"), "deb", 10.0)
-            @test collect(keys(los)) == [:obj_deb]
-            track = los[:obj_deb]
-            @test track.t == [0.0, 10.0]                        # sin la de Vmag 11 ni obj_otro
+            los = parse_los_file(joinpath(observer_dir, "los_measurements.csv"), "target", 10.0)
+            @test collect(keys(los)) == [:target]
+            track = los[:target]
+            @test track.t == [0.0, 10.0]                        # sin la de vmag 11 ni otro
             @test track.rho[1] ≈ SVector(0.6, 0.8, 0.0)         # (3, 4, 0) normalizado
             @test track.rho[2] ≈ SVector(0.0, 0.0, 1.0)
-            @test track.Vmag == [8.0, 9.0]
-            @test isempty(parse_los_file(joinpath(obs_dir, "los_measurements.csv"), "deb", 7.0))
+            @test track.vmag == [8.0, 9.0]
+            @test isempty(parse_los_file(joinpath(observer_dir, "los_measurements.csv"), "target", 7.0))
 
-            rso = parse_rso_truth_file(joinpath(dir, "rso_states.csv"), "deb")
-            @test rso[:obj_deb].t == [0.0, 10.0]
-            @test rso[:obj_deb].r[2] == SVector(7100.0, 0.0, 0.0)
-            @test_throws ErrorException parse_rso_truth_file(joinpath(dir, "rso_states.csv"), "nadie")
-            @test isempty(parse_rso_truth_file(joinpath(dir, "no.csv"), "deb"))
+            rso = parse_target_truth_file(joinpath(dir, "target_states.csv"), "target")
+            @test rso[:target].t == [0.0, 10.0]
+            @test rso[:target].r[2] == SVector(7100.0, 0.0, 0.0)
+            @test_throws ErrorException parse_target_truth_file(joinpath(dir, "target_states.csv"), "nadie")
+            @test isempty(parse_target_truth_file(joinpath(dir, "no.csv"), "target"))
         end
     end
 
     @testset "Orden de las cámaras independiente del nombre del objeto" begin
-        observers = [Symbol("obs_cam$i") for i in 1:5]
+        observers = [Symbol("cam$i") for i in 1:5]
         track = LosTrack([0.0], [SVector(1.0, 0.0, 0.0)], [5.0])
-        for obj_name in (:obj_a, :obj_b, :obj_deb_cross, :obj_filter_target)
-            by_time = build_measurement_time_index(Dict((obs, obj_name) => track for obs in observers))
-            @test [datum.obs_name for datum in by_time[0.0]] == observers
+        for target_name in (:a, :b, :target_cross, :filter_target)
+            by_time = build_measurement_time_index(Dict((obs, target_name) => track for obs in observers))
+            @test [datum.observer_name for datum in by_time[0.0]] == observers
         end
     end
 
@@ -122,23 +119,23 @@ toy_cfg(; kwargs...) = (obs_dir_prefix = "obs_", filter_observers = ["cam1"],
             write_toy_output(dir)
 
             inputs, truth = load_kalman_inputs(toy_cfg(), dir)
-            @test collect(keys(inputs.observer_tracks)) == [:obs_cam1]
-            @test collect(keys(inputs.los_tracks)) == [(:obs_cam1, :obj_deb)]
+            @test collect(keys(inputs.observer_tracks)) == [:cam1]
+            @test collect(keys(inputs.los_tracks)) == [(:cam1, :target)]
             @test sort(collect(keys(inputs.measurements_by_time))) == [0.0, 10.0]
             datum = only(inputs.measurements_by_time[10.0])
-            @test (datum.obs_name, datum.obj_name, datum.Vmag) == (:obs_cam1, :obj_deb, 9.0)
+            @test (datum.observer_name, datum.target_name, datum.vmag) == (:cam1, :target, 9.0)
             @test datum.rho ≈ SVector(0.0, 0.0, 1.0)
-            @test haskey(truth.observer_truth, :obs_cam1)
-            @test haskey(truth.rso_truth, :obj_deb)
+            @test haskey(truth.observer_truth, :cam1)
+            @test haskey(truth.target_truth, :target)
 
-            @test get_observer_position_at_time(inputs, :obs_cam1, 10.0) == SVector(7001.0, 1.0, 2.0)
-            @test_throws ErrorException get_observer_position_at_time(inputs, :obs_cam1, 5.0)
+            @test get_observer_position_at_time(inputs, :cam1, 10.0) == SVector(7001.0, 1.0, 2.0)
+            @test_throws ErrorException get_observer_position_at_time(inputs, :cam1, 5.0)
 
             # Sin verdad: el filtro solo ve lo medido
             _, no_truth = load_kalman_inputs(toy_cfg(load_truth = false), dir)
-            @test isempty(no_truth.observer_truth) && isempty(no_truth.rso_truth)
+            @test isempty(no_truth.observer_truth) && isempty(no_truth.target_truth)
 
-            @test_throws ErrorException find_observer_dirs(dir, "obs_", ["cam9"])
+            @test_throws ErrorException find_observer_dirs(dir, ["cam9"])
         end
     end
 end

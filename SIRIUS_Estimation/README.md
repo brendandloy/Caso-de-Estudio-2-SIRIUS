@@ -24,7 +24,7 @@ julia --project=. scripts/main.jl config/specs/ejemplo_kalman.json
 julia --project=SIRIUS_Estimation SIRIUS_Estimation/scripts/kalman.jl output/ejemplo_kalman
 ```
 
-Escribe los CSV y 14 gráficas en `output/ejemplo_kalman/kalman/`. Admite dos argumentos más, la configuración y la carpeta de salida. Desde VS Code, `scripts/run_kalman_vscode.jl` hace lo mismo con la carpeta indicada en `results_dir`.
+Escribe los CSV en `output/ejemplo_kalman/kalman/` y 14 gráficas en su carpeta `figures/`: `position/`, `velocity/` y `geometry/` (DOP y número de cámaras). Cada una sale en PNG, para verla rápido, y en PDF, para los informes. Admite dos argumentos más, la configuración y la carpeta de salida. Desde VS Code, `scripts/run_kalman_vscode.jl` hace lo mismo con la carpeta indicada en `results_dir`.
 
 ### Monte Carlo
 
@@ -36,7 +36,7 @@ Genera una vez el escenario de `sim_spec` y repite `n_runs` veces la simulación
 
 Los resultados van a `output/montecarlo/<spec>/`, que **se vacía en cada Monte Carlo**:
 
-- `mc_summary.csv`, `mc_statistics.csv` y las gráficas por número de cámaras;
+- `mc_summary.csv` y `mc_statistics.csv`, y en `figures/` las gráficas por número de cámaras (PNG y PDF);
 - `runs/run-001/`…: la simulación (`sim/`) y el filtro de cada caso (`kalman_obs-02/`…), con sus registros `simulation.log` y `kalman.log`.
 
 ## Configuración del filtro
@@ -45,9 +45,9 @@ Los resultados van a `output/montecarlo/<spec>/`, que **se vacía en cada Monte 
 
 | Clave | Significado |
 |---|---|
-| `target_rso` | Objeto cuya órbita se estima |
-| `filter_observers` | Cámaras que se usan |
-| `max_vmag` | Magnitud máxima de las medidas que se aceptan |
+| `target` | Objeto cuya órbita se estima |
+| `observers` | Cámaras que se usan |
+| `vmag_limit` | Magnitud máxima de las medidas que se aceptan |
 | `orbit_state_type` | Variables del estado: `"modified_equinoctial"` (por defecto) o `"cartesian"` |
 | `navigation_error_type`, `observer_position_sigma_km`, `observer_velocity_sigma_km_s` | Error de navegación de los observadores |
 

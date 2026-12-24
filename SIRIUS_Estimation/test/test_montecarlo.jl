@@ -23,9 +23,9 @@ velocity;10.0;m/s;40.0;0.6666666666666666;2.0;0.5;2.1;m/s;true;4.5
 """
 
 # Fila de mc_summary.csv con los valores que importan para las estadísticas
-function add_case!(df, run, n_obs, rms_pos, tconv_pos, converged)
-    push!(df, (run = run, seed = run, case_tag = "obs-0$(n_obs)", n_observers = n_obs,
-               observers = join(["cam$i" for i in 1:n_obs], ","), sim_status = "ok", ukf_status = "ok",
+function add_case!(df, run, n_observers, rms_pos, tconv_pos, converged)
+    push!(df, (run = run, seed = run, case_tag = "obs-0$(n_observers)", n_observers = n_observers,
+               observers = join(["cam$i" for i in 1:n_observers], ","), sim_status = "ok", ukf_status = "ok",
                position_converged = converged, position_convergence_time_s = tconv_pos,
                position_post_mean_m = missing, position_post_std_m = missing, position_post_rms_m = rms_pos,
                velocity_converged = missing, velocity_convergence_time_s = missing,
@@ -94,8 +94,8 @@ end
 
         mktempdir() do dir
             save_mc_figures(dir, stats)
-            @test all(f -> isfile(joinpath(dir, f)),
-                      ["mc_observer_effectiveness.png", "mc_observer_dispersion.png", "mc_convergence_rate.png"])
+            @test all(isfile(joinpath(dir, name * ext)) for ext in (".png", ".pdf"),
+                      name in ("mc_observer_effectiveness", "mc_observer_dispersion", "mc_convergence_rate"))
         end
     end
 end

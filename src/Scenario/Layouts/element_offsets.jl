@@ -67,16 +67,16 @@ function element_offsets_layout(chief::AbstractDict, layout::AbstractDict, ctx)
         check_keys(o, OFFSET_KEYS; who = "element_offsets (offset $k)")
 
         el = Dict{String,Any}(chief)                             # copia: no se modifica el jefe
-        el["SMA"]  = chief["SMA"]  + getopt(o, "dSMA", 0.0)
-        el["ECC"]  = chief["ECC"]  + getopt(o, "dECC", 0.0)
-        el["INC"]  = chief["INC"]  + getopt(o, "dINC", 0.0)
-        el["RAAN"] = mod(chief["RAAN"] + getopt(o, "dRAAN", 0.0), 360.0)
-        el["AOP"]  = mod(chief["AOP"]  + getopt(o, "dAOP", 0.0), 360.0)
+        el["SMA"]  = chief["SMA"]  + get_optional(o, "dSMA", 0.0)
+        el["ECC"]  = chief["ECC"]  + get_optional(o, "dECC", 0.0)
+        el["INC"]  = chief["INC"]  + get_optional(o, "dINC", 0.0)
+        el["RAAN"] = mod(chief["RAAN"] + get_optional(o, "dRAAN", 0.0), 360.0)
+        el["AOP"]  = mod(chief["AOP"]  + get_optional(o, "dAOP", 0.0), 360.0)
 
         0 <= el["ECC"] < 1 || error("'element_offsets' (offset $k): resulting ECC = $(el["ECC"]) is outside [0, 1).")
 
         # TA nueva con la ECC ya modificada; sin dM ni dECC el miembro conserva la TA del jefe
-        el["TA"] = mean_to_true_anomaly_deg(M0 + getopt(o, "dM", 0.0), el["ECC"])
+        el["TA"] = mean_to_true_anomaly_deg(M0 + get_optional(o, "dM", 0.0), el["ECC"])
         push!(members, el)
     end
     return members

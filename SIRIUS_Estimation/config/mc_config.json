@@ -1,10 +1,10 @@
 {
   "n_runs": 20,
   "base_seed": 20260819,
-  "make_plots": true,
+  "plot_results": true,
 
   "sim_spec": "../../config/specs/ejemplo_kalman.json",
-  "ukf_base_config": "kalman_config.json",
+  "kalman_config": "kalman_config.json",
   "output_root": "../../output",
 
   "observer_cases": [
@@ -33,10 +33,10 @@
     "navigation_error_flag": true
   },
 
-  "ukf_overrides": {
+  "kalman_overrides": {
     "plot_results": false,
     "save_detailed_csv": false,
-    "target_rso": "filter_target",
+    "target": "filter_target",
     "save_summary_csv": true
   }
 }

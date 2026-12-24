@@ -52,7 +52,7 @@ Un escenario se describe en un JSON corto, la *spec*, dentro de `config/specs/`.
 julia --project=. scripts/main.jl config/specs/ejemplo_leo.json
 ```
 
-El programa completa la spec con los valores por defecto, guarda el resultado en `config/generated/ejemplo_leo.json`, simula y escribe los CSV en `output/ejemplo_leo/`.
+El programa completa la spec con los valores por defecto, simula y escribe en `output/ejemplo_leo/` los CSV y el JSON completo que ha usado (`run_config.json`).
 
 Para crear un escenario propio, copia `config/specs/plantilla.json`, que contiene todas las opciones con su valor por defecto, y cambia solo lo necesario. Por ejemplo, `"image_generation_flag": true` guarda las imágenes.
 
@@ -78,7 +78,7 @@ El detalle de cada función está en su docstring (`?nombre_funcion` en el REPL)
 %%{init: {"flowchart": {"wrappingWidth": 500}}}%%
 flowchart LR
     spec["Spec<br/>config/specs/"] --> scenario["Generador<br/>src/Scenario/"]
-    scenario --> json["JSON completo<br/>config/generated/"]
+    scenario --> json["JSON completo<br/>run_config.json"]
     json --> sim["Simulador<br/>src/"]
     data["Efemérides y estrellas<br/>data/"] --> sim
     sim --> out["CSV e imágenes<br/>output/"]
@@ -97,7 +97,7 @@ flowchart LR
 
 | Carpeta | Contenido |
 |---|---|
-| [`config/`](config) | Escenarios: `specs/` (escritos a mano), `generated/` (completos; se crea al simular y no se sube a git) y `tle/` |
+| [`config/`](config) | Escenarios: `specs/` (escritos a mano) y `tle/` |
 | [`data/`](data) | Efemérides, segundos intercalares y catálogo de estrellas |
 | [`src/`](src) | Paquete SIRIUS: el simulador |
 | [`scripts/`](scripts) | Lanzadores y utilidades |

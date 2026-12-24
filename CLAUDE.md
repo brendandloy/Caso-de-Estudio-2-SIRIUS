@@ -24,7 +24,8 @@ Simulador de imágenes de objetos residentes en el espacio (RSOs) captados por c
 - Constantes físicas solo en `Constants.jl`; valores que fijamos los desarrolladores, en `Parameters.jl`; lo que elige el usuario, en el JSON.
   - `Parameters.jl`: valores que cambian el modelo o los resultados y que se podrían querer ajustar (rangos de sorteo, límites de validez de un modelo, resolución de mallas, tolerancias o pasos de un integrador).
   - Junto a su función: tolerancias que solo protegen un cálculo (evitar dividir por ≈ 0, aceptar el redondeo de un dato escrito a mano), listas de claves del JSON, registros de plugins y marcadores.
-- Rutas siempre relativas a la raíz (`DATA_DIR`, `@__DIR__`), nunca absolutas.
+- Rutas siempre relativas a la raíz (`DATA_DIR`, `@__DIR__`), nunca absolutas. Los nombres de los archivos de resultados, solo en `Result_files.jl`.
+- CSV de resultados: separador `;`, decimales con punto y la unidad en el nombre de la columna (`t_s`, `r_x_km_true`).
 - Las claves del JSON y las columnas de los CSV se pueden renombrar si mejoran, avisando antes. En la misma tanda se corrigen las specs, las pruebas, `SIRIUS_Estimation` y la documentación.
 - Ampliaciones con el patrón de registro existente (`register_attitude!`, `register_shape!`, `register_orbit!`...): un archivo nuevo por modo, forma u órbita.
 
@@ -32,7 +33,7 @@ Simulador de imágenes de objetos residentes en el espacio (RSOs) captados por c
 - Una sola tarea por función (si al describirla hace falta "y además", se divide) y un solo nivel de abstracción: las funciones de alto nivel llaman a pasos con nombre, sin bucles de bajo nivel mezclados.
 - Orientativo: más de ~30 líneas de código es señal de que conviene dividir, salvo que la geometría o el algoritmo lo pidan (mallas, recursiones).
 - Pocos argumentos posicionales; si son muchos, agrúpalos (struct o NamedTuple) o usa keywords.
-- `struct` cuando los campos son fijos y se conocen al escribir el código (`DebrisModel`), con campos de tipo concreto; `Dict` cuando las claves solo se conocen al ejecutar (trayectorias por nombre de objeto, registros de plugins, JSON recién leído). Nunca un `Dict{Symbol,Any}` con claves fijas.
+- `struct` cuando los campos son fijos y se conocen al escribir el código (`TargetModel`), con campos de tipo concreto; `Dict` cuando las claves solo se conocen al ejecutar (trayectorias por nombre de objeto, registros de plugins, JSON recién leído). Nunca un `Dict{Symbol,Any}` con claves fijas.
 - Sin código muerto ni comentado: git conserva el historial.
 
 ### Nombres
@@ -67,7 +68,7 @@ Simulador de imágenes de objetos residentes en el espacio (RSOs) captados por c
 - Conserva los finales de línea de cada archivo (la mayoría usan CRLF de Windows).
 - Trabajo en ramas (`nombre_tarea`), nunca directamente en `main`, y por tandas: una tanda = un cambio que se resume en una frase = un commit.
 - Cada tanda se verifica antes del commit: `runtests.jl` completo y, si el cambio no debe alterar resultados, comparación de `output/ejemplo_actitud/` antes y después (todos los CSV y PNG: con la misma `seed` son idénticos).
-- `output/` y `config/generated/` no se suben a git: los crea cada ejecución.
+- `output/` no se sube a git: lo crea cada ejecución.
 
 ## README, docs y CHANGELOG
 

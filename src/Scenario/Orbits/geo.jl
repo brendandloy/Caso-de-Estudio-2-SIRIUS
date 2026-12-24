@@ -47,7 +47,7 @@ function geo_elements(p::AbstractDict, ctx)
     # Cualquier elemento orbital está fijado por el tipo: se rechaza aunque valga lo mismo
     check_keys(p, ("type", "longitude_deg"); who = "GEO", computed = ELEMENT_KEYS)
 
-    lon = getreq(p, "longitude_deg")
+    lon = get_required(p, "longitude_deg")
     (-180 <= lon <= 360) || error("'GEO': longitude_deg must be in [-180, 360] (got $lon).")
 
     # Radio de la órbita con periodo igual a la rotación terrestre del simulador (OMEGA_EARTH)

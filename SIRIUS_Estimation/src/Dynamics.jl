@@ -22,7 +22,7 @@
 # cuerpos más armónicos EGM2008 hasta grado 4), para que el filtro no tenga
 # error de modelo frente a la verdad.
 # Unidades: km, km/s, s; ECI. El tiempo t se cuenta desde la fecha inicial de la
-# simulación de SIRIUS (init_date de kalman_config.json).
+# simulación de SIRIUS (init_epoch de kalman_config.json).
 # Dependencias: SIRIUS, OrbitStates, DifferentialEquations, Dates, LinearAlgebra, StaticArrays.
 # =============================================================================
 
@@ -36,15 +36,15 @@ using LinearAlgebra
 using StaticArrays
 using SIRIUS.Parameters: PROPAGATOR_RELTOL, PROPAGATOR_ABSTOL
 using SIRIUS.Parameters: PROPAGATOR_INITIAL_STEP_S, PROPAGATOR_MIN_STEP_S, PROPAGATOR_MAX_STEP_S
-using SIRIUS.Transformations: theta0_from_utc
-using SIRIUS.Propagator: load_coefs_n4, accel_earth_perturbations
+using SIRIUS.Transformations: initial_earth_rotation_angle
+using SIRIUS.Propagator: load_gravity_coefficients, accel_earth_perturbations
 using ..OrbitStates
 
 """
     PropagationModel(C, S, theta0)
 
 Lo que necesita `propagate_state`: coeficientes no normalizados `C`, `S`
-(índice `[n+1, m+1]`, ver `?load_coefs_n4`) y ángulo de rotación terrestre en
+(índice `[n+1, m+1]`, ver `?load_gravity_coefficients`) y ángulo de rotación terrestre en
 la fecha inicial `theta0` (rad). Con `C = S = 0` la dinámica es de dos cuerpos.
 """
 struct PropagationModel
@@ -54,14 +54,14 @@ struct PropagationModel
 end
 
 """
-    build_propagation_model(init_date) -> PropagationModel
+    build_propagation_model(init_epoch) -> PropagationModel
 
-Modelo de propagación del filtro para una simulación que empieza en `init_date`
+Modelo de propagación del filtro para una simulación que empieza en `init_epoch`
 (UTC): coeficientes EGM2008 hasta grado 4 y θ₀ de esa fecha.
 """
-function build_propagation_model(init_date::DateTime)
-    C, S = load_coefs_n4()
-    theta0 = theta0_from_utc(datetime2julian(init_date))
+function build_propagation_model(init_epoch::DateTime)
+    C, S = load_gravity_coefficients()
+    theta0 = initial_earth_rotation_angle(datetime2julian(init_epoch))
     return PropagationModel(C, S, theta0)
 end
 
@@ -124,7 +124,7 @@ Por qué existe: es la dinámica f(s) que aplica el UKF a cada punto sigma (inte
 
 # Ejemplo
 ```julia
-model = build_propagation_model(init_date)
+model = build_propagation_model(init_epoch)
 x1 = propagate_state(Cartesian(), [r; v], 0.0, 60.0, model)    # km y km/s, ECI
 ```
 """

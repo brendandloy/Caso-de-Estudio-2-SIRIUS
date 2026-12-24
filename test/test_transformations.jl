@@ -52,8 +52,8 @@ elements(a, e, i, Ω, ω, ν) = (SMA = a, ECC = e, INC = i, RAAN = Ω, AOP = ω,
 
     @testset "Rotación terrestre y sistemas de referencia" begin
         # ERA en J2000: 2π · 0.7790572732640 rad = 280.46061837504°; avanza 2π · 1.00273781191135448 por día UT
-        @test rad2deg(theta0_from_utc(JD_J2000)) ≈ 280.46061837504
-        @test mod(theta0_from_utc(JD_J2000 + 1) - theta0_from_utc(JD_J2000), 2π) ≈ 2π * 0.00273781191135448
+        @test rad2deg(initial_earth_rotation_angle(JD_J2000)) ≈ 280.46061837504
+        @test mod(initial_earth_rotation_angle(JD_J2000 + 1) - initial_earth_rotation_angle(JD_J2000), 2π) ≈ 2π * 0.00273781191135448
 
         # ECEF -> ECI: con la Tierra girada 90°, el eje x ECEF apunta a +y ECI
         @test rotate_z(SVector(1.0, 0, 0), π / 2) ≈ SVector(0, 1.0, 0)

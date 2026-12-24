@@ -20,8 +20,8 @@ using SIRIUS.Propagator: propagate
 using SIRIUS_Estimation.OrbitStates
 using SIRIUS_Estimation.Dynamics
 
-const INIT_DATE = DateTime(2000, 1, 1, 11, 59, 28)
-const MODEL = build_propagation_model(INIT_DATE)
+const INIT_EPOCH = DateTime(2000, 1, 1, 11, 59, 28)
+const MODEL = build_propagation_model(INIT_EPOCH)
 const TWO_BODY = PropagationModel(zeros(5, 5), zeros(5, 5), MODEL.theta0)  # sin armónicos
 
 energy(x) = 0.5 * dot(x[4:6], x[4:6]) - MU_EARTH / norm(x[1:3]) # km²/s²
@@ -61,7 +61,7 @@ const STATE_TYPES = (Cartesian(), ModifiedEquinoctial())
     @testset "Armónicos, igual que el propagador de SIRIUS: $(typeof(st))" for st in STATE_TYPES
         x0 = [7000.0, 0.0, 0.0, 0.0, 6.0, 4.5]      # LEO inclinada, algo excéntrica
         truth = propagate(Dict(:rso => State(SVector{3}(x0[1:3]), SVector{3}(x0[4:6]))),
-                          INIT_DATE, 600.0, 300.0)[:rso]   # salidas en 0, 300 y 600 s
+                          INIT_EPOCH, 600.0, 300.0)[:rso]   # salidas en 0, 300 y 600 s
         x_300 = Vector(vcat(truth.r[2], truth.v[2]))
         x_600 = Vector(vcat(truth.r[3], truth.v[3]))
         @test propagate_with(st, x0, 0.0, 600.0, MODEL) ≈ x_600 atol = 1e-6       # km y km/s
@@ -70,7 +70,7 @@ const STATE_TYPES = (Cartesian(), ModifiedEquinoctial())
     end
 
     @testset "Misma órbita con los dos juegos de variables" begin
-        # deb_cross de ejemplo_kalman.json (a = 17100 km, e = 0,6, i = 55°), un periodo desde el perigeo
+        # target_cross de ejemplo_kalman.json (a = 17100 km, e = 0,6, i = 55°), un periodo desde el perigeo
         a, e, i = 17100.0, 0.6, deg2rad(55.0)
         v_p = sqrt(MU_EARTH / a * (1 + e) / (1 - e))
         x0 = [a * (1 - e), 0.0, 0.0, 0.0, v_p * cos(i), v_p * sin(i)]

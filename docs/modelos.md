@@ -33,8 +33,8 @@ Gravedad central más armónicos zonales y teserales EGM2008 hasta grado y orden
 
 Diferencia entre el estado verdadero de un observador y el que cree tener. Es gaussiano, con σ por eje ECI de 0,015 km y 2e-5 km/s por defecto.
 
-- **`"propagated"`:** un solo error en el instante inicial, que crece con la órbita (hasta 1–3 km en 6 h). Representa un observador que solo conoce su órbita al principio (`?nav_err!`).
-- **`"gnss"`:** un error independiente en cada instante. Representa un observador con receptor GNSS, como NEOSSat (Abbasi et al., NEO and Debris Detection Conference, ESA, 2019, sec. 2). El orden de magnitud es el de una solución cinemática a bordo, unos 10 m (DLR, *Real-Time Onboard Navigation*). En un receptor real, los errores de instantes cercanos se parecen (`?gnss_nav_err!`).
+- **`"propagated"`:** un solo error en el instante inicial, que crece con la órbita (hasta 1–3 km en 6 h). Representa un observador que solo conoce su órbita al principio (`?add_propagated_nav_error!`).
+- **`"gnss"`:** un error independiente en cada instante. Representa un observador con receptor GNSS, como NEOSSat (Abbasi et al., NEO and Debris Detection Conference, ESA, 2019, sec. 2). El orden de magnitud es el de una solución cinemática a bordo, unos 10 m (DLR, *Real-Time Onboard Navigation*). En un receptor real, los errores de instantes cercanos se parecen (`?add_gnss_nav_error!`).
 
 ![Incertidumbre de la posición de un observador durante 6,4 horas](images/error_navegacion.png)
 
@@ -69,7 +69,7 @@ En `random`, la orientación y el eje son uniformes y |ω| es uniforme entre 0,5
 
 Los dos usan el método TRIAD (Shuster y Oh, 1981): el primer eje se alinea exactamente y el segundo fija el giro. Hay error si las dos direcciones son paralelas en algún instante.
 
-En `tracking`, la cámara apunta según û = (r_obj − r_obs)/|r_obj − r_obs|. **Supuestos:** posiciones reales, no las de navegación; sin tiempo de luz ni aberración (≈ 5″ en LEO, frente a ≈ 95″ por píxel); se apunta al objetivo aunque esté eclipsado u oculto.
+En `tracking`, la cámara apunta según û = (r_target − r_obs)/|r_target − r_obs|. **Supuestos:** posiciones reales, no las de navegación; sin tiempo de luz ni aberración (≈ 5″ en LEO, frente a ≈ 95″ por píxel); se apunta al objetivo aunque esté eclipsado u oculto.
 
 ### DCM → cuaternión
 
@@ -159,7 +159,7 @@ Estrellas del catálogo Hipparcos y RSOs, con PSF gaussiana, fondo, ruido de Poi
 
 ### Magnitud límite
 
-Un RSO con V > `Vmag_lim` no se dibuja ni sale en `debris_positions.csv`, en las medidas LOS ni en `relative_vectors.csv` (`?build_debris_catalog`).
+Un RSO con V > `vmag_limit` no se dibuja ni sale en `target_pixels.csv`, en las medidas LOS ni en `relative_vectors.csv` (`?detected_targets_table`).
 
 ### Exclusión solar
 
@@ -185,4 +185,4 @@ Si el Sol está a menos de `sun_exclusion_deg` del eje óptico, satura la imagen
 
 **Supuestos:** albedo uniforme, sin nubes, brillo especular del océano ni crepúsculo; ángulo sólido del píxel sin distorsión.
 
-**Límites:** los RSOs delante de la Tierra iluminada siguen en las medidas LOS y en `debris_positions.csv`; decidir si se detectan corresponde al objetivo de magnitud. Con actitud constante, `observed_star_catalog.csv` no descuenta las estrellas que tapa la Tierra.
+**Límites:** los RSOs delante de la Tierra iluminada siguen en las medidas LOS y en `target_pixels.csv`; decidir si se detectan corresponde al objetivo de magnitud. Con actitud constante, `star_pixels.csv` no descuenta las estrellas que tapa la Tierra.
