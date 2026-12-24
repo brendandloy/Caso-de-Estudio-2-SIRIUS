@@ -16,8 +16,9 @@
 #
 # Modelo: Tierra esférica de radio R = R_EARTH, Sol a distancia D = D_SUN con radio R☉ = R_SUN,
 # todo en ECI y en km. Para tapar la línea de visión se usa R_EARTH + EARTH_ATMOSPHERE_ALTITUDE_KM
-# (la atmósfera), salvo que un extremo esté por debajo de esa altura (earth_occulting_radius). La dirección del Sol es la geocéntrica (la diferencia con la
-# vista desde el satélite es < 0,003° en LEO-GEO).
+# (la atmósfera), salvo que un extremo esté por debajo de esa altura (earth_occulting_radius).
+# La dirección del Sol es la geocéntrica (la diferencia con la vista desde el satélite es
+# < 0,003° en LEO-GEO).
 #
 # Dependencias: Constants (R_EARTH, R_SUN, D_SUN), Parameters (EARTH_ATMOSPHERE_ALTITUDE_KM)
 # y Transformations (eje óptico en ECI, ángulo entre vectores).
@@ -45,9 +46,12 @@ const MAX_PROJECT_DEPTH_KM = 100.0
 """
     shadow_function(r_target, u_sun) -> Float64
 
-Función de sombra ν de la Tierra: fracción del disco solar que ve un punto, de 1
-(iluminado) a 0 (umbra), con valores intermedios en penumbra. Se modela como el solape de
-dos discos vistos desde el punto (Montenbruck y Gill, 2000, sec. 3.4.2, ecs. 3.85–3.94):
+Función de sombra ν de la Tierra: fracción del disco solar que ve un punto, de 1 (iluminado) a 0
+(umbra), con valores intermedios en penumbra. El flujo que refleja el objetivo es proporcional a
+la luz que le llega, así que la fotometría lo multiplica por ν.
+
+Se modela como el solape de dos discos vistos desde el punto (Montenbruck y Gill, 2000,
+sec. 3.4.2, ec. 3.85–3.94):
 
     a = arcsin(R☉ / |r☉ - r|)                     radio aparente del Sol
     b = arcsin(R⊕ / |r|)                           radio aparente de la Tierra
@@ -60,21 +64,11 @@ dos discos vistos desde el punto (Montenbruck y Gill, 2000, sec. 3.4.2, ecs. 3.8
 - Si no, parcial: con x = (c² + a² - b²)/(2c) e y = √(a² - x²), el área tapada es
   A = a² arccos(x/a) + b² arccos((c - x)/b) - c y, y ν = 1 - A/(π a²).
 
-Se usa la Tierra sin atmósfera (radio R⊕), como Montenbruck y Gill, y el Sol en
-r☉ = D☉ û☉.
-
-Por qué existe: el flujo que refleja el objetivo es proporcional a la luz solar que le
-llega, así que la fotometría lo multiplica por ν (la magnitud aumenta en -2,5 log₁₀ ν).
+Se usa la Tierra sin atmósfera (radio R⊕), como Montenbruck y Gill, y el Sol en r☉ = D☉ û☉.
 
 # Argumentos
-- `r_target::SVector{3,Float64}`: posición del punto en ECI (km).
-- `u_sun::SVector{3,Float64}`: dirección unitaria Tierra -> Sol en ECI.
-
-# Devuelve
-- `Float64` ν ∈ [0, 1].
-
-# Excepciones
-- Ninguna.
+- `r_target`: posición del punto en ECI (km).
+- `u_sun`: dirección unitaria Tierra -> Sol en ECI.
 
 # Ejemplo
 ```julia
@@ -105,21 +99,10 @@ end
 """
     project_to_surface(r) -> Union{SVector{3,Float64}, Nothing}
 
-Devuelve `r` si está sobre la superficie terrestre; si está como mucho
-`MAX_PROJECT_DEPTH_KM` por debajo, su proyección radial sobre la esfera de radio R;
-y `nothing` si está más hondo.
-
-Por qué existe: un extremo justo bajo la superficie (una estación con altura
-negativa) cortaría siempre la esfera y nunca tendría LOS.
-
-# Argumentos
-- `r::SVector{3,Float64}`: punto en ECI (km).
-
-# Devuelve
-- `SVector{3,Float64}` (el punto o su proyección), o `nothing`.
-
-# Excepciones
-- Ninguna.
+Devuelve `r` (ECI, km) si está sobre la superficie terrestre o por encima; si está como mucho
+`MAX_PROJECT_DEPTH_KM` por debajo, su proyección radial sobre ella; y `nothing` si está más
+hondo. Un extremo justo bajo la superficie (una estación con altura negativa) cortaría siempre
+la esfera y nunca tendría línea de visión.
 """
 function project_to_surface(r::SVector{3,Float64})
     r_norm = norm(r)
@@ -132,28 +115,17 @@ end
 """
     has_line_of_sight(r1, r2) -> Bool
 
-Indica si hay línea de visión entre dos puntos, es decir, si el segmento que los une
-no atraviesa la Tierra (esfera de radio R = `earth_occulting_radius(r1, r2)`: la Tierra
-más la atmósfera si los dos puntos están por encima de ella). Con r(s) = r1 + s (r2 - r1), s ∈ [0, 1],
-la condición |r(s)| = R da la ecuación de segundo grado a s² + b s + c = 0, con
+Indica si hay línea de visión entre dos puntos (ECI, km), es decir, si el segmento que los une no
+atraviesa la Tierra: la esfera de radio R = `earth_occulting_radius(r1, r2)`.
+
+Con r(s) = r1 + s (r2 - r1), s ∈ [0, 1], la condición |r(s)| = R da la ecuación de segundo grado
+a s² + b s + c = 0, con
 
     a = |r2 - r1|²,   b = 2 r1·(r2 - r1),   c = |r1|² - R².
 
-Si no tiene raíces reales, o las raíces caen fuera de (0, 1), hay LOS. Una tangencia
-dentro del segmento cuenta como bloqueada.
-
-Por qué existe: un objetivo detrás de la Tierra no se ve aunque esté iluminado.
-
-# Argumentos
-- `r1::SVector{3,Float64}`, `r2::SVector{3,Float64}`: extremos en ECI (km). Un extremo
-  hasta `MAX_PROJECT_DEPTH_KM` bajo la superficie se proyecta sobre ella.
-
-# Devuelve
-- `true` si hay LOS; `false` si la Tierra la corta, si un extremo está demasiado hondo
-  o si los dos puntos coinciden.
-
-# Excepciones
-- Ninguna.
+Si no tiene raíces reales, o las raíces caen fuera de (0, 1), hay línea de visión. Una tangencia
+dentro del segmento cuenta como bloqueada. Un extremo algo bajo la superficie se proyecta sobre
+ella (`project_to_surface`); si está demasiado hondo o los dos puntos coinciden, da `false`.
 
 # Ejemplo
 ```julia
@@ -193,12 +165,12 @@ end
     earth_occulting_radius(points...) -> Float64
 
 Radio (km) de la esfera con la que la Tierra tapa la línea de visión desde los puntos dados
-(ECI, km): `R_EARTH + EARTH_ATMOSPHERE_ALTITUDE_KM` si todos están por encima de la
-atmósfera y `R_EARTH` si alguno está dentro.
+(ECI, km): `R_EARTH + EARTH_ATMOSPHERE_ALTITUDE_KM` si todos están por encima de la atmósfera y
+`R_EARTH` si alguno está dentro.
 
-Por qué existe: cerca del limbo la atmósfera absorbe y desvía la luz, así que tapa como si
-la Tierra fuera más grande; pero un punto dentro de ella (una estación en tierra) tendría
-entonces todo el cielo tapado, y para él se usa la superficie.
+Cerca del limbo la atmósfera absorbe y desvía la luz, así que tapa como si la Tierra fuera más
+grande; pero un punto dentro de ella (una estación en tierra) tendría entonces todo el cielo
+tapado, y para él se usa la superficie.
 """
 function earth_occulting_radius(points::AbstractVector{<:Real}...)
     R_atm = R_EARTH + EARTH_ATMOSPHERE_ALTITUDE_KM
@@ -217,24 +189,16 @@ earth_angular_radius_deg(r_obs::AbstractVector{<:Real}) = asind(min(earth_occult
 """
     earth_ray_hit(r_obs, u) -> Union{SVector{3,Float64}, Nothing}
 
-Primer punto donde el rayo que sale de `r_obs` en la dirección `u` choca con la esfera de
-la Tierra (radio `earth_occulting_radius(r_obs)`), o `nothing` si no la toca. Con
-r(s) = r_obs + s u y |u| = 1, |r(s)|² = R² da s² + 2b s + c = 0, con b = r_obs·u y
-c = |r_obs|² - R²; hay choque delante del observador si c > 0, b < 0 y b² - c > 0, en
-s = -b - √(b² - c). Una tangencia no cuenta como choque.
+Primer punto (ECI, km) donde el rayo que sale de `r_obs` (ECI, km) en la dirección unitaria `u`
+choca con la esfera de la Tierra, de radio R = `earth_occulting_radius(r_obs)`, o `nothing` si no
+la toca o si el observador está bajo la superficie.
 
-Por qué existe: decide qué estrellas tapa la Tierra (están en el infinito, así que no sirve
-`has_line_of_sight`) y en qué punto de la Tierra cae cada píxel, para saber si es de día.
+Con r(s) = r_obs + s u, |r(s)|² = R² da s² + 2b s + c = 0, con b = r_obs·u y c = |r_obs|² - R².
+Hay choque delante del observador si c > 0, b < 0 y b² - c > 0, en s = -b - √(b² - c). Una
+tangencia no cuenta como choque.
 
-# Argumentos
-- `r_obs::AbstractVector{<:Real}`: posición del observador en ECI (km).
-- `u::AbstractVector{<:Real}`: dirección unitaria del rayo en ECI.
-
-# Devuelve
-- El punto de choque en ECI (km), o `nothing` (también si el observador está bajo la superficie).
-
-# Excepciones
-- Ninguna.
+Decide qué estrellas tapa la Tierra (están en el infinito, así que no sirve `has_line_of_sight`)
+y en qué punto de la Tierra cae cada píxel, para saber si es de día.
 
 # Ejemplo
 ```julia
@@ -257,29 +221,12 @@ is_earth_occulted(r_obs::AbstractVector{<:Real}, u::AbstractVector{<:Real}) = ea
 """
     sun_boresight_angle_deg(C_ci, u_sun) -> Float64
 
-Ángulo (°) entre el eje óptico (boresight) de la cámara y la dirección del Sol. El
-boresight es z_c = [0, 0, 1] en ejes cámara; como C_ci pasa de ECI a cámara, en ECI es
-C_ciᵀ [0, 0, 1]ᵀ, la tercera fila de C_ci, y el ángulo es θ☉ = arccos(b̂ · û☉).
+Ángulo θ☉ (°, en [0, 180]) entre el eje óptico de la cámara y el Sol, θ☉ = arccos(b̂ · û☉), con b̂
+la tercera fila de `C_ci` (ECI -> cámara) y `u_sun` la dirección unitaria del Sol en ECI
+(geocéntrica; el paralaje desde la órbita es < 0,003° hasta GEO).
 
-Por qué existe: si θ☉ es menor que el semiángulo de exclusión del parasol de la cámara
-(`camera_config.sun_exclusion_deg`), la luz del Sol entra en la óptica y satura toda la
-imagen, así que la cámara no observa en ese instante.
-
-# Argumentos
-- `C_ci::AbstractMatrix`: DCM ECI -> cámara (3 × 3).
-- `u_sun::SVector{3,Float64}`: dirección unitaria del Sol en ECI (geocéntrica; el paralaje
-  desde la órbita es < 0,003° hasta GEO).
-
-# Devuelve
-- `Float64`: θ☉ en grados, en [0, 180].
-
-# Excepciones
-- Ninguna.
-
-# Ejemplo
-```julia
-sun_boresight_angle_deg(I(3), SVector(0.0, 0.0, 1.0))   # 0.0: el Sol en el centro de la imagen
-```
+Si es menor que el semiángulo de exclusión del parasol (`camera_config.sun_exclusion_deg`), la
+luz del Sol entra en la óptica y satura toda la imagen: la cámara no observa en ese instante.
 """
 sun_boresight_angle_deg(C_ci::AbstractMatrix, u_sun::SVector{3,Float64}) = angle_between_deg(boresight_eci(C_ci), u_sun)
 

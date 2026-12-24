@@ -20,7 +20,7 @@ De la asignatura *Dinámica Orbital y Control de Actitud* (MUSE, ETSIAE-UPM), cu
 | Ferrando (2026, CE2) | I. R. Ferrando Magdalena. *Herramienta de simulación orbital para el estudio de basura espacial*. Caso de Estudio 2, MUSE | Arquitectura, propagación y entorno |
 | Ferrando (2026, CE3) | I. R. Ferrando Magdalena. *Simulación de cámara orbital para observación de RSOs*. Caso de Estudio 3, MUSE | Cámara |
 | Ortiz (2026, CE2) | A. Ortiz Tello. *Simulador fotométrico de basura espacial basado en el modelo de reflexión de Phong*. Caso de Estudio 2, MUSE | Fotometría y propiedades ópticas |
-| Porras (2026, Nagoya) | Á. L. Porras Hermoso. *Vision-Based Spacecraft Detection and Pose Estimation Using Fish-Eye Imagery*. Universidad de Nagoya. En el código, «Memoria Nagoya» | Matriz de la cámara y vectores relativos |
+| Porras (2026, Nagoya) | Á. L. Porras Hermoso. *Vision-Based Spacecraft Detection and Pose Estimation Using Fish-Eye Imagery*. Universidad de Nagoya. | Matriz de la cámara y vectores relativos |
 
 ## Órbitas
 

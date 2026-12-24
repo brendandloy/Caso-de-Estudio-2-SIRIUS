@@ -5,7 +5,7 @@
 # rayo de cada píxel. Se incluye desde Camera_sim.jl.
 #
 # Modelo pinhole con distorsión de Brown-Conrady (Brown, 1966 y 1971). Coordenadas normalizadas
-# x' = x_c/z_c, y' = y_c/z_c, distorsión (x'', y'') y matriz K (Memoria Nagoya, ec. 2.5):
+# x' = x_c/z_c, y' = y_c/z_c, distorsión (x'', y'') y matriz K (Porras, 2026, Nagoya, ec. 2.5):
 # u = f_x x'' + α y'' + u0, v = f_y y'' + v0. Focales en píxeles; píxeles desde 1 (el píxel k
 # ocupa [k - ½, k + ½]).
 #
@@ -19,7 +19,7 @@
 """
     CameraIntrinsics(resolution_x, resolution_y, fx_px, fy_px, u0_px, v0_px, skew_px[, k1, k2, k3, p1, p2])
 
-Parámetros intrínsecos de la cámara pinhole (Memoria Nagoya, ec. 2.5): resolución (px),
+Parámetros intrínsecos de la cámara pinhole (Porras, 2026, Nagoya, ec. 2.5): resolución (px),
 focales efectivas en píxeles por radián, punto principal (px, desde 1), skew α (px) y
 coeficientes de distorsión de Brown-Conrady, adimensionales (por defecto 0, sin distorsión).
 Se construye y valida con `camera_intrinsics`.
@@ -48,23 +48,14 @@ const DISTORTION_KEYS = ("k1", "k2", "k3", "p1", "p2")
 """
     camera_intrinsics(camera_config) -> CameraIntrinsics
 
-Lee y valida los intrínsecos del bloque `camera_config`. Obligatorios: `resolution_x`,
-`resolution_y`, `fx_px`, `fy_px`. Opcionales: `u0_px`, `v0_px` (por defecto, o si valen
-`null`, el centro del sensor, (N + 1)/2), `skew_px` (por defecto 0) y el bloque
-`distortion` con `k1`, `k2`, `k3`, `p1`, `p2` (cada uno por defecto 0).
+Lee y valida los intrínsecos del bloque `camera_config`.
 
-Por qué existe: los intrínsecos se validan una vez, al leer el JSON, y la cámara trabaja
-con un tipo de campos fijos.
+- Obligatorios: `resolution_x`, `resolution_y`, `fx_px`, `fy_px`.
+- Opcionales: `u0_px`, `v0_px` (por defecto, o si valen `null`, el centro del sensor,
+  (N + 1)/2), `skew_px` (0) y el bloque `distortion` con `k1`, `k2`, `k3`, `p1`, `p2` (0).
 
-# Argumentos
-- `camera_config`: bloque del JSON (JSON3 o `Dict`).
-
-# Devuelve
-- `CameraIntrinsics`.
-
-# Excepciones
-- `ErrorException`: si falta una clave obligatoria, la resolución no es un entero positivo,
-  una focal no es positiva o el bloque `distortion` tiene una clave desconocida.
+Da error si falta una clave obligatoria, la resolución no es un entero positivo, una focal no
+es positiva o `distortion` tiene una clave desconocida.
 
 # Ejemplo
 ```julia
@@ -92,18 +83,9 @@ end
 """
     sun_exclusion_deg(camera_config) -> Float64
 
-Lee y valida `sun_exclusion_deg` de `camera_config`: semiángulo (°) del cono alrededor del
-eje óptico dentro del cual el Sol satura la imagen. Lo fija el diseño del parasol (*baffle*);
-valores típicos de sensores estelares, 30–45°.
-
-# Argumentos
-- `camera_config`: bloque `camera_config` del JSON (Dict o JSON3.Object).
-
-# Devuelve
-- `Float64` en [0, 180).
-
-# Excepciones
-- `ErrorException`: si falta la clave, no es un número o está fuera de [0, 180).
+Lee y valida `sun_exclusion_deg` de `camera_config`: semiángulo (°), en [0, 180), del cono
+alrededor del eje óptico dentro del cual el Sol satura la imagen. Lo fija el diseño del parasol
+(*baffle*); valores típicos de sensores estelares, 30–45°.
 """
 function sun_exclusion_deg(camera_config)
     who = "camera_config"
@@ -130,20 +112,12 @@ Aplica la distorsión de Brown-Conrady a unas coordenadas normalizadas (x, y) = 
     y_d = y R + p1 (r² + 2y²) + 2 p2 x y
 
 Los términos radiales (k) estiran o encogen la imagen con la distancia al centro; los
-tangenciales (p), la lente descentrada respecto al sensor.
-
-# Argumentos
-- `cam::CameraIntrinsics`; `x`, `y`: coordenadas normalizadas.
-
-# Devuelve
-- `(x_d, y_d)`, coordenadas normalizadas con distorsión.
-
-# Excepciones
-- Ninguna.
+tangenciales (p) representan la lente descentrada respecto al sensor.
 
 # Ejemplo
 ```julia
-distort(CameraIntrinsics(1024, 1024, 1e3, 1e3, 512.5, 512.5, 0.0, 0.1, 0, 0, 0, 0), 0.2, 0.0)   # (0.2008, 0.0)
+cam = CameraIntrinsics(1024, 1024, 1e3, 1e3, 512.5, 512.5, 0.0, 0.1, 0, 0, 0, 0)     # k1 = 0.1
+distort(cam, 0.2, 0.0)   # (0.2008, 0.0)
 ```
 """
 function distort(cam::CameraIntrinsics, x::Real, y::Real)
@@ -157,20 +131,11 @@ end
 """
     undistort(cam, x_d, y_d; iters=50) -> (x, y)
 
-Inversa de `distort` por punto fijo (como `undistortPoints` de OpenCV): x = (x_d − Δ_t(x, y))/R(x, y),
-iterando desde (x_d, y_d). Converge mientras la distorsión sea moderada.
+Inversa de `distort` por punto fijo (como `undistortPoints` de OpenCV), en coordenadas
+normalizadas: x = (x_d − Δ_t(x, y))/R(x, y), con `iters` iteraciones desde (x_d, y_d).
 
-Por qué existe: para saber qué dirección cae en una esquina del sensor (`prefilter_cone_deg`).
-
-# Argumentos
-- `cam::CameraIntrinsics`; `x_d`, `y_d`: coordenadas normalizadas con distorsión.
-- `iters::Int`: número de iteraciones.
-
-# Devuelve
-- `(x, y)`, coordenadas normalizadas sin distorsión.
-
-# Excepciones
-- Ninguna.
+Converge mientras la distorsión sea moderada. Hace falta para saber qué dirección ve cada
+píxel.
 """
 function undistort(cam::CameraIntrinsics, xd::Real, yd::Real; iters::Int = 50)
     x, y = Float64(xd), Float64(yd)
@@ -206,19 +171,10 @@ end
 
 Dirección unitaria, en ejes cámara, del rayo que llega al centro de cada píxel:
 `rays[v, u] = normalize([x', y', 1])`, con `(x', y')` las coordenadas normalizadas del píxel
-(`pixel_to_normalized`, que deshace K y la distorsión). Misma forma que la imagen (ny × nx).
+(`pixel_to_normalized`). Misma forma que la imagen, `resolution_y × resolution_x`.
 
-Por qué existe: los rayos solo dependen de los intrínsecos; se calculan una vez por cámara y
-en cada imagen solo se giran a ECI, en lugar de deshacer K y la distorsión en cada píxel.
-
-# Argumentos
-- `cam::CameraIntrinsics`.
-
-# Devuelve
-- `Matrix{SVector{3,Float64}}` de tamaño `resolution_y × resolution_x`.
-
-# Excepciones
-- Ninguna.
+Solo dependen de los intrínsecos: se calculan una vez por cámara y en cada imagen solo se giran
+a ECI.
 """
 function camera_rays(cam::CameraIntrinsics)
     rays = Matrix{SVector{3,Float64}}(undef, cam.resolution_y, cam.resolution_x)
@@ -231,18 +187,11 @@ end
 """
     sensor_fov_deg(cam) -> (fov_x, fov_y)
 
-Campo de visión (°) horizontal y vertical del sensor: ángulo entre los bordes izquierdo y
-derecho (superior e inferior) vistos desde la cámara, `atan((u0 - ½)/f_x) + atan((N + ½ - u0)/f_x)`.
-Con el punto principal centrado es `2 atan(N/(2 f_x))`. No es una entrada: se informa.
+Campo de visión (°) horizontal y vertical del sensor: ángulo entre sus bordes vistos desde la
+cámara, `atan((u0 - ½)/f_x) + atan((N + ½ - u0)/f_x)`. Con el punto principal centrado es
+`2 atan(N/(2 f_x))`.
 
-# Argumentos
-- `cam::CameraIntrinsics`.
-
-# Devuelve
-- `(fov_x, fov_y)` en grados (sin skew ni distorsión: es el FOV nominal de K).
-
-# Excepciones
-- Ninguna.
+Es el FOV nominal, sin skew ni distorsión. No es una entrada: solo se informa.
 
 # Ejemplo
 ```julia
@@ -258,21 +207,10 @@ end
     prefilter_cone_deg(cam) -> Float64
 
 Apertura total (°) del cono de prefiltro alrededor del boresight: el doble del ángulo a la
-esquina del sensor más alejada, multiplicado por `FOV_PREFILTER_MARGIN` y limitado a 179.8°.
+esquina más alejada del sensor, multiplicado por `FOV_PREFILTER_MARGIN` y limitado a 179.8°.
 
-La esquina se pasa a dirección deshaciendo K y la distorsión (`pixel_to_normalized`).
-
-Por qué existe: filtrar el catálogo con un cono es rápido; el margen cubre los errores de
-la inversa de la distorsión y evita perder fuentes cerca del borde.
-
-# Argumentos
-- `cam::CameraIntrinsics`.
-
-# Devuelve
-- `Float64` en grados.
-
-# Excepciones
-- Ninguna.
+Filtrar el catálogo con un cono es rápido. El margen cubre los errores al deshacer la
+distorsión y evita perder fuentes cerca del borde.
 """
 function prefilter_cone_deg(cam::CameraIntrinsics)
     corners = ((u, v) for u in (0.5, cam.resolution_x + 0.5), v in (0.5, cam.resolution_y + 0.5))

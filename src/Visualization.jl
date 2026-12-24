@@ -1,5 +1,17 @@
 module Visualization
 
+# =============================================================================
+# Módulo Visualization
+#
+# Figura 3D de las órbitas (GLMakie; necesita pantalla). La usa Simulation.show_orbits.
+#
+# Funciones:
+#   setup_scene : figura con la Tierra y el plano ecuatorial
+#   add_orbit!  : añade una órbita a la figura
+#
+# Dependencias: Constants (R_EARTH) y GLMakie.
+# =============================================================================
+
 export setup_scene, add_orbit!
 
 using ..Constants
@@ -8,8 +20,11 @@ using GLMakie
 using StaticArrays
 using GeometryBasics: Point3
 
-#------------------------------------FUNCTIONS----------------------------------------------
+"""
+    setup_scene() -> (fig, ax)
 
+Crea la figura 3D con la Tierra y el plano del ecuador, en ejes ECI y en miles de km.
+"""
 function setup_scene()
     set_theme!(theme_dark())
     fig = Figure(size=(800, 800))
@@ -41,10 +56,14 @@ function setup_scene()
     return fig, ax
 end
 
+"""
+    add_orbit!(ax, traj, label)
 
+Dibuja en `ax` una órbita dada por sus posiciones en ECI (km).
+"""
 function add_orbit!(ax, traj::Vector{SVector{3, Float64}}, label::String)
-    pts = [Point3f(s./ 1000) for s in traj]  # Convertir km a 10³ km
+    pts = [Point3f(s./ 1000) for s in traj]  # km -> miles de km
     lines!(ax, pts, label=label, linewidth=2)
 end
 
-end
+end # module Visualization

@@ -23,21 +23,10 @@
 """
     cw_ellipse_layout(chief, layout, ctx) -> Vector{Dict{String,Any}}
 
-Genera `n` miembros sobre la elipse relativa CW definida por las amplitudes y el
-centro, y los convierte a elementos keplerianos.
+`n` miembros sobre la elipse relativa CW que definen las amplitudes y el centro del bloque
+`layout` (claves y unidades en la cabecera del archivo), alrededor de un chief casi circular.
 
-# Argumentos
-- `chief::AbstractDict`: elementos keplerianos del chief (casi circular).
-- `layout::AbstractDict`: bloque `layout` con `n`, `x_amplitude_km`, `y_center_km`,
-  `z_amplitude_km` y, opcionalmente, `phase_deg`, `z_phase_deg`, `include_chief`.
-- `ctx`: contexto del Builder (usa `ctx.mu`).
-
-# Devuelve
-- `Vector` de `n` diccionarios de elementos (uno más si `include_chief`).
-
-# Excepciones
-- `ErrorException`: si aparece una clave no admitida o falta una obligatoria.
-- `ErrorException`: si `n` no es un entero >= 1, `x_amplitude_km <= 0` o `z_amplitude_km < 0`.
+Da error si `n` no es un entero ≥ 1, `x_amplitude_km ≤ 0` o `z_amplitude_km < 0`.
 
 # Ejemplo
 ```julia

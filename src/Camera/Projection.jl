@@ -16,24 +16,27 @@
 #   light_sources_in_view                           : todo lo anterior, para una orientación de la cámara
 # =============================================================================
 
-# Normalice RA to [0,360)
+# Ascensión recta en [0, 360)
 @inline function wrap360(x)
     return mod(x, 360.0)
 end
 
+# Flujo de una fuente de magnitud m (escala de Pogson): flux0 es el flujo de la magnitud mag0
 @inline function mag_to_flux(m::Real, mag0::Real, flux0::Real)
     return flux0 * 10.0^(-0.4 * (m - mag0))
 end
 
+# Ascensión recta y declinación (°) de un vector unitario en ECI
 function vec_to_radec(v::AbstractVector{<:Real})
     x, y, z = v
 
     dec = rad2deg(asin(z))
-    ra  = rad2deg(atan(y, x))   # atan2(y, x)
+    ra  = rad2deg(atan(y, x))
 
     return wrap360(ra), dec
 end
 
+# Vector unitario en ECI de una ascensión recta y una declinación (°)
 function radec_to_vec(ra_deg::Real, dec_deg::Real)
     α = deg2rad(Float64(ra_deg))
     δ = deg2rad(Float64(dec_deg))
@@ -49,19 +52,8 @@ end
 """
     filter_declination_band(light_sources, boresight_vec, cone_deg) -> DataFrame
 
-Primer filtro, muy rápido: fuentes con declinación a menos de `cone_deg/2` de la del
-boresight (banda en Dec).
-
-# Argumentos
-- `light_sources::DataFrame`: fuentes con `ra`, `dec` (°).
-- `boresight_vec`: boresight unitario en ECI.
-- `cone_deg::Real`: apertura total del cono de prefiltro (°).
-
-# Devuelve
-- Las filas de `light_sources` dentro de la banda.
-
-# Excepciones
-- Ninguna.
+Primer filtro, muy rápido: fuentes con declinación a menos de `cone_deg/2` (°) de la del
+boresight. `light_sources` lleva `ra` y `dec` en grados, y `boresight_vec` es unitario en ECI.
 """
 function filter_declination_band(light_sources, boresight_vec, cone_deg::Real)
     _, dec0 = vec_to_radec(boresight_vec)
@@ -72,18 +64,8 @@ end
 """
     filter_cone(light_sources, boresight_vec, cone_deg) -> DataFrame
 
-Fuentes a menos de `cone_deg/2` del boresight (separación angular).
-
-# Argumentos
-- `light_sources::DataFrame`: fuentes con `ra`, `dec` (°).
-- `boresight_vec`: boresight unitario en ECI.
-- `cone_deg::Real`: apertura total del cono (°).
-
-# Devuelve
-- Las filas de `light_sources` dentro del cono.
-
-# Excepciones
-- Ninguna.
+Fuentes a menos de `cone_deg/2` (°) del boresight, por separación angular. Mismos argumentos que
+`filter_declination_band`.
 """
 function filter_cone(light_sources, boresight_vec, cone_deg::Real)
     b = SVector{3,Float64}(boresight_vec)
@@ -98,31 +80,22 @@ const OFF_IMAGE = typemin(Int) ÷ 2
 """
     radec_to_pixels!(x, y, ra, dec, C_ci, cam) -> Nothing
 
-Proyecta direcciones (RA, Dec) sobre la imagen con el modelo pinhole y los intrínsecos de
-la cámara: se pasa cada dirección a ejes cámara y se divide por z_c (coordenadas
-normalizadas), se aplica la distorsión (`distort`) y después la matriz K (Memoria Nagoya,
-ec. 2.5):
+Proyecta direcciones (RA, Dec) sobre la imagen con el modelo pinhole y los intrínsecos de la
+cámara (Porras, 2026, Nagoya, ec. 2.5):
 
   ρ_c = C_ci · û_i,   x' = x_c/z_c,   y' = y_c/z_c,   (x'', y'') = distort(x', y'),
   u = f_x x'' + α y'' + u0,   v = f_y y'' + v0.
 
-Ejes cámara dextrógiros (x_c derecha, y_c abajo, z_c = boresight); píxeles desde 1. Es la
-proyección gnomónica (TAN) del CE3 de I. Ferrando (ec. 2.15–2.19), con focales y punto
-principal propios.
+Ejes cámara dextrógiros (x_c derecha, y_c abajo, z_c = boresight). Es la proyección gnomónica
+(TAN) de Ferrando (CE3, ec. 2.15–2.19), con focales y punto principal propios.
+
+Las fuentes detrás de la cámara, o fuera del dominio de validez de la distorsión radial (donde
+r(1 + k1 r² + ...) deja de crecer y la imagen se doblaría), reciben `OFF_IMAGE`.
 
 # Argumentos
-- `x::Vector{Int}`, `y::Vector{Int}`: salida, columna y fila (1 = arriba a la izquierda).
-- `ra::Vector{Float64}`, `dec::Vector{Float64}`: direcciones en ECI/ICRS (°).
-- `C_ci::AbstractMatrix`: DCM ECI -> cámara en este instante.
-- `cam::CameraIntrinsics`: intrínsecos.
-
-# Devuelve
-- `nothing` (rellena `x` e `y`, redondeados al píxel). Las fuentes detrás de la cámara, o
-  fuera del dominio de validez de la distorsión radial (donde r(1 + k1 r² + ...) deja de
-  crecer y la imagen se doblaría), reciben `OFF_IMAGE`.
-
-# Excepciones
-- `AssertionError`: si los vectores no tienen la misma longitud.
+- `x`, `y`: salida, columna y fila redondeadas (desde 1; (1, 1) es arriba a la izquierda).
+- `ra`, `dec`: direcciones en ECI/ICRS (°), de la misma longitud.
+- `C_ci`: DCM ECI -> cámara en este instante.
 
 # Ejemplo
 ```julia
@@ -169,20 +142,9 @@ end
 """
     compute_pixels_and_flux(light_sources, C_ci, cam; mag0=8.0, flux0=20_000.0) -> NamedTuple
 
-Calcula los píxeles y el flujo relativo de una lista de fuentes (estrellas o RSOs)
-para una orientación de la cámara.
-
-# Argumentos
-- `light_sources::DataFrame`: fuentes con columnas `ra`, `dec` (°) y `mag`.
-- `C_ci::AbstractMatrix`: DCM ECI -> cámara en este instante.
-- `cam::CameraIntrinsics`: intrínsecos.
-- `mag0`, `flux0`: magnitud y flujo de referencia de la escala de flujo.
-
-# Devuelve
-- `(x, y, flux)`: columnas, filas y flujos relativos.
-
-# Excepciones
-- Ninguna.
+Píxeles (columna `x`, fila `y`) y flujo relativo de una lista de fuentes con `ra`, `dec` (°) y
+`mag`, para una orientación de la cámara `C_ci` (ECI -> cámara). `mag0` y `flux0` son la
+magnitud y el flujo de referencia de la escala.
 """
 function compute_pixels_and_flux(light_sources::DataFrame, C_ci::AbstractMatrix, cam::CameraIntrinsics;
                              mag0::Real = 8.0, flux0::Real = 20_000.0)
@@ -215,23 +177,14 @@ in_sensor(x::Integer, y::Integer, cam::CameraIntrinsics) = 1 <= x <= cam.resolut
 """
     light_sources_in_view(light_sources, C_ci, config) -> NamedTuple
 
-Fuentes (estrellas o RSOs) que caen en el sensor con una orientación de la cámara, y sus
-píxeles y flujos: cono de prefiltro (`prefilter_cone_deg`), proyección con los intrínsecos
-y selección de las que caen dentro del sensor (FOV rectangular).
+Fuentes (estrellas o RSOs, con `ra`, `dec` en grados y `mag`) que caen en el sensor con la
+orientación `C_ci` (ECI -> cámara), y sus píxeles y flujos.
 
-Por qué existe: es la misma selección para estrellas y RSOs. Con actitud constante en ECI
-las estrellas se calculan una sola vez; si la actitud cambia, una vez por imagen.
-
-# Argumentos
-- `light_sources::DataFrame`: fuentes con `ra`, `dec` (°) y `mag`.
-- `C_ci::AbstractMatrix`: DCM ECI -> cámara en este instante.
-- `config`: `camera_config` (usa `intrinsics`, `mag0` y `flux0`).
+Pasos: cono de prefiltro (`prefilter_cone_deg`), proyección con los intrínsecos y selección de
+las que caen dentro del sensor (FOV rectangular).
 
 # Devuelve
 - `(light_sources, pixels)`: filas de `light_sources` en el sensor y su `(x, y, flux)`.
-
-# Excepciones
-- Ninguna.
 """
 function light_sources_in_view(light_sources::DataFrame, C_ci::AbstractMatrix, config)
     cam = config.intrinsics

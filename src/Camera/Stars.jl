@@ -14,10 +14,15 @@
 #   star_catalog_rows  : filas de star_pixels.csv
 # =============================================================================
 
-function load_hipparcos(path::AbstractString, vmag_limit::Real)
+"""
+    load_hipparcos(path, vmag_limit) -> DataFrame
 
+Estrellas del catálogo Hipparcos (archivo FITS) con magnitud V ≤ `vmag_limit`: `ra`, `dec` (°, ICRS)
+y `mag`. Se descartan las que no tienen magnitud.
+"""
+function load_hipparcos(path::AbstractString, vmag_limit::Real)
     f = FITS(path)
-    hdu = f[2] 
+    hdu = f[2]                  # tabla de estrellas
 
     # --- Coordenadas ---
     ra   = read(hdu, "RAdeg")   # grados
@@ -41,26 +46,20 @@ end
 """
     setup_star_field(C_ci, outdir, config) -> NamedTuple
 
-Prepara lo que la cámara necesita de las estrellas antes del bucle temporal: carga
-el catálogo Hipparcos y, si la actitud es constante en ECI, calcula una sola vez el
-campo estelar, su imagen de fondo y `star_pixels.csv`.
-
-Por qué existe: con actitud constante las estrellas no se mueven en la imagen y no
-hace falta recalcularlas en cada instante; con actitud variable se recalculan en
-`frame_star_field!`.
+Prepara lo que la cámara necesita de las estrellas antes de recorrer los instantes: carga el
+catálogo Hipparcos y, si la actitud es constante en ECI, calcula una sola vez el campo de
+estrellas, su imagen de fondo y `star_pixels.csv`. Con actitud variable, el campo lo calcula
+`frame_star_field!` en cada instante.
 
 # Argumentos
-- `C_ci::AbstractVector`: DCM ECI -> cámara en cada instante.
-- `outdir::AbstractString`: carpeta del observador.
-- `config`: `camera_config` con los flags.
+- `C_ci`: DCM ECI -> cámara en cada instante.
+- `outdir`: carpeta del observador.
 
 # Devuelve
-- `(stars_all, is_static, needs_stars, field, img_static, img)`: catálogo, si la
-  actitud es constante, si hacen falta estrellas (PNG o CSV), campo estático (o
-  `nothing`), imagen de fondo e imagen de trabajo (`nothing` si no se generan PNG).
-
-# Excepciones
-- Las de lectura del catálogo FITS (`load_hipparcos`).
+- `stars_all`: catálogo filtrado por magnitud.
+- `is_static`: si la actitud es constante; `needs_stars`: si hacen falta estrellas (PNG o CSV).
+- `field`: campo estático, o `nothing`.
+- `img_static`, `img`: imagen de fondo e imagen de trabajo (`nothing` si no se generan PNG).
 """
 function setup_star_field(C_ci::AbstractVector, outdir::AbstractString, config)
     stars_all = load_hipparcos(joinpath(DATA_DIR, "I_239_vmag10_reduced.fits"), config.vmag_limit)
@@ -80,28 +79,17 @@ end
 """
     frame_star_field!(star_catalog, sky, C_ci, r_obs, t, image_name, config) -> Union{NamedTuple, Nothing}
 
-Campo estelar de un instante: el estático de `setup_star_field` o, con actitud
-variable, uno nuevo con la orientación de la cámara, sin las estrellas que tapa la
-Tierra (`hide_stars_behind_earth`). Con actitud variable, sus estrellas se añaden a
-`star_catalog` (si `star_csv_flag`).
+Campo de estrellas de un instante, sin las que tapa la Tierra (`hide_stars_behind_earth`): el
+estático de `setup_star_field` o, con actitud variable, uno nuevo con la orientación de la
+cámara. En ese caso añade sus estrellas a `star_catalog` (si `star_csv_flag`).
 
-Por qué existe: separa del bucle de `camera_sim!` la diferencia entre actitud
-constante y variable.
+Devuelve `nothing` si no hacen falta estrellas. Con actitud constante y sin estrellas tapadas,
+es el mismo objeto que `sky.field`.
 
 # Argumentos
-- `star_catalog::DataFrame`: estrellas de cada imagen (actitud variable); se modifica.
 - `sky`: salida de `setup_star_field`.
-- `C_ci::AbstractMatrix`: DCM ECI -> cámara en este instante.
-- `r_obs::SVector{3,Float64}`: posición del observador en ECI (km).
-- `t::Real`, `image_name::AbstractString`: instante (s) y nombre de su imagen.
-- `config`: `camera_config`.
-
-# Devuelve
-- El campo estelar (`light_sources_in_view`), o `nothing` si no hacen falta estrellas. Con actitud
-  constante y sin estrellas tapadas, es el mismo objeto que `sky.field`.
-
-# Excepciones
-- Ninguna.
+- `C_ci`: DCM ECI -> cámara; `r_obs`: posición del observador en ECI (km).
+- `t`, `image_name`: instante (s) y nombre de su imagen.
 """
 function frame_star_field!(star_catalog::DataFrame, sky, C_ci::AbstractMatrix, r_obs::SVector{3,Float64},
                            t::Real, image_name::AbstractString, config)

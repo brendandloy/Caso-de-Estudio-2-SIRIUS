@@ -16,18 +16,8 @@
 """
     check_trunk(d, who)
 
-Comprueba que el radio superior es menor que el de la base (si fueran iguales sería
-un cilindro sin tapas).
-
-# Argumentos
-- `d`: medidas (m).
-- `who::AbstractString`: texto que identifica el bloque en el mensaje de error.
-
-# Devuelve
-- `nothing`.
-
-# Excepciones
-- `ErrorException`: si `top_radius_m >= radius_m`.
+Comprueba que el radio superior es menor que el de la base (si fueran iguales sería un cilindro
+sin tapas) y, si no lo es, da error. `d` son las medidas (m) y `who` identifica el bloque.
 """
 function check_trunk(d, who::AbstractString)
     d["top_radius_m"] < d["radius_m"] ||
@@ -38,17 +28,8 @@ end
 """
     unit_trunk(rng) -> Dict{String,Float64}
 
-Medidas del tronco a escala 1: R = 1, r = 1/(R/r) con R/r uniforme en
-`TRUNK_RADIUS_RATIO_RANGE` y h/R uniforme en `TRUNK_HR_RANGE`.
-
-# Argumentos
-- `rng::AbstractRNG`: generador aleatorio.
-
-# Devuelve
-- `Dict` con `radius_m`, `top_radius_m`, `height_m`.
-
-# Excepciones
-- Ninguna.
+Medidas del tronco a escala 1: R = 1, r = 1/(R/r) con R/r uniforme en `TRUNK_RADIUS_RATIO_RANGE`
+y h/R uniforme en `TRUNK_HR_RANGE`.
 """
 function unit_trunk(rng::AbstractRNG)
     radius_ratio_min, radius_ratio_max = TRUNK_RADIUS_RATIO_RANGE

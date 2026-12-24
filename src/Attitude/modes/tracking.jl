@@ -59,26 +59,9 @@ const TRACKING_ROLL_KEYS = ("body_axis", "direction")
 """
     parse_tracking(block, name) -> TrackingSpec
 
-Lee y valida un bloque `attitude` de tipo `tracking`. La comprobación del montaje
-de la cámara y del nombre del objetivo la hace `bind_attitude`.
-
-# Argumentos
-- `block::Dict{String,Any}`: bloque `attitude`.
-- `name::AbstractString`: miembro que lo usa (p. ej. `"Observer 'cam1'"`), para los mensajes de error.
-
-# Devuelve
-- `TrackingSpec` sin completar (sin boresight ni trayectoria del objetivo).
-
-# Excepciones
-- `ErrorException`: si hay claves no admitidas, falta `target` o no es un texto, falta
-  `roll` o alguno de sus campos, o la dirección no es válida.
-
-# Ejemplo
-```julia
-block = Dict{String,Any}("type" => "tracking", "target" => "target1",
-    "roll" => Dict{String,Any}("body_axis" => [0, -1, 0], "direction" => [0, 0, 1]))
-parse_tracking(block, "Observer 'cam1'")
-```
+Lee y valida un bloque `attitude` de tipo `tracking`; queda sin boresight ni trayectoria del
+objetivo, que los añade `bind_attitude`. Da error si hay claves no admitidas, falta `target`,
+falta `roll` o alguno de sus campos, o la dirección no es válida.
 """
 function parse_tracking(block::Dict{String,Any}, name::AbstractString)
     who = "$name (attitude 'tracking')"
@@ -104,26 +87,12 @@ end
 """
     bind_attitude(spec::TrackingSpec, ctx) -> TrackingSpec
 
-Completa el modo `tracking` con el boresight de la cámara (de `ctx.camera_mount`)
-y, si se da, con la trayectoria del objetivo (de `ctx.trajectories`). Comprueba
-también que el objetivo existe.
+Completa el modo `tracking` con el boresight de la cámara (de `ctx.camera_mount`) y, si se da,
+con la trayectoria del objetivo (de `ctx.trajectories`). Los campos de `ctx` están en
+`?bind_attitude`.
 
-# Argumentos
-- `spec::TrackingSpec`: modo leído con `parse_tracking`.
-- `ctx`: `NamedTuple` con `camera_mount` (C_cb o `nothing`), `target_names`
-  (colección de nombres o `nothing`) y `trajectories` (`Dict` nombre -> `TrajectoryData` o `nothing`).
-
-# Devuelve
-- `TrackingSpec` con `boresight_b` y, si había trayectorias, `target_traj`.
-
-# Excepciones
-- `ErrorException`: si no se da el montaje de la cámara, si `roll.body_axis`
-  es paralelo al boresight o si el objetivo no existe (el mensaje lista los disponibles).
-
-# Ejemplo
-```julia
-spec = bind_attitude(spec, (camera_mount = C_cb, target_names = keys(trajs), trajectories = trajs))
-```
+Da error si falta el montaje de la cámara, si `roll.body_axis` es paralelo al boresight o si el
+objetivo no existe (el mensaje lista los disponibles).
 """
 function bind_attitude(spec::TrackingSpec, ctx)
     who = "$(spec.who) (attitude 'tracking')"
@@ -150,21 +119,12 @@ end
 """
     compute_attitude(spec::TrackingSpec, traj, sun_dir) -> AttitudeData
 
-Actitud del modo `tracking`: en cada instante calcula la línea de visión al
-objetivo y aplica el método TRIAD con el boresight de la cámara como eje primario.
+Actitud del modo `tracking`: en cada instante calcula la línea de visión del observador
+(`traj`) al objetivo y aplica el método TRIAD con el boresight de la cámara como eje primario.
 
-# Argumentos
-- `spec::TrackingSpec`: modo completado con `bind_attitude`.
-- `traj::TrajectoryData`: trayectoria del observador (r, v en ECI).
-- `sun_dir::AbstractVector`: dirección unitaria del Sol en ECI, una por instante de `traj.t`.
-
-# Devuelve
-- `AttitudeData`.
-
-# Excepciones
-- `ErrorException`: si `spec` no se ha completado con `bind_attitude`, si las trayectorias
-  o `sun_dir` no tienen el mismo número de instantes, si observador y objetivo coinciden
-  o si en algún instante la línea de visión es paralela a `roll.direction` (el mensaje indica el tiempo).
+Da error si `spec` no se ha completado con `bind_attitude`, si las trayectorias o `sun_dir` no
+tienen los mismos instantes, si observador y objetivo coinciden o si la línea de visión llega a
+ser paralela a `roll.direction` (el mensaje indica el tiempo).
 """
 function compute_attitude(spec::TrackingSpec, traj::TrajectoryData, sun_dir::AbstractVector)
     who = "$(spec.who) (attitude 'tracking')"

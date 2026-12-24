@@ -116,7 +116,7 @@ maxerr(A1, A2) = maximum(maximum(abs.(a - b)) for (a, b) in zip(A1, A2))
 
 @testset "Attitude" begin
 
-    @testset "Convenciones del T6" begin
+    @testset "Convenciones de Attitude Kinematics" begin
         # Cuaternión de 90° alrededor de z = matriz elemental C_z(90°) (diap. 19 y 36-37)
         @test A.quat_to_dcm([cosd(45), 0, 0, sind(45)]) ≈ A.elementary_dcm(3, π/2) atol = 1e-12
 
@@ -209,7 +209,7 @@ maxerr(A1, A2) = maximum(maximum(abs.(a - b)) for (a, b) in zip(A1, A2))
         @test all(A.dcm_to_quat(A.elementary_dcm(i, π)) ≈ SVector(ntuple(j -> j == i + 1 ? 1.0 : 0.0, 4)) for i in 1:3)
         @test A.dcm_to_quat(A.elementary_dcm(3, π/2)) ≈ SVector(cosd(45), 0, 0, sind(45))
 
-        # A 1e-9 de 180° (q_η = 1e-9), donde la fórmula del T6 perdía toda la precisión
+        # A 1e-9 de 180° (q_η = 1e-9), donde la fórmula clásica perdía toda la precisión
         q_near = normalize(SVector(1e-9, 0.0, 1.0, 0.0))
         @test A.dcm_to_quat(A.quat_to_dcm(q_near)) ≈ q_near atol = 1e-12
 
@@ -296,7 +296,7 @@ maxerr(A1, A2) = maximum(maximum(abs.(a - b)) for (a, b) in zip(A1, A2))
         C_cb = A.parse_camera_mount(Dict("boresight" => [1, 0, 0], "up" => [0, 0, 1]), "cam1")
         @test C_cb * SVector(1, 0, 0) ≈ SVector(0, 0, 1)                  # boresight -> z_c
         @test C_cb * SVector(0, 0, 1) ≈ SVector(0, -1, 0)                 # arriba -> -y_c
-        @test det(C_cb) ≈ 1 && C_cb' * C_cb ≈ I                           # rotación propia (T6, diap. 17)
+        @test det(C_cb) ≈ 1 && C_cb' * C_cb ≈ I                           # rotación propia (diap. 17)
 
         # "up" no perpendicular: se proyecta sobre el plano del sensor
         C2 = A.parse_camera_mount(Dict("boresight" => [0, 0, 1], "up" => [0, -1, 1]), "cam1")

@@ -1,7 +1,7 @@
 # =============================================================================
 # Camera_sim.jl
 #
-# Módulo CameraSim: simulador de la cámara de cada observador (CE3 de I. Ferrando,
+# Módulo CameraSim: simulador de la cámara de cada observador (Ferrando, CE3,
 # ampliado con la orientación de la cámara). En cada instante selecciona las estrellas
 # (Hipparcos) y los RSOs dentro del FOV, los proyecta sobre el sensor, renderiza la
 # imagen con PSF gaussiana y ruido, y guarda medidas LOS y posiciones en píxeles.
@@ -63,44 +63,33 @@ include(joinpath(@__DIR__, "Measurements.jl"))
 """
     camera_sim!(data, los_measurements, photometry_data, C_ci, sun_dir, observer_name, target_names, output_path, config, noise_rngs)
 
-Simula la cámara de un observador: en cada instante comprueba la exclusión solar
-y, si el Sol no deslumbra la cámara, selecciona las estrellas y los RSOs visibles
-dentro del FOV, los proyecta con la orientación de la cámara, genera la imagen (si
-`image_generation_flag`) y guarda medidas LOS y posiciones en píxeles. En un
-instante deslumbrado no hay imagen ni medidas. Las estrellas tapadas por la Tierra
-no se pintan.
+Simula la cámara de un observador: en cada instante selecciona las estrellas y los RSOs dentro
+del FOV, los proyecta con la orientación de la cámara, genera la imagen (si
+`image_generation_flag`) y guarda las medidas LOS y las posiciones en píxeles.
 
-La orientación de la cámara llega como C_ci (ECI -> cámara) por instante,
-calculada como C_cb · C_bi (montaje × actitud del satélite). Si es la misma en
-todos los instantes, el campo estelar se calcula una sola vez, como antes; si no,
-se recalcula en cada imagen.
+Si el Sol deslumbra la cámara (`sun_exclusion_deg`), en ese instante no hay imagen ni medidas.
+Las estrellas tapadas por la Tierra no se pintan. Si la orientación es la misma en todos los
+instantes, el campo de estrellas se calcula una sola vez.
+
+Escribe `target_pixels.csv`, `frame_status.csv` (una fila por instante, `?frame_conditions`),
+los PNG y `star_pixels.csv` (si `star_csv_flag`; con actitud variable lleva además `t_s` e
+`image_name`).
 
 # Argumentos
-- `data::Dict{Symbol,TrajectoryData}`: trayectorias propagadas (ECI, km).
-- `los_measurements`: diccionario de salida con las medidas LOS de cada observador.
+- `data`: trayectorias propagadas (ECI, km).
+- `los_measurements`: medidas LOS de cada observador; se rellena aquí.
 - `photometry_data`: magnitud y visibilidad de cada par (observador, objetivo).
-- `C_ci::AbstractVector`: DCM ECI -> cámara de este observador, una por instante.
-- `sun_dir::AbstractVector`: dirección unitaria del Sol en ECI, una por instante.
-- `observer_name::Symbol`: observador.
-- `target_names::Vector{Symbol}`: objetivos.
-- `output_path`: carpeta de resultados (se crea la del observador, `?observer_results_dir`).
-- `config`: `camera_config` con los flags y `sun_exclusion_deg`.
-- `noise_rngs::NoiseRNGs`: generadores aleatorios de este observador (medidas LOS e imagen).
-
-# Devuelve
-- `nothing`. Escribe `target_pixels.csv`, `frame_status.csv` (en cada instante: ángulo
-  Sol-boresight, si la cámara está deslumbrada, si la Tierra está en la imagen, qué fracción
-  ocupa y qué fracción de la imagen es Tierra de día), los PNG (si se piden) y
-  `star_pixels.csv` (si `star_csv_flag`; con actitud variable lleva además
-  las columnas `t_s` e `image_name`).
-
-# Excepciones
-- `ErrorException`: si `C_ci` o `sun_dir` no tienen un valor por instante de la trayectoria.
+- `C_ci`: DCM ECI -> cámara de este observador, C_cb · C_bi; una por instante.
+- `sun_dir`: dirección unitaria del Sol en ECI, una por instante.
+- `output_path`: carpeta de resultados; la del observador se crea dentro (`?observer_results_dir`).
+- `config`: bloque `camera_config` ya leído.
+- `noise_rngs`: generadores aleatorios de este observador (medidas LOS e imagen).
 """
 function camera_sim!(data::Dict{Symbol,TrajectoryData}, los_measurements::Dict{Symbol, Dict{Symbol, Vector{LOSMeasurement}}}, photometry_data::Dict{Tuple{Symbol,Symbol},NamedTuple},
     C_ci::AbstractVector, sun_dir::AbstractVector, observer_name::Symbol, target_names::Vector{Symbol}, output_path, config,
     noise_rngs::NoiseRNGs)
 
+    # --- Preparación: trayectorias, carpetas y lo que no cambia entre instantes ---
     observer_traj = data[observer_name]
     target_trajs = [data[name] for name in target_names]
     check_time_steps(observer_name, observer_traj, C_ci, sun_dir)
@@ -114,20 +103,24 @@ function camera_sim!(data::Dict{Symbol,TrajectoryData}, los_measurements::Dict{S
     coverage_rays = earth_coverage_rays(config.intrinsics)   # solo dependen de la cámara: se calculan una vez
     pixel_rays = nothing                                     # se calculan la primera vez que se pinta la Tierra
 
-    # --- Bucle temporal: Sol y Tierra -> estrellas -> RSOs (medidas, píxeles, PSF) -> ruido y PNG ---
+    # --- Bucle temporal ---
     for i in eachindex(observer_traj.r)
+        # 1. Condiciones del instante: Sol y Tierra
         C, r_obs, t = C_ci[i], observer_traj.r[i], observer_traj.t[i]
         image_name = frame_name(i, t)
         status = frame_conditions(C, r_obs, sun_dir[i], config, coverage_rays)
         push!(tables.frame_status, (image_name = image_name, t_s = Float64(t), status...))
         status.is_sun_blinded && continue          # cámara deslumbrada: sin imagen ni medidas
 
+        # 2. Estrellas y RSOs que se ven, medidas y píxeles
         star_field = frame_star_field!(tables.star_catalog, sky, C, r_obs, t, image_name, config)
         detected_targets, targets_in_fov, target_pixels = targets_in_view(target_names, target_trajs, photometry_data, observer_name, r_obs, i, C, config)
         measured_targets = config.ignore_fov_for_measurements_flag ? detected_targets : targets_in_fov
         add_los_measurements!(noise_rngs.los, observer_measurements, measured_targets, t, config.los_sigma_arcsec, config.navigation_error_flag)
         log_target_pixels!(tables.target_pixel_table, observer_name, targets_in_fov, target_pixels, t, image_name)
 
+        # 3. Imagen: estrellas y fondo, Tierra, RSOs y ruido. El orden no cambia la suma, pero el
+        #    ruido va al final porque depende de la luz total de cada píxel
         config.image_generation_flag || continue
         start_frame!(sky, star_field, config)
         if status.is_earth_in_view
@@ -172,25 +165,17 @@ end
 """
     frame_conditions(C_ci, r_obs, u_sun, config, coverage_rays) -> NamedTuple
 
-Condiciones de observación de un instante, las de `frame_status.csv`: ángulo entre el Sol y
-el eje óptico, si la cámara está deslumbrada (ángulo menor que `config.sun_exclusion_deg`)
-y la Tierra en la imagen (`earth_coverage`).
-
-Por qué existe: separa del bucle de `camera_sim!` la decisión de observar o no y lo que se
-registra de cada instante.
+Condiciones de observación de un instante, las de `frame_status.csv`: ángulo entre el Sol y el
+eje óptico, si la cámara está deslumbrada (ángulo menor que `config.sun_exclusion_deg`) y
+cuánto ocupa la Tierra en la imagen (`earth_coverage`).
 
 # Argumentos
-- `C_ci::AbstractMatrix`: DCM ECI -> cámara en este instante.
-- `r_obs::SVector{3,Float64}`: posición del observador en ECI (km).
-- `u_sun::SVector{3,Float64}`: dirección unitaria del Sol en ECI.
-- `config`: `camera_config` (usa `sun_exclusion_deg` e `intrinsics`).
+- `C_ci`: DCM ECI -> cámara; `r_obs`: posición del observador en ECI (km).
+- `u_sun`: dirección unitaria del Sol en ECI.
 - `coverage_rays`: salida de `earth_coverage_rays`.
 
 # Devuelve
 - `(sun_angle_deg, is_sun_blinded, is_earth_in_view, earth_fraction, earth_daylight_fraction)`.
-
-# Excepciones
-- Ninguna.
 """
 function frame_conditions(C_ci::AbstractMatrix, r_obs::SVector{3,Float64}, u_sun::SVector{3,Float64}, config, coverage_rays)
     θ_sun = sun_boresight_angle_deg(C_ci, u_sun)

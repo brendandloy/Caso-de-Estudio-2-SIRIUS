@@ -31,20 +31,9 @@ const OFFSET_KEYS = ("dSMA", "dECC", "dINC", "dRAAN", "dAOP", "dM")
 """
     element_offsets_layout(chief, layout, ctx) -> Vector{Dict{String,Any}}
 
-Genera un miembro por cada entrada de `offsets`, sumando los desplazamientos a
-los elementos del jefe.
-
-# Argumentos
-- `chief::AbstractDict`: elementos keplerianos del jefe (de `build_orbit`).
-- `layout::AbstractDict`: bloque `layout` con la lista `offsets`.
-- `ctx`: contexto del Builder.
-
-# Devuelve
-- `Vector` de diccionarios de elementos, uno por offset y en el mismo orden.
-
-# Excepciones
-- `ErrorException`: si falta `offsets`, está vacía o aparece una clave no admitida.
-- `ErrorException`: si la excentricidad resultante sale de [0, 1).
+Un miembro por cada entrada de `offsets`, en el mismo orden: los elementos del jefe más esos
+desplazamientos (claves y unidades en la cabecera del archivo). Da error si la lista falta o está
+vacía, o si la excentricidad resultante sale de [0, 1).
 
 # Ejemplo
 ```julia

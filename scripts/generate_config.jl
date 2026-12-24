@@ -22,28 +22,14 @@ const ROOT = normpath(joinpath(@__DIR__, ".."))
 """
     run_generator(args=ARGS) -> String
 
-Genera el JSON de escenario a partir de los argumentos de línea de comandos.
-
-Por qué existe: separa la lógica de los argumentos del `include`, de modo que se
-puede llamar también desde el REPL sin lanzar el script entero.
-
-# Argumentos
-- `args`: `[spec.json [salida.json]]`. Sin argumentos usa la spec de ejemplo;
-  sin salida escribe `output/<nombre de la spec>/run_config.json`, el mismo que `main.jl`.
-
-# Devuelve
-- `String`: la ruta del JSON generado.
-
-# Excepciones
-- `ErrorException`: si la spec no existe o no es válida (ver `Scenario.generate_config_file`).
+Genera el JSON completo a partir de los argumentos `[spec.json [salida.json]]` y devuelve su
+ruta. Sin argumentos usa la spec de ejemplo; sin salida escribe
+`output/<nombre de la spec>/run_config.json`, el mismo que `main.jl`. También se puede llamar
+desde el REPL.
 
 # Ejemplo
 ```julia
-run_generator(["config/specs/ejemplo_sso_geo.json"])
-# escribe output/ejemplo_sso_geo/run_config.json
-
 run_generator(["config/specs/ejemplo_sso_geo.json", "config/mi_escenario.json"])
-# escribe config/mi_escenario.json
 ```
 """
 function run_generator(args = ARGS)

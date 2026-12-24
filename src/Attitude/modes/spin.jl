@@ -11,13 +11,13 @@
 # - "w_deg_s": módulo de ω (°/s). Con 0 el objeto no gira y "w_dir" puede omitirse.
 # - "w_dir":   eje de giro en ejes cuerpo (se normaliza).
 # - "q" o "euler_deg" + "sequence" (opcional): actitud inicial del cuerpo respecto a ECI,
-#   en las convenciones del T6. Sin ella, los ejes cuerpo coinciden con ECI en t = 0.
+#   en las convenciones de Quaternions.jl. Sin ella, los ejes cuerpo coinciden con ECI en t = 0.
 #
-# Modelo: se propaga el cuaternión con la ecuación cinemática del T6 (diap. 49),
-# q̇ = ½ Ω(ω_b) q, con RK4 entre cada par de instantes de salida, en subpasos de como
-# mucho ATTITUDE_MAX_STEP_DEG y renormalizando tras cada uno (quat_step). Con ω_b = ω ê
-# constante la solución exacta es C_ib(t) = C_ib(0) · R(ê, ω t); el RK4 la reproduce con
-# un error ≈ 3e-10 rad por vuelta. La DCM cuerpo -> ECI de cada instante es C(q)ᵀ.
+# Modelo: se propaga el cuaternión con q̇ = ½ Ω(ω_b) q (Porras, Attitude Kinematics, diap. 49)
+# y RK4 entre cada par de instantes de salida, en subpasos de como mucho ATTITUDE_MAX_STEP_DEG
+# y renormalizando tras cada uno (quat_step). Con ω_b = ω ê constante la solución exacta es
+# C_ib(t) = C_ib(0) · R(ê, ω t); el RK4 la reproduce con un error ≈ 3e-10 rad por vuelta. La
+# DCM cuerpo -> ECI de cada instante es C(q)ᵀ.
 # No se modela la inercia: el giro solo es dinámicamente consistente si ê es un eje
 # principal de inercia (hipótesis aceptada con el tutor: los objetos se ven como puntos).
 #
@@ -46,23 +46,9 @@ const SPIN_KEYS = ("type", "w_deg_s", "w_dir", "q", "euler_deg", "sequence")
 """
     parse_spin(block, name) -> SpinSpec
 
-Lee y valida un bloque `attitude` de tipo `spin`.
-
-# Argumentos
-- `block::Dict{String,Any}`: bloque `attitude`.
-- `name::AbstractString`: miembro que lo usa (p. ej. `"Target 'target'"`), para los mensajes de error.
-
-# Devuelve
-- `SpinSpec`.
-
-# Excepciones
-- `ErrorException`: si hay claves no admitidas, falta `w_deg_s`, falta `w_dir` con
-  `w_deg_s ≠ 0`, `w_dir` tiene norma cero o la actitud inicial no es válida.
-
-# Ejemplo
-```julia
-parse_spin(Dict{String,Any}("type" => "spin", "w_deg_s" => 2, "w_dir" => [0, 0, 1]), "target")
-```
+Lee y valida un bloque `attitude` de tipo `spin`. Da error si hay claves no admitidas, falta
+`w_deg_s`, falta `w_dir` con `w_deg_s ≠ 0`, `w_dir` tiene norma cero o la actitud inicial no es
+válida. `name` identifica al miembro (`"Target 'target'"`).
 """
 function parse_spin(block::Dict{String,Any}, name::AbstractString)
     who = "$name (attitude 'spin')"
@@ -88,23 +74,11 @@ end
 """
     initial_quaternion(block, C_bi0, who) -> SVector{4,Float64}
 
-Cuaternión inicial del modo `spin`: el `q` del bloque tal cual (normalizado), o el de la
-DCM (`dcm_to_quat`) si la actitud se dio con ángulos de Euler. Sin actitud inicial, la
-identidad (ejes cuerpo = ECI).
+Cuaternión inicial del modo `spin` (C_bi, escalar primero): el `q` del bloque normalizado, el
+de la DCM `C_bi0` si la actitud se dio con ángulos de Euler, o la identidad si no se dio
+(ejes cuerpo = ECI).
 
-Por qué existe: el `q` del usuario no se convierte a DCM y de vuelta, así se conserva el
-signo que escribió.
-
-# Argumentos
-- `block::Dict{String,Any}`: bloque `attitude` (ya validado por `parse_orientation`).
-- `C_bi0`: DCM C_bi inicial, o `nothing` si no se dio.
-- `who::AbstractString`: miembro y modo, para los mensajes de error.
-
-# Devuelve
-- `SVector{4,Float64}` unitario (C_bi, escalar primero).
-
-# Excepciones
-- Ninguna.
+El `q` del usuario no pasa a DCM y de vuelta, así se conserva el signo que escribió.
 """
 function initial_quaternion(block::Dict{String,Any}, C_bi0, who::AbstractString)
     C_bi0 === nothing && return SVector(1.0, 0.0, 0.0, 0.0)
@@ -118,24 +92,14 @@ end
 """
     spin_history(q0, axis_b, w_rad_s, t) -> Vector{SMatrix{3,3,Float64,9}}
 
-Historia de la DCM cuerpo -> ECI de un cuerpo que gira con ω constante en ejes
-cuerpo, propagando el cuaternión entre instantes con `quat_step` (RK4 con subpasos)
-y `DCM_b2i(t_k) = C(q_k)ᵀ`.
-
-Por qué existe: la comparten los modos `spin` y `random` (este último solo
-sortea las condiciones iniciales).
+Historia de la DCM cuerpo -> ECI de un cuerpo que gira con ω constante en ejes cuerpo:
+propaga el cuaternión entre instantes con `quat_step` y `DCM_b2i(t_k) = C(q_k)ᵀ`. La comparten
+los modos `spin` y `random`.
 
 # Argumentos
-- `q0::SVector{4,Float64}`: actitud en el primer instante (cuaternión de C_bi).
-- `axis_b::SVector{3,Float64}`: eje de giro unitario en ejes cuerpo.
-- `w_rad_s::Real`: módulo de ω (rad/s).
-- `t::AbstractVector`: instantes (s); admite pasos no uniformes.
-
-# Devuelve
-- `Vector{SMatrix{3,3,Float64,9}}` con una DCM cuerpo -> ECI por instante.
-
-# Excepciones
-- Ninguna.
+- `q0`: actitud en el primer instante (cuaternión de C_bi).
+- `axis_b`: eje de giro unitario en ejes cuerpo; `w_rad_s`: módulo de ω (rad/s).
+- `t`: instantes (s); admite pasos no uniformes.
 
 # Ejemplo
 ```julia
@@ -160,19 +124,7 @@ end
 """
     compute_attitude(spec::SpinSpec, traj, sun_dir) -> AttitudeData
 
-Actitud del modo `spin` en los instantes de la trayectoria. No usa ni la
-órbita ni el Sol.
-
-# Argumentos
-- `spec::SpinSpec`: parámetros del modo.
-- `traj::TrajectoryData`: trayectoria del objetivo (solo se usan los tiempos).
-- `sun_dir::AbstractVector`: dirección del Sol (no se usa).
-
-# Devuelve
-- `AttitudeData`.
-
-# Excepciones
-- Ninguna.
+Actitud del modo `spin` en los instantes de la trayectoria. No usa ni la órbita ni el Sol.
 """
 function compute_attitude(spec::SpinSpec, traj::TrajectoryData, sun_dir::AbstractVector)
     return AttitudeData(spin_history(spec.q0, spec.axis_b, spec.w_rad_s, traj.t))

@@ -22,31 +22,15 @@
 """
     lvlh_to_elements(chief, rho, rho_dot, ctx) -> Dict{String,Any}
 
-Convierte un estado relativo en el sistema LVLH del chief en los elementos
-keplerianos del satélite correspondiente.
+Elementos keplerianos (km y grados) de un satélite a partir de su posición `rho` (km) y velocidad
+`rho_dot` (km/s) relativas en el sistema LVLH del chief, cuyos elementos son `chief`.
 
-Pasos: base LVLH `[x̂ ŷ ẑ]` con `x̂ = r/|r|`, `ẑ = h/|h|`, `ŷ = ẑ × x̂`; posición
-inercial `r_c + Q·ρ`; velocidad inercial `v_c + Q·ρ̇ + ω × (Q·ρ)`, donde
-`ω = h/|r|²` es la velocidad angular del sistema LVLH. El término `ω × ρ` es
-necesario porque ρ̇ se mide en ejes que giran con el chief.
+Pasos: base LVLH `[x̂ ŷ ẑ]` con `x̂ = r/|r|`, `ẑ = h/|h|`, `ŷ = ẑ × x̂`; posición inercial
+`r_c + Q·ρ`; velocidad inercial `v_c + Q·ρ̇ + ω × (Q·ρ)`, donde `ω = h/|r|²` es la velocidad
+angular del sistema LVLH. El término `ω × ρ` es necesario porque ρ̇ se mide en ejes que giran con
+el chief.
 
-# Argumentos
-- `chief::AbstractDict`: elementos keplerianos del chief (de `build_orbit`).
-- `rho::AbstractVector`: posición relativa `[x, y, z]` (km) en LVLH.
-- `rho_dot::AbstractVector`: velocidad relativa `[ẋ, ẏ, ż]` (km/s) medida en LVLH.
-- `ctx`: contexto del Builder (usa `ctx.mu`).
-
-# Devuelve
-- `Dict{String,Any}` con `SMA, ECC, INC, RAAN, AOP, TA` (km y grados).
-
-# Excepciones
-- `ErrorException`: si el estado resultante no es una órbita ligada.
-
-# Ejemplo
-```julia
-chief = Dict("SMA" => 7000.0, "ECC" => 0.0, "INC" => 90.0, "RAAN" => 0.0, "AOP" => 0.0, "TA" => 0.0)
-lvlh_to_elements(chief, [0.0, 1.0, 0.0], [0.0, 0.0, 0.0], ctx)      # 1 km por delante: AOP + TA ≈ 0.0082 grados, SMA ≈ 7000.0003 km
-```
+Da error si la órbita resultante no está ligada.
 """
 function lvlh_to_elements(chief::AbstractDict, rho::AbstractVector, rho_dot::AbstractVector, ctx)
     chief_state = kepler_to_cartesian(chief)
@@ -69,32 +53,12 @@ end
 """
     cw_members(chief, states, layout, ctx; who) -> Vector{Dict{String,Any}}
 
-Convierte una lista de estados relativos LVLH en miembros de la formación y
-avisa si las hipótesis de CW no se cumplen. Si `layout` contiene
-`"include_chief": true`, el chief se añade como primer miembro.
+Convierte una lista de estados relativos LVLH, `[x, y, z, ẋ, ẏ, ż]` (km y km/s), en miembros de la
+formación, y avisa si las hipótesis de CW no se cumplen. Con `"include_chief": true` en `layout`,
+el chief va como primer miembro.
 
-Por qué existe: las tres disposiciones CW (cw_state, cw_ellipse, pco) solo
-difieren en cómo generan los estados; el resto es común y vive aquí.
-
-# Argumentos
-- `chief::AbstractDict`: elementos keplerianos del chief.
-- `states::AbstractVector`: lista de vectores `[x, y, z, ẋ, ẏ, ż]` (km y km/s).
-- `layout::AbstractDict`: bloque `layout` (se lee `include_chief`).
-- `ctx`: contexto del Builder.
-- `who::AbstractString`: nombre de la disposición, para los mensajes.
-
-# Devuelve
-- `Vector` de diccionarios de elementos (el chief primero si `include_chief`).
-
-# Excepciones
-- `ErrorException`: si `include_chief` no es `true` o `false`.
-- `ErrorException`: si algún estado no produce una órbita ligada.
-
-# Ejemplo
-```julia
-states = [[0.0, 1.0, 0.0, 0.0, 0.0, 0.0]]
-cw_members(chief, states, Dict("include_chief" => true), ctx; who = "cw_state")   # [chief, deputy]
-```
+Es la parte común de las tres disposiciones CW (cw_state, cw_ellipse, pco), que solo difieren en
+cómo generan los estados. `who` es el nombre de la disposición, para los mensajes.
 """
 function cw_members(chief::AbstractDict, states::AbstractVector, layout::AbstractDict, ctx;
                     who::AbstractString)

@@ -1,5 +1,21 @@
 module Propagator
 
+# =============================================================================
+# Módulo Propagator
+#
+# Propagación de las órbitas con gravedad central y armónicos del campo terrestre hasta grado y
+# orden 4 (EGM2008). Integra en ECI con el método Vern9 de paso adaptativo. No incluye arrastre
+# atmosférico, presión de radiación solar ni la atracción del Sol y la Luna.
+#
+# Funciones:
+#   propagate                   : trayectorias de todos los objetos (propagate_object, una)
+#   accel_earth_perturbations   : aceleración de los armónicos (harmonic_functions, harmonic_acceleration)
+#   load_gravity_coefficients   : coeficientes C_nm y S_nm sin normalizar
+#
+# Dependencias: Constants, Parameters (tolerancias y pasos del integrador), Transformations
+# (rotación terrestre), Types y DifferentialEquations.
+# =============================================================================
+
 export propagate
 export load_gravity_coefficients, accel_earth_perturbations  # también los usa SIRIUS_Estimation (dinámica del filtro)
 
@@ -14,11 +30,15 @@ using StaticArrays
 using LinearAlgebra
 using Dates
 
-#------------------------------------FUNCTIONS----------------------------------------------
+"""
+    load_gravity_coefficients() -> (C, S)
 
+Coeficientes C_nm y S_nm del campo gravitatorio terrestre (EGM2008) hasta grado y orden 4, sin
+normalizar. El índice empieza en 1: C_nm está en `C[n+1, m+1]`.
+"""
 function load_gravity_coefficients()
 
-    # Coeficientes EGM2008 desnormalizados hasta grado/orden 4
+    # Tablas de 5 × 5: grado y orden de 0 a 4
     C = zeros(5, 5)
     S = zeros(5, 5)
 
@@ -60,27 +80,19 @@ end
 """
     accel_earth_perturbations(r_eci, t, C, S, θ₀; Nmax=size(C, 1) - 1) -> SVector{3,Float64}
 
-Aceleración perturbadora del campo gravitatorio terrestre (armónicos de grado
-2 a `Nmax`, sin el término central μ/r²) en ECI, con la recursión de V_nm y W_nm
-de Montenbruck & Gill (2000), ec. (3.27)–(3.33). Se rota r a ECEF con el ángulo
-de rotación terrestre, se evalúa allí y se vuelve a ECI.
+Aceleración perturbadora (km/s², ECI) del campo gravitatorio terrestre: armónicos de grado 2 a
+`Nmax`, sin el término central μ/r² (Montenbruck y Gill, 2000, ec. 3.27–3.33). Es la parte no
+kepleriana de la dinámica que integra `propagate`.
 
-Por qué existe: es la parte no kepleriana de la dinámica que integra `propagate`
-(J2, J3, J4 y teserales hasta grado 4).
+La posición se rota a ECEF con el ángulo de rotación terrestre, se evalúa allí y se vuelve a
+ECI.
 
 # Argumentos
-- `r_eci::SVector{3,Float64}`: posición en ECI (km).
-- `t::Float64`: tiempo desde la época inicial (s).
-- `C`, `S`: coeficientes no normalizados, índice `[n+1, m+1]` (ver `load_gravity_coefficients`).
+- `r_eci`: posición en ECI (km); `t`: tiempo desde la época inicial (s).
+- `C`, `S`: coeficientes no normalizados, índice `[n+1, m+1]` (`load_gravity_coefficients`).
 - `θ₀`: ángulo de rotación terrestre en la época inicial (rad, `initial_earth_rotation_angle`).
-- `Nmax::Int`: grado máximo; por defecto, el de la tabla `C`, `S` (4 con `load_gravity_coefficients`).
-  Si se añaden coeficientes de más grado, se usan sin cambiar nada más.
-
-# Devuelve
-- `SVector{3,Float64}`: aceleración en ECI (km/s²).
-
-# Excepciones
-- `BoundsError`: si se pasa un `Nmax` mayor que el grado de los coeficientes.
+- `Nmax`: grado máximo; por defecto, el de la tabla `C`, `S`. Si se añaden coeficientes de más
+  grado, se usan sin cambiar nada más.
 """
 function accel_earth_perturbations(r_eci::SVector{3,Float64}, t::Float64, C, S, θ₀; Nmax::Int = size(C, 1) - 1)
     U = elementary_dcm(3, earth_rotation_angle(θ₀, t))   # ECI -> ECEF

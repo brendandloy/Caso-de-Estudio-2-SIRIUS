@@ -30,34 +30,14 @@
 """
     sma_ecc_from_altitudes(p, ctx; who) -> Tuple{Float64,Float64}
 
-Obtiene semieje mayor (km) y excentricidad a partir de alturas sobre `ctx.R`.
-Admite dos formas excluyentes:
+Semieje mayor (km) y excentricidad a partir de alturas (km) sobre `ctx.R`, con dos formas
+excluyentes que comparten las órbitas LEO y SSO:
+
 - `altitude_km`: órbita circular, `SMA = R + h`, `ECC = 0`.
 - `perigee_km` + `apogee_km`: `SMA = R + (hp+ha)/2`, `ECC = (ha-hp)/(ha+hp+2R)`.
 
-Por qué existe: `leo` y `sso` definen el tamaño de la órbita igual; así la
-conversión está escrita una sola vez.
-
-# Argumentos
-- `p::AbstractDict`: bloque `orbit` de la spec.
-- `ctx`: contexto del Builder (usa `ctx.R`, radio terrestre en km).
-- `who::AbstractString`: nombre del tipo de órbita, para los mensajes de error.
-
-# Devuelve
-- `Tuple{Float64,Float64}`: `(sma_km, ecc)`.
-
-# Excepciones
-- `ErrorException`: si se mezclan ambas formas o falta alguna clave.
-- `ErrorException`: si `apogee_km < perigee_km`.
-
-# Ejemplo
-```julia
-sma_ecc_from_altitudes(Dict("altitude_km" => 600.0), ctx; who = "LEO")
-# (6978.1363, 0.0)
-
-sma_ecc_from_altitudes(Dict("perigee_km" => 614.8637, "apogee_km" => 628.8637), ctx; who = "LEO")
-# (7000.0, 0.001)
-```
+Da error si se mezclan las dos, falta alguna clave o `apogee_km < perigee_km`. `who` es el tipo de
+órbita, para el mensaje.
 """
 function sma_ecc_from_altitudes(p::AbstractDict, ctx; who::AbstractString)
     has_alt = haskey(p, "altitude_km")
@@ -86,27 +66,12 @@ argument_of_perigee(p::AbstractDict, ecc::Real) = ecc > 0 ? get_required(p, "AOP
 """
     parse_ltan(x) -> Float64
 
-Convierte una hora local del nodo ascendente (LTAN) a horas decimales.
-Acepta un número (`10.5`) o un texto `"HH:MM"` / `"HH:MM:SS"`.
-
-Por qué existe: en la spec es más cómodo escribir `"10:30"` que `10.5`, pero los
-cálculos necesitan horas decimales.
-
-# Argumentos
-- `x`: LTAN como número de horas o como texto.
-
-# Devuelve
-- `Float64`: horas en el intervalo [0, 24).
-
-# Excepciones
-- `ErrorException`: si el texto no tiene formato válido o el valor queda fuera de [0, 24).
+Convierte una hora local del nodo ascendente (LTAN) a horas decimales, en [0, 24). Acepta un
+número (`10.5`) o un texto `"HH:MM"` / `"HH:MM:SS"`; con otro formato o fuera de rango da error.
 
 # Ejemplo
 ```julia
-parse_ltan("10:30")       # 10.5
 parse_ltan("10:30:36")    # 10.51
-parse_ltan(14.25)         # 14.25
-parse_ltan("25:00")       # error: LTAN must be in [0, 24) h (got 25.0).
 ```
 """
 function parse_ltan(x)::Float64
@@ -140,32 +105,21 @@ era_deg(epoch::DateTime)::Float64 = rad2deg(initial_earth_rotation_angle(datetim
 """
     sso_inclination_deg(sma, ecc, ctx) -> Float64
 
-Inclinación (deg) para que el plano orbital preceda a la velocidad media de
-la Tierra alrededor del Sol. Usa la precesión nodal por J2:
+Inclinación (°) para que el plano orbital preceda a la velocidad media de la Tierra alrededor del
+Sol, con `sma` en km. Usa la precesión nodal por J2:
 
     Ω̇ = -3/2 · J2 · (R/p)² · n · cos(i)   con   Ω̇ = 2π / año trópico
 
-y despeja `cos(i) = -2Ω̇ / (3 J2 (R/p)² n)`, con `p = a(1-e²)` y `n = √(μ/a³)`.
-Es una fórmula de primer orden en J2; la diferencia con elementos osculadores
-es de décimas de grado y no afecta a la simulación.
+y despeja `cos(i) = -2Ω̇ / (3 J2 (R/p)² n)`, con `p = a(1-e²)` y `n = √(μ/a³)`. Es una fórmula de
+primer orden en J2; la diferencia con elementos osculadores es de décimas de grado y no afecta a
+la simulación.
 
-# Argumentos
-- `sma::Real`: semieje mayor en km.
-- `ecc::Real`: excentricidad.
-- `ctx`: contexto del Builder (usa `ctx.mu` y `ctx.R`).
-
-# Devuelve
-- `Float64`: inclinación en grados (> 90°, órbita retrógrada).
-
-# Excepciones
-- `ErrorException`: si `|cos(i)| > 1`, es decir, no existe SSO con esa altura y excentricidad
-  (para órbita circular el límite está en torno a 5970 km de altitud).
+Sale mayor de 90° (órbita retrógrada). Da error si `|cos(i)| > 1`, es decir, si no existe una SSO
+con esa altura y excentricidad (en circular, por encima de unos 5970 km de altitud).
 
 # Ejemplo
 ```julia
 sso_inclination_deg(ctx.R + 600, 0.0, ctx)      # ≈ 97.79
-sso_inclination_deg(ctx.R + 700, 0.0, ctx)      # ≈ 98.19
-sso_inclination_deg(ctx.R + 7000, 0.0, ctx)     # error: No sun-synchronous orbit exists ...
 ```
 """
 function sso_inclination_deg(sma::Real, ecc::Real, ctx)::Float64
@@ -183,24 +137,12 @@ end
 """
     raan_from_ltan(ltan_h, epoch) -> Float64
 
-RAAN (deg) cuyo nodo ascendente tiene hora solar media local `ltan_h` en `epoch`.
-La longitud este del nodo es `λ = 15°·(LTAN − UT)`, y su ascensión recta es
-`RAAN = ERA + λ`. La LTAN es hora solar MEDIA: el Sol verdadero (el que usa
-SPICE para la iluminación) difiere de ella según la ecuación del tiempo, hasta
-unos ±16 min en LTAN (≈ ±4° en RAAN) según la fecha.
+RAAN (°, en [0, 360)) cuyo nodo ascendente tiene hora solar media local `ltan_h` (horas) en
+`epoch` (UTC). La longitud este del nodo es `λ = 15°·(LTAN − UT)`, y su ascensión recta,
+`RAAN = ERA + λ`.
 
-Por qué existe: en una SSO el parámetro con sentido físico es la hora local a la
-que cruza el ecuador (LTAN), no el RAAN; esta función hace la traducción.
-
-# Argumentos
-- `ltan_h::Real`: LTAN en horas decimales (ver `parse_ltan`).
-- `epoch::DateTime`: época inicial del escenario (UTC).
-
-# Devuelve
-- `Float64`: RAAN en grados [0, 360).
-
-# Excepciones
-- Ninguna.
+La LTAN es hora solar media: el Sol verdadero (el que usa SPICE para la iluminación) difiere de
+ella según la ecuación del tiempo, hasta unos ±16 min en LTAN (≈ ±4° en RAAN) según la fecha.
 
 # Ejemplo
 ```julia
@@ -215,26 +157,15 @@ end
 """
     true_to_mean_anomaly_deg(ta_deg, ecc) -> Float64
 
-Convierte anomalía verdadera en anomalía media (deg), pasando por la excéntrica:
-`tan(E/2) = sqrt((1-e)/(1+e))·tan(ν/2)` y `M = E - e·sin(E)`.
+Convierte anomalía verdadera en anomalía media (°, en [0, 360)), pasando por la excéntrica:
+`tan(E/2) = sqrt((1-e)/(1+e))·tan(ν/2)` y `M = E - e·sin(E)`, con `ecc` en [0, 1).
 
-Por qué existe: la anomalía media crece linealmente con el tiempo, así que es la
-variable correcta para separar miembros de una formación (misma órbita, distinto
-instante) sin que la excentricidad distorsione el espaciado.
-
-# Argumentos
-- `ta_deg::Real`: anomalía verdadera en grados.
-- `ecc::Real`: excentricidad, en [0, 1).
-
-# Devuelve
-- `Float64`: anomalía media en grados, en [0, 360).
-
-# Excepciones
-- Ninguna (con `ecc` fuera de [0, 1) el resultado no tiene sentido físico).
+La anomalía media crece linealmente con el tiempo, así que es la variable correcta para separar
+miembros de una formación (misma órbita, distinto instante) sin que la excentricidad distorsione
+el espaciado.
 
 # Ejemplo
 ```julia
-true_to_mean_anomaly_deg(90.0, 0.0)       # 90.0 (en una órbita circular M = ν)
 true_to_mean_anomaly_deg(90.0, 0.2)       # ≈ 67.24
 ```
 """
@@ -248,25 +179,9 @@ end
 """
     mean_to_true_anomaly_deg(m_deg, ecc) -> Float64
 
-Convierte anomalía media en verdadera (deg). Resuelve la ecuación de Kepler
-`M = E - e·sin(E)` por Newton-Raphson y después `ν = 2·atan(...)`.
-
-# Argumentos
-- `m_deg::Real`: anomalía media en grados (cualquier valor, se reduce a [0, 360)).
-- `ecc::Real`: excentricidad, en [0, 1).
-
-# Devuelve
-- `Float64`: anomalía verdadera en grados, en [0, 360).
-
-# Excepciones
-- `ErrorException`: si `ecc` no está en [0, 1).
-- `ErrorException`: si Newton no converge (no debería ocurrir con `ecc < 1`).
-
-# Ejemplo
-```julia
-mean_to_true_anomaly_deg(90.0, 0.0)       # 90.0
-mean_to_true_anomaly_deg(67.2354, 0.2)    # ≈ 90.0 (inversa de true_to_mean_anomaly_deg)
-```
+Convierte anomalía media en verdadera (°, en [0, 360)), la inversa de `true_to_mean_anomaly_deg`.
+Resuelve la ecuación de Kepler `M = E - e·sin(E)` por Newton-Raphson. Da error si `ecc` no está en
+[0, 1) o si Newton no converge.
 """
 function mean_to_true_anomaly_deg(m_deg::Real, ecc::Real)::Float64
     0 <= ecc < 1 || error("mean_to_true_anomaly_deg: eccentricity $ecc must be in [0, 1).")
@@ -288,30 +203,14 @@ end
 """
     cartesian_to_kepler(r, v, mu) -> Dict{String,Any}
 
-Convierte posición y velocidad inerciales en elementos keplerianos (km y grados).
-Es la inversa de `Transformations.kepler_to_cartesian`.
+Elementos keplerianos (km y grados, ángulos en [0, 360)) de una posición (km) y una velocidad
+(km/s) inerciales, con `mu` en km³/s². Es la inversa de `kepler_to_cartesian` y resuelve los casos
+singulares con sus mismas convenciones:
 
-Casos singulares (se resuelven con las mismas convenciones que `kepler_to_cartesian`):
-- órbita circular (`ECC < 1e-10`): `AOP = 0` y `TA` es el argumento de latitud.
-- órbita ecuatorial: `RAAN = 0` y los ángulos se miden desde el eje x inercial.
+- Órbita circular (`ECC < 1e-10`): `AOP = 0` y `TA` es el argumento de latitud.
+- Órbita ecuatorial: `RAAN = 0` y los ángulos se miden desde el eje x inercial.
 
-# Argumentos
-- `r::AbstractVector`: posición inercial (km).
-- `v::AbstractVector`: velocidad inercial (km/s).
-- `mu::Real`: parámetro gravitacional (km³/s²).
-
-# Devuelve
-- `Dict{String,Any}` con `SMA, ECC, INC, RAAN, AOP, TA`; los ángulos en [0, 360).
-
-# Excepciones
-- `ErrorException`: si el momento angular es nulo (movimiento rectilíneo).
-- `ErrorException`: si la órbita no está ligada (energía >= 0).
-
-# Ejemplo
-```julia
-s = kepler_to_cartesian(el)
-cartesian_to_kepler(r, v, 398600.4415)      # recupera `el` (error numérico ~1e-12)
-```
+Da error si el momento angular es nulo o la órbita no está ligada (energía ≥ 0).
 """
 function cartesian_to_kepler(r::AbstractVector, v::AbstractVector, mu::Real)
     r_norm = norm(r)
@@ -320,10 +219,12 @@ function cartesian_to_kepler(r::AbstractVector, v::AbstractVector, mu::Real)
     h_norm > 0 || error("cartesian_to_kepler: zero angular momentum (rectilinear motion).")
     ĥ = h / h_norm
 
+    # Semieje mayor, de la energía
     energy = dot(v, v) / 2 - mu / r_norm
     energy < 0 || error("cartesian_to_kepler: orbit is not bound (energy >= 0).")
     a = -mu / (2 * energy)
 
+    # Forma e inclinación
     ecc_vec = cross(v, h) / mu - r / r_norm                     # vector excentricidad
     e = norm(ecc_vec)
     inc = acos(clamp(ĥ[3], -1.0, 1.0))
@@ -339,6 +240,7 @@ function cartesian_to_kepler(r::AbstractVector, v::AbstractVector, mu::Real)
     # Ángulo de un vector dentro del plano orbital, medido desde xref
     ang(w) = atan(dot(w, yref), dot(w, xref))
 
+    # En una órbita circular no hay perigeo: la posición se mide desde el nodo
     is_circular = e < 1e-10
     aop = is_circular ? 0.0 : ang(ecc_vec)
     ta  = is_circular ? ang(r) : ang(r) - aop

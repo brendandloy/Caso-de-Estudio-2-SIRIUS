@@ -34,23 +34,9 @@ using StaticArrays
 """
     parse_arguments(args=ARGS) -> NamedTuple
 
-Lee los argumentos de `scripts/main.jl`: la spec es obligatoria y la carpeta de
-resultados, opcional.
-
-# Argumentos
-- `args`: `[spec.json]` o `[spec.json, output_path]`.
-
-# Devuelve
-- `(spec_path, output_path)`: rutas absolutas; sin `output_path`, `nothing` (main.jl usa entonces
-  `output/<nombre de la spec>/`).
-
-# Excepciones
-- `ErrorException`: si no hay argumentos o hay más de dos (el mensaje indica el uso).
-
-# Ejemplo
-```julia
-parse_arguments(["config/specs/ejemplo_leo.json"])     # output_path = nothing -> output/ejemplo_leo/
-```
+Lee los argumentos de `scripts/main.jl`, `[spec.json]` o `[spec.json, output_path]`, y devuelve
+sus rutas absolutas. Sin carpeta de resultados, `output_path` es `nothing` y main.jl usa
+`output/<nombre de la spec>/`. Da error (con el uso) si no hay argumentos o hay más de dos.
 """
 function parse_arguments(args = ARGS)
     # La spec es obligatoria: así siempre queda claro qué escenario se simula
@@ -67,28 +53,20 @@ end
 """
     load_config(path) -> NamedTuple
 
-Lee el JSON completo de un escenario (el que escribe el generador) y lo convierte
-en lo que necesita la simulación: estados iniciales en ECI, actitud, forma y
-montaje de la cámara de cada miembro, estaciones y configuración de cámara y
-fotometría. Imprime un resumen.
+Lee el JSON completo de un escenario (normalmente el `run_config.json` de unos resultados) y lo
+convierte en lo que necesita la simulación, con los tipos ya validados. Imprime un resumen.
 
-Por qué existe: es el único punto en el que el simulador lee el JSON; el resto de
-módulos trabaja con los tipos ya validados.
-
-# Argumentos
-- `path::AbstractString`: JSON completo (normalmente el `run_config.json` de unos resultados).
+Es el único punto en el que el simulador lee el JSON. Da error si algún bloque no es válido.
 
 # Devuelve
-- `NamedTuple` con los tiempos (`duration_hours`, `time_step_s`,
-  `init_epoch`), los flags, `navigation_error_type`, `camera_config`, `photometry_config`, `objects`
-  (estado inicial de cada miembro), `target_keys`, `target_attitude`, `target_shape`,
-  `observer_keys`, `observer_attitude`, `observer_mount`, `observer_position_sigma`, `observer_velocity_sigma`,
-  `noise_rngs` (`observer_noise_rngs`) y `stations_llh`.
-
-# Excepciones
-- Las de JSON3 (JSON mal formado) y las de validación de cada bloque
-  (`parse_member_attitude`, `parse_member_shape`, `parse_camera_mount`).
-- `ErrorException`: si `navigation_error_type` no es uno de `NAVIGATION_ERROR_TYPES`.
+- Tiempos y opciones: `duration_hours`, `time_step_s`, `init_epoch`, los flags y
+  `navigation_error_type`.
+- `camera_config` y `photometry_config`.
+- `objects`: estado inicial de cada miembro (ECI, km y km/s).
+- Objetivos: `target_keys`, `target_attitude`, `target_shape`.
+- Observadores: `observer_keys`, `observer_attitude`, `observer_mount`,
+  `observer_position_sigma` (km), `observer_velocity_sigma` (km/s) y `noise_rngs`.
+- `stations_llh`: estaciones de tierra.
 """
 function load_config(path::AbstractString)
 
@@ -103,25 +81,25 @@ function load_config(path::AbstractString)
         Symbol(name) => GroundStationLLH(s.lat, s.lon, s.h) for (name, s) in cfg.stations_llh)
 
     env = (
-        duration_hours         = cfg.duration_hours,
-        time_step_s = cfg.time_step_s,
-        init_epoch             = DateTime(cfg.init_epoch),
-        navigation_error_flag  = cfg.navigation_error_flag,
-        navigation_error_type  = check_navigation_error_type(cfg.navigation_error_type),
-        graphic_display_flag   = cfg.graphic_display_flag,
-        camera_config          = camera_settings(cfg),
-        photometry_config      = cfg.photometry_config,
-        objects                = objects,
-        observer_attitude           = observers.attitude,
-        observer_mount              = observers.mount,
-        observer_position_sigma          = observers.pos_sigma,
-        observer_velocity_sigma          = observers.vel_sigma,
-        observer_keys               = observers.keys,
-        noise_rngs             = observer_noise_rngs(cfg.noise_seed, observers.keys),
-        target_keys               = targets.keys,
-        target_attitude           = targets.attitude,
-        target_shape              = targets.shape,
-        stations_llh           = stations_llh
+        duration_hours          = cfg.duration_hours,
+        time_step_s             = cfg.time_step_s,
+        init_epoch              = DateTime(cfg.init_epoch),
+        navigation_error_flag   = cfg.navigation_error_flag,
+        navigation_error_type   = check_navigation_error_type(cfg.navigation_error_type),
+        graphic_display_flag    = cfg.graphic_display_flag,
+        camera_config           = camera_settings(cfg),
+        photometry_config       = cfg.photometry_config,
+        objects                 = objects,
+        observer_attitude       = observers.attitude,
+        observer_mount          = observers.mount,
+        observer_position_sigma = observers.pos_sigma,
+        observer_velocity_sigma = observers.vel_sigma,
+        observer_keys           = observers.keys,
+        noise_rngs              = observer_noise_rngs(cfg.noise_seed, observers.keys),
+        target_keys             = targets.keys,
+        target_attitude         = targets.attitude,
+        target_shape            = targets.shape,
+        stations_llh            = stations_llh
     )
     print_config_summary(env)
     return env
@@ -140,20 +118,12 @@ camera_settings(cfg) = merge(NamedTuple(cfg.camera_config), (
 """
     parse_targets!(objects, entries) -> NamedTuple
 
-Lee la sección `targets` del JSON: añade a `objects` el estado inicial de cada
-objetivo (clave `target_<nombre>`) y valida sus bloques `attitude` y `shape`.
-
-Por qué existe: separa la lectura de cada sección de `load_config`.
-
-# Argumentos
-- `objects::Dict{Symbol,State}`: estados iniciales; se modifica.
-- `entries`: sección `targets` del JSON (JSON3).
+Lee la sección `targets` del JSON: añade a `objects` el estado inicial de cada objetivo (clave
+`target_<nombre>`) y valida sus bloques `attitude` y `shape`.
 
 # Devuelve
-- `(keys, attitude, shape)`: claves en el orden del JSON y `Dict` clave -> `AttitudeSpec` / `ShapeSpec`.
-
-# Excepciones
-- Las de `parse_member_attitude` y `parse_member_shape` (bloques ausentes o no válidos).
+- `(keys, attitude, shape)`: claves en el orden del JSON y `Dict` clave -> `AttitudeSpec` /
+  `ShapeSpec`.
 """
 function parse_targets!(objects::Dict{Symbol,State}, entries)
     member_keys = Symbol[]                          # claves en el orden del JSON
@@ -173,22 +143,13 @@ end
 """
     parse_observers!(objects, entries) -> NamedTuple
 
-Lee la sección `observers` del JSON: añade a `objects` el estado inicial de cada
-observador (clave `observer_<nombre>`) y valida su actitud, el montaje de su cámara y
-sus errores de navegación.
-
-Por qué existe: separa la lectura de cada sección de `load_config`.
-
-# Argumentos
-- `objects::Dict{Symbol,State}`: estados iniciales; se modifica.
-- `entries`: sección `observers` del JSON (JSON3).
+Lee la sección `observers` del JSON: añade a `objects` el estado inicial de cada observador
+(clave `observer_<nombre>`) y valida su actitud, el montaje de su cámara y sus errores de
+navegación.
 
 # Devuelve
-- `(keys, attitude, mount, pos_sigma, vel_sigma)`: claves en el orden del JSON y
-  `Dict` clave -> `AttitudeSpec`, C_cb (cuerpo -> cámara) y σ de posición (km) y velocidad (km/s).
-
-# Excepciones
-- Las de `parse_member_attitude` y `parse_camera_mount`.
+- `(keys, attitude, mount, pos_sigma, vel_sigma)`: claves en el orden del JSON y `Dict` clave ->
+  `AttitudeSpec`, C_cb (cuerpo -> cámara) y σ de posición (km) y velocidad (km/s).
 """
 function parse_observers!(objects::Dict{Symbol,State}, entries)
     member_keys = Symbol[]                          # claves en el orden del JSON

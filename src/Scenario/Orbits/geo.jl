@@ -22,20 +22,11 @@
 """
     geo_elements(p, ctx) -> Dict{String,Any}
 
-Calcula los elementos keplerianos de un satélite geoestacionario sobre la
-longitud indicada. Con `e = 0` e `i = 0` solo importa `Ω+ω+ν`, que es la
-longitud inercial del satélite: `ERA(t0) + longitud`. Se asigna entera a `TA`.
+Elementos keplerianos (km y grados) de un satélite geoestacionario sobre la longitud
+`longitude_deg` (° este, en [-180, 360]), la única entrada del bloque.
 
-# Argumentos
-- `p::AbstractDict`: bloque `orbit`; solo admite `type` y `longitude_deg` (grados este).
-- `ctx`: contexto del Builder (usa `ctx.mu` y `ctx.epoch`).
-
-# Devuelve
-- `Dict{String,Any}` con `SMA, ECC, INC, RAAN, AOP, TA` (km y grados).
-
-# Excepciones
-- `ErrorException`: si aparece cualquier clave distinta de `type` y `longitude_deg`.
-- `ErrorException`: si falta `longitude_deg` o está fuera de [-180, 360].
+Con `e = 0` e `i = 0` solo importa `Ω+ω+ν`, que es la longitud inercial del satélite,
+`ERA(t0) + longitud`. Se asigna entera a `TA`.
 
 # Ejemplo
 ```julia

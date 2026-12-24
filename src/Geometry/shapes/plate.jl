@@ -16,17 +16,8 @@
 """
     check_plate(d, who)
 
-Comprueba que el espesor es la dimensión menor de la placa (si no, sería un prisma).
-
-# Argumentos
-- `d`: medidas (m).
-- `who::AbstractString`: texto que identifica el bloque en el mensaje de error.
-
-# Devuelve
-- `nothing`.
-
-# Excepciones
-- `ErrorException`: si `thickness_m` es mayor que `x_m` o que `y_m`.
+Comprueba que el espesor es la dimensión menor de la placa (si no, sería un prisma) y, si no lo
+es, da error. `d` son las medidas (m) y `who` identifica el bloque en el mensaje.
 """
 function check_plate(d, who::AbstractString)
     d["thickness_m"] <= min(d["x_m"], d["y_m"]) ||
@@ -37,17 +28,8 @@ end
 """
     unit_plate(rng) -> Dict{String,Float64}
 
-Medidas de la placa a escala 1: x = 1, y = 1/(x/y) con x/y uniforme en
-`PLATE_ASPECT_RANGE` y espesor uniforme en `PLATE_THICKNESS_RATIO_RANGE`.
-
-# Argumentos
-- `rng::AbstractRNG`: generador aleatorio.
-
-# Devuelve
-- `Dict` con `x_m`, `y_m`, `thickness_m`.
-
-# Excepciones
-- Ninguna.
+Medidas de la placa a escala 1: x = 1, y = 1/(x/y) con x/y uniforme en `PLATE_ASPECT_RANGE` y
+espesor uniforme en `PLATE_THICKNESS_RATIO_RANGE`.
 """
 function unit_plate(rng::AbstractRNG)
     aspect_min, aspect_max = PLATE_ASPECT_RANGE

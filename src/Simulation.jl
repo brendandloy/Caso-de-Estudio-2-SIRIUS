@@ -51,22 +51,11 @@ using StaticArrays
 """
     run_simulation(cfg_path, output_path) -> Nothing
 
-Simula un escenario a partir de su JSON completo (el que escribe el generador,
-`run_config.json`) y escribe los resultados en `output_path`.
+Simula un escenario a partir de su JSON completo (el `run_config.json` que escribe el generador)
+y escribe los resultados en `output_path`: los CSV y, si se piden, los PNG.
 
-Por qué existe: es el punto de entrada común de la simulación; `run_spec` la llama
-tras generar el JSON y el Monte Carlo de `SIRIUS_Estimation` la llama directamente
-con JSON ya hechos.
-
-# Argumentos
-- `cfg_path::AbstractString`: JSON completo del escenario.
-- `output_path::AbstractString`: carpeta de resultados (CSV y, si se piden, PNG).
-
-# Devuelve
-- `nothing`. Imprime el tiempo de ejecución.
-
-# Excepciones
-- Las de `load_config` (JSON no válido) y las de cada módulo de la simulación.
+Es el punto de entrada común: la llaman `run_spec`, tras generar el JSON, y el Monte Carlo de
+`SIRIUS_Estimation`, con los JSON ya hechos.
 """
 function run_simulation(cfg_path::AbstractString, output_path::AbstractString)
     t0 = time()
@@ -88,23 +77,15 @@ end
 """
     propagate_scenario(env) -> (Dict{Symbol,TrajectoryData}, Vector{SVector{3,Float64}})
 
-Propaga todas las órbitas del escenario y calcula, en los mismos instantes
-0:Δt:T, las posiciones de las estaciones y la dirección del Sol. Si
-`navigation_error_flag`, añade las trayectorias de los observadores con error de navegación.
+Propaga todas las órbitas del escenario y calcula, en los mismos instantes 0:Δt:T, las
+posiciones de las estaciones y la dirección del Sol: todo lo que depende solo del tiempo.
 
-Por qué existe: reúne todo lo que depende solo del tiempo, antes de la actitud y
-la fotometría.
-
-# Argumentos
-- `env`: configuración leída con `load_config`; con el error `"propagated"` se añaden a
-  `env.objects` los estados iniciales `nav_*`.
+Si `navigation_error_flag`, añade las trayectorias `nav_*` de los observadores con error de
+navegación; con el error `"propagated"`, también sus estados iniciales a `env.objects`.
 
 # Devuelve
-- `(data, sun_dir)`: trayectorias por nombre (objetivos, observadores, `nav_*` y
-  estaciones; ECI, km) y dirección unitaria del Sol en ECI en cada instante.
-
-# Excepciones
-- Las de `propagate` y SPICE (kernels no cargados).
+- `(data, sun_dir)`: trayectorias por nombre (objetivos, observadores, `nav_*` y estaciones;
+  ECI, km) y dirección unitaria del Sol en ECI en cada instante.
 """
 function propagate_scenario(env)
     duration_s = env.duration_hours * 3600                      # duración (s)
@@ -124,19 +105,8 @@ end
 """
     show_orbits(data) -> Nothing
 
-Muestra en una figura 3D (GLMakie) las órbitas propagadas, sin las trayectorias
-con error de navegación (`nav_*`).
-
-Por qué existe: visualización rápida del escenario cuando `graphic_display_flag` es `true`.
-
-# Argumentos
-- `data::Dict{Symbol,TrajectoryData}`: trayectorias de `propagate_scenario`.
-
-# Devuelve
-- `nothing`.
-
-# Excepciones
-- Ninguna propia (las de GLMakie si no hay pantalla).
+Muestra en una figura 3D (GLMakie) las órbitas propagadas, sin las que llevan error de
+navegación (`nav_*`). Solo se usa con `graphic_display_flag`; necesita pantalla.
 """
 function show_orbits(data)
     fig, ax = setup_scene()
@@ -151,23 +121,14 @@ end
 """
     compute_targets_photometry(env, data, sun_dir) -> (Dict, Dict)
 
-Para cada objetivo: genera su modelo fotométrico (bloque `shape`), calcula su
-actitud (bloque `attitude`) y su magnitud aparente vista desde cada observador.
-
-Por qué existe: agrupa todo lo que depende solo de los objetivos, antes de simular
-las cámaras.
-
-# Argumentos
-- `env`: configuración leída con `load_config`.
-- `data`, `sun_dir`: salida de `propagate_scenario`.
+Todo lo que depende de los objetivos, antes de simular las cámaras: de cada uno genera su modelo
+fotométrico (bloque `shape`), su actitud (bloque `attitude`) y su magnitud aparente vista desde
+cada observador.
 
 # Devuelve
-- `(photometry_data, target_attitude)`: `Dict` (observador, objetivo) -> resultado de
-  `compute_apparent_magnitude`, y `Dict` objetivo -> su C_ib (cuerpo -> ECI) en cada instante,
-  para `relative_vectors.csv`.
-
-# Excepciones
-- Las de `generate_target_model`, `compute_attitude` y `compute_apparent_magnitude`.
+- `photometry_data`: `Dict` (observador, objetivo) -> salida de `compute_apparent_magnitude`.
+- `target_attitude`: `Dict` objetivo -> su C_ib (cuerpo -> ECI) en cada instante, para
+  `relative_vectors.csv`.
 """
 function compute_targets_photometry(env, data, sun_dir)
     photometry_data = Dict{Tuple{Symbol,Symbol}, NamedTuple}()
@@ -180,6 +141,7 @@ function compute_targets_photometry(env, data, sun_dir)
         attitude = compute_attitude(spec, data[target_name], sun_dir)
         target_attitude[target_name] = attitude.DCM_b2i
 
+        # Magnitud vista desde cada observador
         for observer_name in env.observer_keys
             photometry_data[(observer_name, target_name)] = compute_apparent_magnitude(
                 data[observer_name], data[target_name], sun_dir, target_model, env.photometry_config, attitude.DCM_b2i)
@@ -191,27 +153,14 @@ end
 """
     simulate_observers!(env, data, photometry_data, sun_dir, output_path) -> (Dict, Dict)
 
-Para cada observador: calcula la actitud del satélite y la orientación de su
-cámara (C_ci = C_cb · C_bi) y simula la cámara, que descarta los instantes con el
-Sol cerca del eje óptico, escribe imágenes y posiciones en píxeles y devuelve las
-medidas LOS.
-
-Por qué existe: agrupa todo lo que depende de los observadores; el modo `tracking`
-necesita aquí las trayectorias de los objetivos.
-
-# Argumentos
-- `env`: configuración leída con `load_config`.
-- `data`, `sun_dir`: salida de `propagate_scenario`.
-- `photometry_data`: salida de `compute_targets_photometry`.
-- `output_path::AbstractString`: carpeta de resultados.
+Para cada observador, calcula la actitud del satélite y la orientación de su cámara
+(C_ci = C_cb · C_bi) y simula la cámara (`?camera_sim!`), que escribe sus resultados y da las
+medidas LOS. Necesita las trayectorias de los objetivos por el modo `tracking`.
 
 # Devuelve
-- `(los_data, cam_dcm)`: medidas LOS por observador y objetivo
-  (`Dict{Symbol, Dict{Symbol, Vector{LOSMeasurement}}}`) y C_ci (ECI -> cámara) de cada
-  observador en cada instante, para `relative_vectors.csv`.
-
-# Excepciones
-- Las de `bind_attitude` (p. ej. objetivo de `tracking` inexistente) y de `camera_sim!`.
+- `los_data`: medidas LOS por observador y objetivo.
+- `cam_dcm`: C_ci (ECI -> cámara) de cada observador en cada instante, para
+  `relative_vectors.csv`.
 """
 function simulate_observers!(env, data, photometry_data, sun_dir, output_path)
     los_data = Dict{Symbol, Dict{Symbol, Vector{LOSMeasurement}}}()
@@ -235,24 +184,11 @@ end
 """
     run_spec(spec_path, output_path=nothing) -> Nothing
 
-Ejecuta la simulación completa a partir de una spec: genera el JSON completo,
-`run_config.json`, en la carpeta de resultados y simula con él. Así cada resultado guarda la
-configuración y las semillas con las que se obtuvo.
+Ejecuta la simulación completa a partir de una spec escrita a mano: genera el JSON completo,
+`run_config.json`, en la carpeta de resultados (por defecto `output/<nombre de la spec>/`) y
+simula con él. Así cada resultado guarda la configuración y las semillas con las que se obtuvo.
 
-Por qué existe: es lo que se usa normalmente (terminal, VS Code, REPL); la spec es
-lo único que se escribe a mano.
-
-# Argumentos
-- `spec_path::AbstractString`: spec escrita a mano (normalmente en `config/specs/`).
-- `output_path`: carpeta de resultados; con `nothing` (por defecto), `output/<nombre de la spec>/`.
-
-# Devuelve
-- `nothing`.
-
-# Excepciones
-- `ErrorException`: si el archivo no existe, no es una spec (p. ej. un
-  `run_config.json`) o la spec no es válida.
-- Cualquier error de la simulación.
+Da error si el archivo no existe, no es una spec (p. ej. un `run_config.json`) o no es válida.
 
 # Ejemplo
 ```julia

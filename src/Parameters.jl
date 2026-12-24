@@ -149,7 +149,7 @@ const TRUNK_RADIUS_RATIO_RANGE = (1.2, 3.0)
 # Propiedades ópticas y mallas de los objetivos
 # -----------------------------------------------------------------------------
 
-# (μ_abs, σ_abs, μ_spec_aux, σ_spec_aux) de cada material (valores heredados del CE2 de Ortiz)
+# (μ_abs, σ_abs, μ_spec_aux, σ_spec_aux) de cada material (valores heredados de Ortiz, CE2)
 const OPTICS_BODY  = (0.62, 0.12, 0.7, 0.1)        # cuerpo (MLI, aluminio...)
 const OPTICS_TOP   = (0.55, 0.2, 0.7, 0.1)         # tapas ±z del prisma
 const OPTICS_PANEL = (0.75, 0.1, 0.8, 0.05)        # paneles y placas

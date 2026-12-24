@@ -25,18 +25,9 @@
 """
     lvlh_to_eci(r, v) -> SMatrix{3,3,Float64,9}
 
-DCM que pasa componentes de LVLH a ECI (C_io). Sus columnas son los ejes
-x̂ (radial), ŷ (a lo largo de la traza) y ẑ (normal orbital) expresados en ECI.
-
-# Argumentos
-- `r::AbstractVector`: posición ECI (km).
-- `v::AbstractVector`: velocidad ECI (km/s).
-
-# Devuelve
-- `SMatrix{3,3,Float64,9}`: C_io, con `v_eci = C_io · v_lvlh`.
-
-# Excepciones
-- `ErrorException`: si `r` y `v` son paralelos (órbita degenerada, sin plano orbital).
+DCM que pasa componentes de LVLH a ECI (`v_eci = C_io · v_lvlh`), a partir de la posición
+(km) y la velocidad (km/s) en ECI. Sus columnas son los ejes x̂ (radial), ŷ (a lo largo de la
+traza) y ẑ (normal orbital) expresados en ECI. Da error si `r` y `v` son paralelos.
 
 # Ejemplo
 ```julia
@@ -61,18 +52,12 @@ const DIRECTION_NAMES = ("nadir", "zenith", "velocity", "orbit_normal", "sun")
     parse_direction(x, who) -> NamedTuple
 
 Lee una `direction` de la spec: un nombre de `DIRECTION_NAMES` (con `-` delante para
-invertirlo) o un vector `[x, y, z]` fijo en ECI.
-
-# Argumentos
-- `x`: texto (p. ej. `"nadir"`, `"-sun"`) o vector de 3 números.
-- `who::AbstractString`: texto que identifica el bloque en el mensaje de error.
+invertirlo) o un vector `[x, y, z]` fijo en ECI. Da error si el nombre no existe o el vector no
+es válido; `who` identifica el bloque en el mensaje.
 
 # Devuelve
-- `(kind::Symbol, sign::Float64, vec::SVector{3,Float64})`. `kind` es el nombre como
-  `Symbol` o `:inertial`; `vec` solo se usa con `:inertial` (ya normalizado).
-
-# Excepciones
-- `ErrorException`: si el nombre no existe o el vector no es válido.
+- `(kind, sign, vec)`: el nombre como `Symbol` (o `:inertial`), el signo ±1 y el vector ya
+  normalizado, que solo se usa con `:inertial`.
 
 # Ejemplo
 ```julia
@@ -95,24 +80,9 @@ end
 """
     direction_vector(dir, r, v, s) -> SVector{3,Float64}
 
-Evalúa una dirección de apuntado en un instante, en ECI.
-
-# Argumentos
-- `dir::NamedTuple`: dirección leída con `parse_direction`.
-- `r::AbstractVector`: posición ECI del satélite (km).
-- `v::AbstractVector`: velocidad ECI del satélite (km/s).
-- `s::AbstractVector`: dirección unitaria del Sol en ECI.
-
-# Devuelve
-- `SVector{3,Float64}` unitario.
-
-# Excepciones
-- Ninguna.
-
-# Ejemplo
-```julia
-direction_vector(parse_direction("nadir", "target"), [7000, 0, 0], [0, 7.5, 0], [1, 0, 0])   # [-1, 0, 0]
-```
+Evalúa en un instante una dirección leída con `parse_direction`: vector unitario en ECI, a
+partir de la posición `r` (km) y la velocidad `v` (km/s) del satélite y de la dirección
+unitaria del Sol `s`, todas en ECI.
 """
 function direction_vector(dir, r::AbstractVector, v::AbstractVector, s::AbstractVector)
     r3 = SVector{3,Float64}(r)
@@ -130,23 +100,16 @@ end
 """
     triad(b1, b2, r1, r2) -> SMatrix{3,3,Float64,9}
 
-Método TRIAD: DCM cuerpo -> ECI (C_ib) que lleva el eje cuerpo `b1` exactamente
-a la dirección `r1` y deja `b2` lo más cerca posible de `r2`.
+Método TRIAD: DCM cuerpo -> ECI (C_ib) que lleva el eje cuerpo `b1` exactamente a la
+dirección `r1` y deja `b2` lo más cerca posible de `r2`.
 
-Con dos direcciones se forma una base ortonormal en cada sistema,
-`t1 = b1`, `t2 = (b1 × b2)/|b1 × b2|`, `t3 = t1 × t2` (igual con `r1`, `r2`),
-y entonces `C_ib = [t1r t2r t3r] · [t1b t2b t3b]ᵀ`. Una sola dirección no
-basta: dejaría libre el giro alrededor de ella.
+Con las dos direcciones se forma una base ortonormal en cada sistema, `t1 = b1`,
+`t2 = (b1 × b2)/|b1 × b2|`, `t3 = t1 × t2` (igual con `r1`, `r2`), y entonces
+`C_ib = [t1r t2r t3r] · [t1b t2b t3b]ᵀ`. Una sola dirección no basta: dejaría libre el giro
+alrededor de ella.
 
-# Argumentos
-- `b1, b2::AbstractVector`: ejes primario y secundario en ejes cuerpo (unitarios, no paralelos).
-- `r1, r2::AbstractVector`: direcciones primaria y secundaria en ECI (unitarias).
-
-# Devuelve
-- `SMatrix{3,3,Float64,9}`: C_ib, con `C_ib · b1 = r1`.
-
-# Excepciones
-- `ErrorException`: si `r1` y `r2` son paralelas (la actitud queda indefinida).
+Los cuatro vectores son unitarios: `b1`, `b2` en ejes cuerpo y `r1`, `r2` en ECI. Da error si
+`r1` y `r2` son paralelas, porque la actitud queda indefinida.
 
 # Ejemplo
 ```julia

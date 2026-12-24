@@ -51,20 +51,14 @@ end
 Error de navegación `"propagated"`: añade a `objects`, por cada observador, el objeto
 `nav_<observador>`, cuyo estado inicial es el verdadero más un error gaussiano.
 
-Al propagarlo como un objeto más, el error crece con el tiempo: representa un
-observador que solo conoce su órbita en el instante inicial.
+Al propagarlo como un objeto más, el error crece con el tiempo: representa un observador que
+solo conoce su órbita en el instante inicial.
 
 # Argumentos
-- `objects::Dict{Symbol,State}`: estados iniciales (ECI, km y km/s); se modifica.
-- `observer_keys::Vector{Symbol}`: observadores.
-- `observer_position_sigma`, `observer_velocity_sigma`: σ por eje ECI de cada observador (km y km/s).
+- `objects`: estados iniciales (ECI, km y km/s).
+- `observer_position_sigma`, `observer_velocity_sigma`: σ por eje ECI de cada observador
+  (km y km/s).
 - `noise_rngs`: generadores aleatorios de cada observador (`observer_noise_rngs`).
-
-# Devuelve
-- `nothing`.
-
-# Excepciones
-- `KeyError`: si falta el estado o la σ de algún observador.
 """
 function add_propagated_nav_error!(objects::Dict{Symbol,State}, observer_keys::Vector{Symbol},
                   observer_position_sigma::Dict{Symbol,SVector{3,Float64}}, observer_velocity_sigma::Dict{Symbol,SVector{3,Float64}},
@@ -77,15 +71,12 @@ function add_propagated_nav_error!(objects::Dict{Symbol,State}, observer_keys::V
         σv = observer_velocity_sigma[observer_key]
 
         rng = noise_rngs[observer_key].navigation
+        # Error gaussiano independiente en cada eje de ECI
         δr = σr .* randn(rng, SVector{3,Float64})
         δv = σv .* randn(rng, SVector{3,Float64})
 
         nav_name = Symbol("nav_", String(observer_key))
-
-        objects[nav_name] = State(
-            st.r + δr,
-            st.v + δv
-        )
+        objects[nav_name] = State(st.r + δr, st.v + δv)
     end
 
     return nothing
@@ -102,16 +93,10 @@ continua con un receptor GNSS. Simplificación: los errores de instantes distint
 independientes (en un receptor real, los de instantes cercanos se parecen).
 
 # Argumentos
-- `data::Dict{Symbol,TrajectoryData}`: trayectorias ya propagadas (ECI, km y km/s); se modifica.
-- `observer_keys::Vector{Symbol}`: observadores.
-- `observer_position_sigma`, `observer_velocity_sigma`: σ por eje ECI de cada observador (km y km/s).
+- `data`: trayectorias ya propagadas (ECI, km y km/s).
+- `observer_position_sigma`, `observer_velocity_sigma`: σ por eje ECI de cada observador
+  (km y km/s).
 - `noise_rngs`: generadores aleatorios de cada observador (`observer_noise_rngs`).
-
-# Devuelve
-- `nothing`.
-
-# Excepciones
-- `KeyError`: si falta la trayectoria o la σ de algún observador.
 """
 function add_gnss_nav_error!(data::Dict{Symbol,TrajectoryData}, observer_keys::Vector{Symbol},
                        observer_position_sigma::Dict{Symbol,SVector{3,Float64}}, observer_velocity_sigma::Dict{Symbol,SVector{3,Float64}},

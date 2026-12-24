@@ -30,22 +30,11 @@
 """
     walker_pattern(group, ctx) -> Vector{Dict{String,Any}}
 
-Genera los `T` satélites de una constelación Walker `T/P/F` a partir de la órbita
-del satélite de referencia.
+Los `T` satélites de una constelación Walker `T/P/F`, ordenados plano por plano, a partir de la
+órbita del satélite de referencia (bloque `orbit`) y del bloque `walker` (`total`, `planes`,
+`phasing` y, opcionalmente, `spread` = "delta" o "star").
 
-# Argumentos
-- `group::AbstractDict`: grupo de la spec con los bloques `orbit` y `walker`
-  (`total`, `planes`, `phasing` y, opcionalmente, `spread` = "delta" o "star").
-- `ctx`: contexto del Builder.
-
-# Devuelve
-- `Vector` de `T` diccionarios de elementos, ordenados plano por plano.
-
-# Excepciones
-- `ErrorException`: si falta el bloque `orbit` o `walker`, o aparece una clave no admitida.
-- `ErrorException`: si `total`, `planes` o `phasing` no son enteros.
-- `ErrorException`: si `total` no es múltiplo de `planes`, o `phasing` no está en 0..planes-1.
-- `ErrorException`: si `spread` no es "delta" ni "star".
+Da error si `total` no es múltiplo de `planes` o `phasing` no está en 0..planes-1.
 
 # Ejemplo
 ```julia
@@ -81,6 +70,7 @@ function walker_pattern(group::AbstractDict, ctx)
     base = build_orbit(group["orbit"], ctx)
     M0 = true_to_mean_anomaly_deg(base["TA"], base["ECC"])
 
+    # Plano por plano (p) y, dentro de cada uno, satélite a satélite (s)
     members = Dict{String,Any}[]
     for p in 0:P-1, s in 0:S-1
         el = Dict{String,Any}(base)                             # copia: no se modifica la órbita base

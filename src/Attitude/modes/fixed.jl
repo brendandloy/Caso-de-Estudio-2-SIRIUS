@@ -9,7 +9,7 @@
 # - "frame": "ECI" (no gira respecto a las estrellas) o "LVLH" (mantiene la
 #   orientación respecto a la órbita; ver Frames.jl para los ejes).
 # - "q" o "euler_deg" + "sequence": orientación del cuerpo respecto a "frame", en las
-#   convenciones del T6 (C_bf, de "frame" a cuerpo). Es obligatoria.
+#   convenciones de Quaternions.jl (C_bf, de "frame" a cuerpo). Es obligatoria.
 #
 # Modelo:
 #   ECI:  C_ib = C_bfᵀ                      (constante)
@@ -41,24 +41,8 @@ const FIXED_FRAMES = ("ECI", "LVLH")
 """
     parse_fixed(block, name) -> FixedSpec
 
-Lee y valida un bloque `attitude` de tipo `fixed`.
-
-# Argumentos
-- `block::Dict{String,Any}`: bloque `attitude`.
-- `name::AbstractString`: miembro que lo usa (p. ej. `"Target 'target'"`), para los mensajes de error.
-
-# Devuelve
-- `FixedSpec`.
-
-# Excepciones
-- `ErrorException`: si hay claves no admitidas, falta `frame` o no es ECI/LVLH,
-  o falta la orientación o no es válida.
-
-# Ejemplo
-```julia
-parse_fixed(Dict{String,Any}("type" => "fixed", "frame" => "LVLH",
-                             "euler_deg" => [0, 30, 0], "sequence" => "321"), "target")
-```
+Lee y valida un bloque `attitude` de tipo `fixed`. Da error si hay claves no admitidas, `frame`
+no es ECI o LVLH, o falta la orientación. `name` identifica al miembro (`"Target 'target'"`).
 """
 function parse_fixed(block::Dict{String,Any}, name::AbstractString)
     who = "$name (attitude 'fixed')"
@@ -76,18 +60,8 @@ end
 """
     compute_attitude(spec::FixedSpec, traj, sun_dir) -> AttitudeData
 
-Actitud del modo `fixed` en los instantes de la trayectoria.
-
-# Argumentos
-- `spec::FixedSpec`: parámetros del modo.
-- `traj::TrajectoryData`: trayectoria del objetivo (r y v se usan con LVLH).
-- `sun_dir::AbstractVector`: dirección del Sol (no se usa).
-
-# Devuelve
-- `AttitudeData`.
-
-# Excepciones
-- `ErrorException`: con LVLH, si en algún instante r y v son paralelos.
+Actitud del modo `fixed` en los instantes de la trayectoria. Con LVLH usa r y v; el Sol no se
+usa.
 """
 function compute_attitude(spec::FixedSpec, traj::TrajectoryData, sun_dir::AbstractVector)
     # ECI: la misma DCM en todos los instantes

@@ -1,25 +1,25 @@
 # =============================================================================
 # Quaternions.jl
 #
-# Parametrizaciones de actitud del tema T6 (Attitude Kinematics) y sorteo de
-# actitudes aleatorias. Se incluye desde Attitude.jl.
+# Parametrizaciones de actitud (Porras, Attitude Kinematics) y sorteo de actitudes
+# aleatorias. Se incluye desde Attitude.jl. Las diapositivas citadas son de esos apuntes.
 #
-# Convención: todas las DCM de este archivo son del tipo C_bi del T6, es decir,
-# pasan componentes del sistema de referencia (ECI o LVLH) al sistema cuerpo.
+# Convención: todas las DCM de este archivo son del tipo C_bi, es decir, pasan
+# componentes del sistema de referencia (ECI o LVLH) al sistema cuerpo.
 #
-#   Matrices elementales (T6, diap. 19), rotación α del sistema alrededor de x, y, z:
+#   Matrices elementales (diap. 19), rotación α del sistema alrededor de x, y, z:
 #     C_x(α) = [1 0 0; 0 c s; 0 -s c]   C_y(α) = [c 0 -s; 0 1 0; s 0 c]   C_z(α) = [c s 0; -s c 0; 0 0 1]
-#   Euler (T6, diap. 22): secuencia "abc", ángulos [θ1, θ2, θ3] en orden de aplicación
+#   Euler (diap. 22): secuencia "abc", ángulos [θ1, θ2, θ3] en orden de aplicación
 #     C = C_c(θ3) · C_b(θ2) · C_a(θ1)        p. ej. "321" -> C = C_x(φ) C_y(θ) C_z(ψ)
-#   Cuaternión (T6, diap. 36-37): q = [cos(φ/2), e sin(φ/2)], escalar primero
+#   Cuaternión (diap. 36-37): q = [cos(φ/2), e sin(φ/2)], escalar primero
 #     C(q) = (q_η² - q_vᵀq_v) I + 2 q_v q_vᵀ - 2 q_η [q_v×]
-#   Cinemática (T6, diap. 49), con ω en ejes cuerpo:
+#   Cinemática (diap. 49), con ω en ejes cuerpo:
 #     q̇ = ½ Ω(ω) q,   Ω(ω) = [0 -ωᵀ; ω -[ω×]]
 #
 # Funciones:
 #   skew, quat_to_dcm, euler_to_dcm       : parametrizaciones -> DCM
 #   dcm_to_quat                           : DCM -> cuaternión, cualquier actitud (Markley, ec. 2.135)
-#   omega_matrix, quaternion_rate         : cinemática del cuaternión (T6, diap. 49)
+#   omega_matrix, quaternion_rate         : cinemática del cuaternión (diap. 49)
 #   attitude_substeps, quat_step          : propagación paso a paso con RK4 y subpasos
 #   parse_orientation                     : lee "q" o "euler_deg" + "sequence" de un bloque
 #   random_quaternion, random_unit_vector : sorteo uniforme de actitudes y ejes
@@ -34,20 +34,13 @@ const QUAT_NORM_TOL = 1e-3
 """
     quat_to_dcm(q) -> SMatrix{3,3,Float64,9}
 
-Convierte un cuaternión (escalar primero) en la DCM C_bi con la fórmula del T6:
-`C(q) = (q_η² - q_vᵀq_v) I + 2 q_v q_vᵀ - 2 q_η [q_v×]`.
+DCM C_bi (referencia -> cuerpo) de un cuaternión `[q_η, q_1, q_2, q_3]`, escalar primero:
+`C(q) = (q_η² - q_vᵀq_v) I + 2 q_v q_vᵀ - 2 q_η [q_v×]` (Porras, Attitude Kinematics,
+diap. 36-37).
 
-El cuaternión se normaliza antes de usarlo, así se admiten valores escritos a
-mano con pocos decimales (p. ej. `[0.7071, 0, 0, 0.7071]`).
-
-# Argumentos
-- `q::AbstractVector`: `[q_η, q_1, q_2, q_3]`.
-
-# Devuelve
-- `SMatrix{3,3,Float64,9}`: C_bi (referencia -> cuerpo).
-
-# Excepciones
-- `ErrorException`: si `q` no tiene 4 componentes o su norma se aleja de 1 más de `QUAT_NORM_TOL`.
+El cuaternión se normaliza antes, para admitir valores escritos a mano con pocos decimales
+(p. ej. `[0.7071, 0, 0, 0.7071]`). Da error si no tiene 4 componentes o su norma se aleja de 1
+más de `QUAT_NORM_TOL`.
 
 # Ejemplo
 ```julia
@@ -74,10 +67,9 @@ end
 Cuaternión (escalar primero, `q_η ≥ 0`) de una DCM C_bi con el algoritmo de Markley
 (Markley y Crassidis, 2014, sec. 2.9.3, ec. 2.135), válido para cualquier actitud.
 
-Por qué existe: la fórmula del T6 (diap. 36) divide por q_η = cos(φ/2) y falla cerca de
-φ = 180°, que en `pointing` o `fixed` en LVLH se alcanza una vez por órbita.
-
-Con los elementos de C se forman cuatro vectores, cada uno igual a 4 q_k q:
+La fórmula clásica (Porras, Attitude Kinematics, diap. 36) divide por q_η = cos(φ/2) y falla
+cerca de φ = 180°, que en `pointing` o en `fixed` con LVLH se alcanza una vez por órbita. Aquí
+se forman con los elementos de C cuatro vectores, cada uno igual a 4 q_k q:
 
     [1 + tr C,    C23 - C32,         C31 - C13,         C12 - C21      ] = 4 q_η q
     [C23 - C32,   1 + 2C11 - tr C,   C12 + C21,         C13 + C31      ] = 4 q_1 q
@@ -85,20 +77,11 @@ Con los elementos de C se forman cuatro vectores, cada uno igual a 4 q_k q:
     [C12 - C21,   C31 + C13,         C32 + C23,         1 + 2C33 - tr C] = 4 q_3 q
 
 y se normaliza el de mayor |q_k|: el de q_η si tr C es el mayor de tr C, C11, C22 y C33, o
-el de q_i si lo es C_ii. Con el primero se recupera la fórmula del T6.
+el de q_i si lo es C_ii. Con el primero se recupera la fórmula clásica.
 
 Signo: q y -q son la misma actitud; se devuelve el de q_η ≥ 0 (Markley y Crassidis, 2014,
 p. 47). Así cada actitud tiene un único q, pero una actitud que varía de forma continua
 cambia de signo al cruzar q_η = 0. Para comparar actitudes, usar |q₁ · q₂|.
-
-# Argumentos
-- `C::AbstractMatrix`: DCM 3 × 3 (C_bi, ortogonal y con determinante 1).
-
-# Devuelve
-- `SVector{4,Float64}` unitario con `q_η ≥ 0`.
-
-# Excepciones
-- Ninguna.
 
 # Ejemplo
 ```julia
@@ -125,17 +108,9 @@ end
 """
     omega_matrix(ω) -> SMatrix{4,4,Float64,16}
 
-Matriz Ω(ω) de la ecuación cinemática del cuaternión (T6, diap. 49), para el
-cuaternión escalar primero: `q̇ = ½ Ω(ω) q`, con `Ω = [0 -ωᵀ; ω -[ω×]]`.
-
-# Argumentos
-- `ω::AbstractVector`: velocidad angular del cuerpo respecto a la referencia, en ejes cuerpo (rad/s).
-
-# Devuelve
-- `SMatrix{4,4,Float64,16}`. Cumple `Ω² = -|ω|² I₄`.
-
-# Excepciones
-- Ninguna.
+Matriz Ω(ω) de la cinemática del cuaternión escalar primero, `q̇ = ½ Ω(ω) q`, con
+`Ω = [0 -ωᵀ; ω -[ω×]]` y ω en ejes cuerpo (rad/s). Cumple `Ω² = -|ω|² I₄`
+(Porras, Attitude Kinematics, diap. 49).
 """
 function omega_matrix(ω::AbstractVector)
     wx, wy, wz = ω[1], ω[2], ω[3]
@@ -148,7 +123,7 @@ end
 """
     quaternion_rate(q, ω) -> SVector{4,Float64}
 
-Derivada del cuaternión, `q̇ = ½ Ω(ω) q` (T6, diap. 49), con ω en ejes cuerpo (rad/s).
+Derivada del cuaternión, `q̇ = ½ Ω(ω) q` (`?omega_matrix`), con ω en ejes cuerpo (rad/s).
 Es el segundo miembro que integra `quat_step`.
 """
 quaternion_rate(q::SVector{4,Float64}, ω::AbstractVector) = 0.5 * (omega_matrix(ω) * q)
@@ -156,27 +131,11 @@ quaternion_rate(q::SVector{4,Float64}, ω::AbstractVector) = 0.5 * (omega_matrix
 """
     attitude_substeps(ω, Δt) -> Int
 
-Número de subpasos del RK4 para avanzar `Δt` con velocidad angular `ω`, de modo que en
-cada subpaso el cuerpo gire como mucho `ATTITUDE_MAX_STEP_DEG`: `n = ⌈|ω| Δt / θ_max⌉ ≥ 1`.
+Número de subpasos del RK4 para avanzar `Δt` (s) con velocidad angular `ω` (rad/s), de modo
+que en cada uno el cuerpo gire como mucho `ATTITUDE_MAX_STEP_DEG`: `n = ⌈|ω| Δt / θ_max⌉ ≥ 1`.
 
-Por qué existe: el error del RK4 depende del ángulo girado por paso (≈ θ⁵), no del tiempo;
-sin subpasos, con el paso de salida de la simulación (p. ej. 120 s a 2 °/s, 240°) el
-resultado no valdría.
-
-# Argumentos
-- `ω::AbstractVector`: velocidad angular en ejes cuerpo (rad/s).
-- `Δt::Real`: intervalo que se quiere avanzar (s).
-
-# Devuelve
-- `Int` ≥ 1.
-
-# Excepciones
-- Ninguna.
-
-# Ejemplo
-```julia
-attitude_substeps(SVector(0, 0, deg2rad(2)), 120.0)      # 240 (con θ_max = 1°)
-```
+El error del RK4 depende del ángulo girado por paso (≈ θ⁵), no del tiempo: sin subpasos, con
+un paso de salida largo (p. ej. 120 s a 2 °/s, 240°) el resultado no valdría.
 """
 function attitude_substeps(ω::AbstractVector, Δt::Real)
     θ = norm(ω) * abs(Δt)                                 # ángulo girado en el intervalo (rad)
@@ -186,26 +145,14 @@ end
 """
     quat_step(q, ω, Δt) -> SVector{4,Float64}
 
-Avanza el cuaternión un intervalo `Δt` integrando la cinemática del T6 (diap. 49),
-`q̇ = ½ Ω(ω) q`, con Runge-Kutta 4 (`runge_kutta_4`). El intervalo se divide en
-`attitude_substeps(ω, Δt)` subpasos iguales y el cuaternión se renormaliza tras cada
-uno, porque el RK4 no conserva |q| = 1 de forma exacta.
+Avanza el cuaternión `q` (C_bi, escalar primero) un intervalo `Δt` (s) con velocidad angular
+`ω` en ejes cuerpo (rad/s), constante en el intervalo.
 
-Con ω constante, como la ecuación es lineal, un subpaso de RK4 es el desarrollo de Taylor
-de la solución exacta `exp(½ Ω h)` truncado en cuarto orden; el error de fase por subpaso
-es ≈ 8e-13 rad con θ_max = 1°. Se usa RK4 y no la exponencial porque sirve igual cuando ω
-varíe en el paso (dinámica con inercia, ecuaciones de Euler).
-
-# Argumentos
-- `q::AbstractVector`: cuaternión actual (C_bi, escalar primero).
-- `ω::AbstractVector`: velocidad angular en ejes cuerpo durante el intervalo (rad/s).
-- `Δt::Real`: intervalo de tiempo (s).
-
-# Devuelve
-- `SVector{4,Float64}` unitario.
-
-# Excepciones
-- Ninguna.
+Integra `q̇ = ½ Ω(ω) q` con Runge-Kutta 4 en `attitude_substeps(ω, Δt)` subpasos iguales y
+renormaliza tras cada uno, porque el RK4 no conserva |q| = 1 de forma exacta. Como la ecuación
+es lineal, cada subpaso es el desarrollo de Taylor de la solución exacta `exp(½ Ω h)` hasta
+cuarto orden, con un error de fase ≈ 8e-13 rad (θ_max = 1°). Se usa RK4 y no la exponencial
+porque servirá igual cuando ω varíe en el paso (dinámica con inercia, ecuaciones de Euler).
 
 # Ejemplo
 ```julia
@@ -230,23 +177,16 @@ end
 """
     euler_to_dcm(angles, sequence) -> SMatrix{3,3,Float64,9}
 
-DCM C_bi a partir de tres ángulos de Euler, siguiendo el T6 (diap. 22): para la
-secuencia `"abc"` y ángulos `[θ1, θ2, θ3]` (en el orden en que se aplican),
-`C = C_c(θ3) · C_b(θ2) · C_a(θ1)`.
+DCM C_bi a partir de tres ángulos de Euler `[θ1, θ2, θ3]` (rad), en el orden en que se
+aplican: para la secuencia `"abc"`, `C = C_c(θ3) · C_b(θ2) · C_a(θ1)` (Porras, Attitude
+Kinematics, diap. 22).
 
-# Argumentos
-- `angles::AbstractVector`: `[θ1, θ2, θ3]` en radianes, en orden de aplicación.
-- `sequence::AbstractString`: tres dígitos de {1, 2, 3}, sin dos seguidos iguales ("321", "313"...).
-
-# Devuelve
-- `SMatrix{3,3,Float64,9}`: C_bi.
-
-# Excepciones
-- `ErrorException`: si la secuencia no es válida o no hay 3 ángulos.
+`sequence` son tres dígitos de {1, 2, 3} sin dos seguidos iguales ("321", "313"...). Da error
+si no es válida o no hay 3 ángulos.
 
 # Ejemplo
 ```julia
-# 3-2-1 (yaw ψ, pitch θ, roll φ), como en la diap. 26 del T6
+# 3-2-1 (yaw ψ, pitch θ, roll φ)
 C = euler_to_dcm(deg2rad.([30, 10, 5]), "321")      # = C_x(5°) C_y(10°) C_z(30°)
 ```
 """
@@ -264,21 +204,12 @@ end
 """
     parse_orientation(block, who; required) -> Union{SMatrix{3,3,Float64,9}, Nothing}
 
-Lee una orientación de un bloque, escrita como cuaternión (`q`) o como ángulos
-de Euler (`euler_deg` + `sequence`). Es la orientación del cuerpo respecto al
-sistema de referencia del modo (ECI o LVLH), en las convenciones del T6.
+Lee la orientación del cuerpo respecto al sistema de referencia del modo (ECI o LVLH), escrita
+como cuaternión (`q`) o como ángulos de Euler (`euler_deg` + `sequence`), y devuelve su C_bi.
 
-# Argumentos
-- `block::AbstractDict`: bloque leído del JSON.
-- `who::AbstractString`: texto que identifica el bloque en el mensaje de error.
-- `required::Bool`: si es `true`, falta de orientación es un error; si no, devuelve `nothing`.
-
-# Devuelve
-- `SMatrix{3,3,Float64,9}`: C_bi, o `nothing` si no hay orientación y no es obligatoria.
-
-# Excepciones
-- `ErrorException`: si aparecen `q` y `euler_deg` a la vez, si falta `sequence`
-  (o aparece sin `euler_deg`), o si los valores no son válidos.
+Sin orientación devuelve `nothing`, o da error si es obligatoria (`required`). También da error
+si aparecen las dos formas a la vez, falta `sequence` o los valores no son válidos; `who`
+identifica el bloque en el mensaje.
 
 # Ejemplo
 ```julia
@@ -300,6 +231,7 @@ function parse_orientation(block::AbstractDict, who::AbstractString; required::B
         err isa ErrorException ? error("$who: " * err.msg) : rethrow()
     end
 
+    # Una sola de las dos formas; si no hay ninguna, depende de si es obligatoria
     if has_q
         q = get_vector(block, "q", 4, who)
         return with_who(() -> quat_to_dcm(q))
@@ -318,28 +250,14 @@ end
 """
     random_quaternion(rng) -> SVector{4,Float64}
 
-Sortea un cuaternión unitario con distribución uniforme sobre todas las
-orientaciones posibles.
+Sortea con `rng` un cuaternión unitario (escalar primero, `q_η ≥ 0`), con distribución uniforme
+sobre todas las orientaciones posibles.
 
-Método: cuatro normales N(0,1) independientes forman un vector de R⁴ cuya
-dirección es uniforme sobre la esfera unidad S³ (la densidad gaussiana solo
-depende de la norma). Como los cuaterniones unitarios cubren las rotaciones
-(q y -q son la misma), esto da una actitud uniforme. Sortear tres ángulos de
-Euler uniformes NO lo hace: acumula orientaciones cerca de los polos.
-
-# Argumentos
-- `rng::AbstractRNG`: generador aleatorio (con semilla, para poder repetir).
-
-# Devuelve
-- `SVector{4,Float64}` unitario, escalar primero, con `q_η >= 0`.
-
-# Excepciones
-- Ninguna.
-
-# Ejemplo
-```julia
-q = random_quaternion(MersenneTwister(42))
-```
+Cuatro normales N(0,1) independientes forman un vector de R⁴ cuya dirección es uniforme sobre
+la esfera unidad S³, porque la densidad gaussiana solo depende de la norma. Como los
+cuaterniones unitarios cubren las rotaciones (q y -q son la misma), la actitud es uniforme.
+Sortear tres ángulos de Euler uniformes no lo consigue: acumula orientaciones cerca de los
+polos.
 """
 function random_quaternion(rng::AbstractRNG)
     q = SVector{4,Float64}(randn(rng), randn(rng), randn(rng), randn(rng))
@@ -350,17 +268,8 @@ end
 """
     random_unit_vector(rng) -> SVector{3,Float64}
 
-Sortea una dirección uniforme sobre la esfera unidad (mismo método que
+Sortea con `rng` una dirección uniforme sobre la esfera unidad (mismo método que
 `random_quaternion`, con tres normales).
-
-# Argumentos
-- `rng::AbstractRNG`: generador aleatorio.
-
-# Devuelve
-- `SVector{3,Float64}` unitario.
-
-# Excepciones
-- Ninguna.
 """
 function random_unit_vector(rng::AbstractRNG)
     v = SVector{3,Float64}(randn(rng), randn(rng), randn(rng))

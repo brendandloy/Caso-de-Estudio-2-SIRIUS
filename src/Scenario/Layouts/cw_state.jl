@@ -24,19 +24,8 @@ const CW_STATE_KEYS = ("x_km", "y_km", "z_km", "vx_km_s", "vy_km_s", "vz_km_s")
 """
     cw_state_layout(chief, layout, ctx) -> Vector{Dict{String,Any}}
 
-Genera un miembro por cada estado relativo LVLH de la lista `states`.
-
-# Argumentos
-- `chief::AbstractDict`: elementos keplerianos del chief (de `build_orbit`).
-- `layout::AbstractDict`: bloque `layout` con la lista `states` (y `include_chief` opcional).
-- `ctx`: contexto del Builder.
-
-# Devuelve
-- `Vector` de diccionarios de elementos, uno por estado y en el mismo orden.
-
-# Excepciones
-- `ErrorException`: si falta `states`, está vacía, o un estado no tiene exactamente las seis claves.
-- `ErrorException`: si un estado no produce una órbita ligada.
+Un miembro por cada estado relativo LVLH (km y km/s) de la lista `states`, en el mismo orden. Da
+error si la lista falta o está vacía, o si un estado no tiene exactamente las seis claves.
 
 # Ejemplo
 ```julia

@@ -28,22 +28,9 @@
 """
     sample_param(p, key, default, rng; isotropic=false) -> Float64
 
-Devuelve el valor de un parámetro de una órbita aleatoria: fijo si es un número,
-aleatorio en `[min, max]` si es un rango, o aleatorio en `default` si falta.
-
-# Argumentos
-- `p::AbstractDict`: bloque `orbit`.
-- `key::AbstractString`: nombre del parámetro.
-- `default::Tuple`: rango por defecto `(min, max)`.
-- `rng`: generador aleatorio (`ctx.rng`).
-- `isotropic::Bool`: si es `true`, el ángulo (deg) se muestrea con su coseno uniforme
-  (se usa para la inclinación).
-
-# Devuelve
-- `Float64`: el valor elegido.
-
-# Excepciones
-- `ErrorException`: si el valor no es un número ni un rango `[min, max]` con `min <= max`.
+Valor de un parámetro de una órbita aleatoria: fijo si es un número, aleatorio en `[min, max]` si
+es un rango, o aleatorio en `default` si falta. Con `isotropic`, el ángulo (°) se sortea con su
+coseno uniforme (se usa para la inclinación).
 
 # Ejemplo
 ```julia
@@ -71,25 +58,9 @@ end
 """
     random_leo_elements(p, ctx) -> Dict{String,Any}
 
-Genera los elementos de una órbita LEO circular aleatoria (ver cabecera del archivo
-para rangos y distribuciones).
-
-# Argumentos
-- `p::AbstractDict`: bloque `orbit`; `altitude_km`, `INC`, `RAAN` y `TA` son opcionales.
-- `ctx`: contexto del Builder (usa `ctx.R` y `ctx.rng`).
-
-# Devuelve
-- `Dict{String,Any}` con `SMA, ECC = 0, INC, RAAN, AOP = 0, TA` (km y grados).
-
-# Excepciones
-- `ErrorException`: si aparece `SMA`, `ECC`, `AOP` u otra clave no admitida.
-- `ErrorException`: si un parámetro no es un número ni un rango válido.
-
-# Ejemplo
-```julia
-random_leo_elements(Dict("type" => "random_LEO"), ctx)
-# p. ej. SMA = 7512.3, ECC = 0, INC = 63.1, RAAN = 211.7, AOP = 0, TA = 40.2 (depende de la semilla)
-```
+Elementos (km y grados) de una órbita LEO circular aleatoria, sorteados con `ctx.rng`.
+`altitude_km`, `INC`, `RAAN` y `TA` son opcionales (rangos y distribuciones en la cabecera del
+archivo). Da error si aparece `SMA`, `ECC` o `AOP`.
 """
 function random_leo_elements(p::AbstractDict, ctx)
     check_keys(p, ("type", "altitude_km", "INC", "RAAN", "TA");
