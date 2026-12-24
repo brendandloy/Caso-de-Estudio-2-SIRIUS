@@ -20,21 +20,9 @@
 """
     leo_elements(p, ctx) -> Dict{String,Any}
 
-Calcula los elementos keplerianos de una órbita LEO a partir de alturas,
-inclinación, RAAN y posición en la órbita.
-
-# Argumentos
-- `p::AbstractDict`: bloque `orbit` con `altitude_km` o `perigee_km`+`apogee_km`,
-  más `INC`, `RAAN`, `TA` y, si `ECC > 0`, `AOP`.
-- `ctx`: contexto del Builder (usa `ctx.R`).
-
-# Devuelve
-- `Dict{String,Any}` con `SMA, ECC, INC, RAAN, AOP, TA` (km y grados).
-
-# Excepciones
-- `ErrorException`: si aparece una clave no admitida (por ejemplo `ECC` o `SMA`).
-- `ErrorException`: si falta el tamaño de la órbita, `INC`, `RAAN`, `TA` o `AOP` con `ECC > 0`.
-- `ErrorException`: si `apogee_km < perigee_km` o se mezclan las dos formas.
+Elementos keplerianos (km y grados) de una órbita LEO a partir de su altura (`altitude_km`, o
+`perigee_km` y `apogee_km`), `INC`, `RAAN`, `TA` y, si es elíptica, `AOP`. Da error si falta alguna
+clave o si se escribe `SMA` o `ECC`, que se calculan.
 
 # Ejemplo
 ```julia

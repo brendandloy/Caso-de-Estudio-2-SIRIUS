@@ -48,23 +48,8 @@ using SatelliteToolboxTransformations: r_eci_to_eci, TEME, J2000
 """
     load_tles(path) -> Vector{TLE}
 
-Lee todos los TLEs de un archivo (formato de 2 o 3 líneas).
-
-# Argumentos
-- `path::AbstractString`: ruta del archivo de TLEs.
-
-# Devuelve
-- `Vector{TLE}` en el orden del archivo. Los TLEs inválidos se descartan con un aviso
-  (lo hace `read_tles_from_file`).
-
-# Excepciones
-- `ErrorException`: si el archivo no existe o no contiene ningún TLE válido.
-
-# Ejemplo
-```julia
-tles = load_tles("config/tle/ejemplo.tle")
-tles[1].satellite_number        # 47699
-```
+Lee todos los TLEs de un archivo (formato de 2 o 3 líneas), en su orden. Los no válidos se
+descartan con un aviso; si no queda ninguno o el archivo no existe, da error.
 """
 function load_tles(path::AbstractString)
     isfile(path) || error("TLE file not found: $path")
@@ -76,20 +61,11 @@ end
 """
     select_tles(tles, selection, path) -> Vector{TLE}
 
-Filtra la lista de TLEs según el bloque `select` del grupo.
+Filtra los TLEs según el bloque `select` del grupo, con una sola clave: `norad_ids`, `names` o
+`range`. Con `nothing` se usan todos.
 
-# Argumentos
-- `tles::AbstractVector`: TLEs leídos del archivo.
-- `selection`: bloque `select` (`norad_ids`, `names` o `range`), o `nothing` para usar todos.
-- `path::AbstractString`: ruta del archivo, solo para los mensajes de error.
-
-# Devuelve
-- `Vector` con los TLEs elegidos, en el orden pedido (`norad_ids`, `names`) o del archivo (`range`).
-
-# Excepciones
-- `ErrorException`: si `select` tiene una clave no admitida, o no tiene exactamente una.
-- `ErrorException`: si un NORAD o un nombre pedido no está en el archivo.
-- `ErrorException`: si `range` no es `[primero, último]` válido dentro del archivo.
+Salen en el orden pedido (`norad_ids`, `names`) o en el del archivo (`range`). Da error si alguno
+no está en el archivo (`path`, solo para el mensaje) o si el rango no es válido.
 
 # Ejemplo
 ```julia
@@ -120,6 +96,7 @@ function select_tles(tles::AbstractVector, selection, path::AbstractString)
             tles[i]
         end
     else
+        # Tramo del archivo, con los dos extremos incluidos
         r = selection["range"]
         length(r) == 2 || error("'tle select': 'range' must be [first, last].")
         a, b = Int(r[1]), Int(r[2])
@@ -132,24 +109,14 @@ end
 """
     tle_to_elements(tle, ctx) -> Dict{String,Any}
 
-Propaga un TLE con SGP4 hasta `ctx.epoch`, pasa el estado de TEME a J2000 y lo
-convierte en elementos keplerianos osculadores.
+Propaga un TLE con SGP4 hasta `ctx.epoch`, pasa el estado de TEME a J2000 y lo convierte en
+elementos keplerianos osculadores (km y grados).
 
-Por qué existe: los elementos de un TLE son elementos MEDIOS del modelo SGP4, en
-TEME y en la época del TLE; el simulador necesita elementos osculadores en J2000
-y en la época común del escenario.
+Los elementos de un TLE son medios del modelo SGP4, en TEME y en la época del TLE; el simulador
+necesita osculadores en J2000 y en la época común del escenario. Añade `_label`, el número NORAD,
+que el Builder usa para el nombre y no escribe en el JSON.
 
-# Argumentos
-- `tle::TLE`: TLE leído con `load_tles`.
-- `ctx`: contexto del Builder (usa `ctx.epoch` y `ctx.mu`).
-
-# Devuelve
-- `Dict{String,Any}` con `SMA, ECC, INC, RAAN, AOP, TA` y `_label` = número NORAD
-  (el Builder lo usa para el nombre y no lo escribe en el JSON).
-
-# Excepciones
-- `ErrorException`: si SGP4 falla (por ejemplo, satélite reentrado a esa fecha).
-- `ErrorException`: si el estado resultante no es una órbita ligada.
+Da error si SGP4 falla (p. ej. satélite reentrado a esa fecha) o la órbita no está ligada.
 
 # Ejemplo
 ```julia
@@ -188,24 +155,8 @@ end
 """
     tle_pattern(group, ctx) -> Vector{Dict{String,Any}}
 
-Genera un miembro por cada TLE seleccionado del archivo del grupo.
-
-# Argumentos
-- `group::AbstractDict`: grupo de la spec con `file` y, opcionalmente, `select`.
-- `ctx`: contexto del Builder (usa `ctx.spec_dir`, `ctx.epoch`, `ctx.mu`).
-
-# Devuelve
-- `Vector` de diccionarios de elementos, uno por TLE seleccionado.
-
-# Excepciones
-- `ErrorException`: si falta `file`, el archivo no existe o la selección no es válida.
-- `ErrorException`: cualquier error de `tle_to_elements`.
-
-# Ejemplo
-```julia
-group = Dict("file" => "../tle/ejemplo.tle", "select" => Dict("norad_ids" => [47699]))
-tle_pattern(group, ctx)        # 1 miembro; el Builder lo llamará <grupo>_47699
-```
+Un miembro por cada TLE del archivo `file` del grupo que cumple `select` (opcional). La ruta es
+absoluta o relativa a la carpeta de la spec.
 """
 function tle_pattern(group::AbstractDict, ctx)
     haskey(group, "file") || error("Pattern 'tle' needs a 'file' with the TLEs.")

@@ -46,12 +46,13 @@ Simulador de imágenes de objetos residentes en el espacio (RSOs) captados por c
 ### Documentación
 - Cabecera al inicio de cada módulo y script: qué hace, funciones o archivos que contiene, dependencias y cualquier convenio relevante.
 - Idioma: nombres del código y mensajes de error, en inglés; docstrings, comentarios y documentación, en español.
-- `function ... end`: docstring justo encima de `function`, sin líneas en blanco (para `?nombre`). Corto: solo lo que no se deduce de la firma, sin apartados vacíos (nada de «Excepciones: Ninguna»). Con:
-  1. Firma y descripción en una o dos frases.
-  2. `Por qué existe`: para qué se usa y por qué es una función aparte, solo si no es evidente (una línea).
-  3. `# Argumentos`, `# Devuelve` y `# Excepciones`, solo si aportan algo. Las unidades, el sistema de referencia y los convenios se indican siempre.
-  4. `# Ejemplo` solo en funciones públicas o con convenios que se puedan confundir (cuaterniones, DCM, signos); máximo 2–3 líneas.
-  5. Si aplica: ecuación del modelo y su referencia (p. ej. M&G (2000) ec. 3.29; Porras, *Attitude Kinematics*, diap. 49).
+- `function ... end`: docstring justo encima de `function`, sin líneas en blanco (para `?nombre`), con el estilo del manual de Julia. Corto: solo lo que no se deduce de la firma, sin apartados vacíos (nada de «Excepciones: Ninguna»). Con:
+  1. Firma y una frase que diga qué hace. Los argumentos se nombran en el texto, con su unidad, cuando son pocos.
+  2. Si hace falta, otro párrafo con el modelo, los casos especiales, cuándo da error y para qué se usa o por qué es una función aparte (sin apartado propio de «Por qué existe»).
+  3. `# Argumentos` y `# Devuelve`, solo si hay varios valores cuyas unidades, sistema de referencia o convenio no son evidentes. Esos datos se indican siempre, en la lista o en el texto. Sin repetir los tipos de la firma.
+  4. `# Ejemplo` solo en funciones públicas o con convenios que se puedan confundir (cuaterniones, DCM, signos); máximo 2–3 líneas, salvo que haya que construir un bloque del JSON.
+  5. Si aplica: ecuación del modelo y su referencia (p. ej. Montenbruck y Gill, 2000, ec. 3.29; Porras, *Attitude Kinematics*, diap. 49).
+  6. Líneas de como mucho 100 caracteres.
 - Sintaxis compacta (`f(x) = ...`): comentario de una o dos líneas si es un helper interno y obvio; docstring corto (firma, una o dos frases, unidades) si se usa desde otro archivo o lleva un convenio.
 - En las funciones largas o con física, un comentario por paso: qué hace y por qué.
 - Comentarios de una o dos líneas que expliquen el porqué, las unidades y los convenios; no repitan lo que el código ya dice.

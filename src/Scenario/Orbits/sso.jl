@@ -23,22 +23,9 @@
 """
     sso_elements(p, ctx) -> Dict{String,Any}
 
-Calcula los elementos keplerianos de una órbita heliosíncrona a partir de su
-tamaño, la hora local del nodo ascendente y la posición en la órbita.
-
-# Argumentos
-- `p::AbstractDict`: bloque `orbit` con `altitude_km` o `perigee_km`+`apogee_km`,
-  `ltan`, `TA` y, si `ECC > 0`, `AOP`.
-- `ctx`: contexto del Builder (usa `ctx.mu`, `ctx.R` y `ctx.epoch`).
-
-# Devuelve
-- `Dict{String,Any}` con `SMA, ECC, INC, RAAN, AOP, TA` (km y grados).
-
-# Excepciones
-- `ErrorException`: si aparece `INC`, `RAAN` u otra clave no admitida.
-- `ErrorException`: si falta `ltan`, `TA`, el tamaño de la órbita o `AOP` con `ECC > 0`.
-- `ErrorException`: si no existe SSO con esa altura y excentricidad.
-- `ErrorException`: si `ltan` no tiene un formato válido.
+Elementos keplerianos (km y grados) de una órbita heliosíncrona a partir de su altura
+(`altitude_km`, o `perigee_km` y `apogee_km`), la hora local del nodo ascendente (`ltan`), `TA` y,
+si es elíptica, `AOP`. `INC` y `RAAN` se calculan: si se escriben, da error.
 
 # Ejemplo
 ```julia

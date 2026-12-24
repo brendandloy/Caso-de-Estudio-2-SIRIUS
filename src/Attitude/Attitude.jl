@@ -27,15 +27,15 @@ module Attitude
 #   Mount.jl        : montaje de la cámara en el satélite (bloque "camera_mount", C_cb) y C_ci
 #   modes/          : un archivo por modo: fixed.jl, pointing.jl, random.jl, spin.jl, tracking.jl
 #
-# Convenciones (las del tema T6, Attitude Kinematics):
+# Convenciones (Porras, Attitude Kinematics):
 #   - C_bi: DCM que pasa componentes de ECI a cuerpo (r_b = C_bi r_i). C_ib = C_biᵀ.
 #   - Cuaternión escalar primero, q = [q_η, q_1, q_2, q_3], unitario; q y -q son la misma actitud.
 #   - C(q) = (q_η² - q_vᵀq_v) I + 2 q_v q_vᵀ - 2 q_η [q_v×]  (= C_bi).
 #   - Euler: secuencia "abc" con ángulos [θ1, θ2, θ3] en orden de aplicación:
-#     C = C_c(θ3) · C_b(θ2) · C_a(θ1), con C_x, C_y, C_z las matrices elementales del T6.
+#     C = C_c(θ3) · C_b(θ2) · C_a(θ1), con C_x, C_y, C_z las matrices elementales (diap. 19).
 #   - Lo que se entrega al simulador es AttitudeData.DCM_b2i = C_ib (cuerpo -> ECI), porque la
 #     fotometría hace n_eci = DCM_b2i · n_body.
-#   - Todos los sistemas de referencia son triedros dextrógiros (T6, diap. 4) y det C = +1 (diap. 17).
+#   - Todos los sistemas de referencia son triedros dextrógiros (diap. 4) y det C = +1 (diap. 17).
 #
 # Contrato de un modo (para añadir uno nuevo basta con crear un archivo en modes/):
 #   1. struct NuevoSpec <: AttitudeSpec ... end                    parámetros ya validados
@@ -49,8 +49,8 @@ module Attitude
 #   No hay que tocar nada más: este módulo incluye todos los .jl de modes/.
 #
 # Dependencias: Types (AttitudeData, TrajectoryData), Parameters (RANDOM_W_RANGE_DEG_S,
-# ATTITUDE_MAX_STEP_DEG), Transformations (elementary_dcm), Integrators (runge_kutta_4) y JSONUtils (lectores de bloques),
-# que deben estar cargados antes.
+# ATTITUDE_MAX_STEP_DEG), Transformations (elementary_dcm), Integrators (runge_kutta_4) y
+# JSONUtils (lectores de bloques), que deben estar cargados antes.
 # =============================================================================
 
 export AttitudeSpec, register_attitude!, parse_attitude, parse_member_attitude
@@ -89,19 +89,9 @@ const ATTITUDE_ROLES = Dict{String,Tuple{Vararg{String}}}()
 """
     register_attitude!(name, f; roles=("Target", "Observer")) -> Nothing
 
-Registra la función `f(block, who)` que lee el bloque de un modo de actitud y los roles
-(objetivos, observadores o ambos) que lo pueden usar.
-
-# Argumentos
-- `name::AbstractString`: valor de `type` en el bloque `attitude` (p. ej. `"spin"`).
-- `f::Function`: función que lee y valida el bloque.
-- `roles`: `"Target"` y/o `"Observer"`; por defecto, los dos.
-
-# Devuelve
-- `nothing`.
-
-# Excepciones
-- Ninguna.
+Registra el modo de actitud `name` (el valor de `type` en el bloque `attitude`) con la
+función `f(block, who)` que lee y valida su bloque. `roles` indica quién puede usarlo:
+`"Target"`, `"Observer"` o ambos (por defecto).
 """
 function register_attitude!(name::AbstractString, f::Function; roles = ("Target", "Observer"))
     ATTITUDES[String(name)] = f
@@ -118,23 +108,16 @@ end
 
 Lee y valida un bloque `attitude` con el modo indicado en su campo `type`.
 
-# Argumentos
-- `block::AbstractDict`: bloque `attitude` (de JSON3 o de un `Dict`).
-- `name::AbstractString`: nombre del objetivo u observador, para los mensajes de error.
-- `role::AbstractString`: `"Target"` u `"Observer"`: texto de los mensajes y modos admitidos.
-
-# Devuelve
-- Un subtipo de `AttitudeSpec` (`SpinSpec`, `RandomSpec`, `FixedSpec`, `PointingSpec`, `TrackingSpec`...).
-
-# Excepciones
-- `ErrorException`: si el bloque no es un diccionario, no tiene `type`, el modo no existe
-  o no está disponible para ese rol (p. ej. `random` en un observador).
-- `ErrorException`: cualquier error de validación del modo elegido.
+`name` es el objetivo u observador y solo sirve para los mensajes de error; `role`
+(`"Target"` u `"Observer"`) decide además qué modos se admiten. Da error si el bloque no
+tiene `type`, si el modo no existe, si no está disponible para ese rol (p. ej. `random` en un
+observador) o si sus parámetros no son válidos.
 
 # Ejemplo
 ```julia
 parse_attitude(Dict("type" => "spin", "w_deg_s" => 2, "w_dir" => [0, 0, 1]), "target")
-parse_attitude(Dict("type" => "fixed", "frame" => "ECI", "q" => [1, 0, 0, 0]), "cam1"; role = "Observer")
+parse_attitude(Dict("type" => "fixed", "frame" => "ECI", "q" => [1, 0, 0, 0]), "cam1";
+               role = "Observer")
 ```
 """
 function parse_attitude(raw_block, name::AbstractString; role::AbstractString = "Target")
@@ -157,28 +140,11 @@ end
 """
     attitude_block(entry, name; role="Target") -> Dict{String,Any}
 
-Devuelve el bloque `attitude` de un objetivo u observador (del JSON del simulador
-o de un grupo de la spec) tras comprobar que existe y es un bloque `{...}`.
+Copia del bloque `attitude` de un objetivo u observador, sin validar sus parámetros. Da error
+si falta o no es un bloque `{...}`.
 
-Por qué existe: el simulador y el generador aplican exactamente las mismas reglas
-y los mismos mensajes de error.
-
-# Argumentos
-- `entry::AbstractDict`: entrada del miembro (o grupo de la spec).
-- `name::AbstractString`: nombre del miembro, para los mensajes de error.
-- `role::AbstractString`: `"Target"` u `"Observer"`; solo cambia el texto de los mensajes.
-
-# Devuelve
-- `Dict{String,Any}`: copia del bloque `attitude` (sin validar sus parámetros).
-
-# Excepciones
-- `ErrorException`: si falta el bloque `attitude` o si no es un bloque `{...}`.
-
-# Ejemplo
-```julia
-attitude_block(Dict("attitude" => Dict("type" => "spin", "w_deg_s" => 0)), "target")
-# Dict("type" => "spin", "w_deg_s" => 0)
-```
+La usan el simulador (JSON completo) y el generador (grupos de la spec), para que los dos
+apliquen las mismas reglas y den los mismos mensajes.
 """
 function attitude_block(entry, name::AbstractString; role::AbstractString = "Target")
     e = to_dict(entry)
@@ -191,25 +157,9 @@ end
 """
     parse_member_attitude(entry, name; role="Target") -> AttitudeSpec
 
-Lee la actitud de un objetivo u observador del JSON del simulador: comprueba el
-bloque con `attitude_block` y lo valida con `parse_attitude`.
-
-# Argumentos
-- `entry::AbstractDict`: entrada del miembro en la sección `targets` u `observers`.
-- `name::AbstractString`: nombre del miembro, para los mensajes de error.
-- `role::AbstractString`: `"Target"` u `"Observer"`.
-
-# Devuelve
-- Un subtipo de `AttitudeSpec`.
-
-# Excepciones
-- Las de `attitude_block` y `parse_attitude`.
-
-# Ejemplo
-```julia
-entry = Dict("SMA" => 7000, "attitude" => Dict("type" => "spin", "w_deg_s" => 0))
-parse_member_attitude(entry, "target")       # SpinSpec sin giro
-```
+Lee la actitud de un objetivo u observador del JSON del simulador: comprueba que el bloque
+existe (`attitude_block`) y lo valida (`parse_attitude`). `entry` es su entrada en la sección
+`targets` u `observers`.
 """
 function parse_member_attitude(entry, name::AbstractString; role::AbstractString = "Target")
     return parse_attitude(attitude_block(entry, name; role = role), name; role = role)
@@ -222,31 +172,17 @@ end
 """
     bind_attitude(spec, ctx) -> AttitudeSpec
 
-Completa un modo con datos que no están en su propia trayectoria: el montaje de
-la cámara o las trayectorias de otros objetos. Se llama antes de
-`compute_attitude`. Este método de reserva no hace nada (devuelve `spec`); los
-modos que lo necesitan (p. ej. `tracking`) definen el suyo.
+Completa un modo con datos que no están en su propia trayectoria: el montaje de la cámara o
+las trayectorias de otros objetos. Se llama antes de `compute_attitude`.
 
-Por qué existe: así `compute_attitude(spec, traj, sun_dir)` mantiene la misma
-firma en todos los modos y no hay que tocar los modos existentes.
+Este método de reserva devuelve `spec` sin cambios; los modos que lo necesitan (`tracking`)
+definen el suyo. Así `compute_attitude` tiene la misma firma en todos los modos.
 
 # Argumentos
-- `spec::AttitudeSpec`: actitud leída con `parse_attitude`.
 - `ctx`: `NamedTuple` con
-  - `camera_mount`: C_cb del observador (`SMatrix{3,3}`), o `nothing` si es un objetivo.
+  - `camera_mount`: C_cb del observador, o `nothing` si es un objetivo.
   - `target_names`: nombres de los objetivos del escenario (para validar), o `nothing`.
   - `trajectories`: `Dict` nombre del objetivo -> `TrajectoryData`, o `nothing` (generador).
-
-# Devuelve
-- El mismo `spec` o una copia completada.
-
-# Excepciones
-- Las del método de cada modo (p. ej. objetivo inexistente en `tracking`).
-
-# Ejemplo
-```julia
-spec = bind_attitude(spec, (camera_mount = C_cb, target_names = keys(trajs), trajectories = trajs))
-```
 """
 function bind_attitude(spec::AttitudeSpec, ctx)
     return spec
@@ -255,19 +191,13 @@ end
 """
     compute_attitude(spec, traj, sun_dir) -> AttitudeData
 
-Calcula la historia de la DCM cuerpo -> ECI de un objetivo u observador. Cada
-modo añade su propio método; este es el de reserva, que solo da error.
+Historia de la DCM cuerpo -> ECI de un objetivo u observador, una por instante de `traj.t`.
+Cada modo añade su propio método; este es el de reserva, que solo da error.
 
 # Argumentos
-- `spec::AttitudeSpec`: actitud leída con `parse_attitude` (y completada con `bind_attitude`).
-- `traj::TrajectoryData`: trayectoria del satélite (r, v en ECI, km y km/s; t en s).
-- `sun_dir::AbstractVector`: dirección unitaria del Sol en ECI en cada instante de `traj.t`.
-
-# Devuelve
-- `AttitudeData` con un `DCM_b2i` por instante de `traj.t`.
-
-# Excepciones
-- `ErrorException`: si el modo no tiene método `compute_attitude`.
+- `spec`: actitud leída con `parse_attitude` y completada con `bind_attitude`.
+- `traj`: trayectoria del satélite (r y v en ECI, km y km/s; t en s).
+- `sun_dir`: dirección unitaria del Sol en ECI en cada instante de `traj.t`.
 """
 function compute_attitude(spec::AttitudeSpec, traj::TrajectoryData, sun_dir::AbstractVector)
     error("compute_attitude is not implemented for $(typeof(spec)).")

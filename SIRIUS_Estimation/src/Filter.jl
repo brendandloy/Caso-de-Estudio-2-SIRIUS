@@ -8,8 +8,7 @@
 # El filtro estima el estado en las variables que diga orbit_state_type (módulo
 # OrbitStates). P₀ y Q se definen en posición y velocidad y se convierten; las
 # medidas se comparan en posición, y el historial se guarda en posición y velocidad.
-# Trasladado de run_kalman en scripts/Kalman_RSO.jl; a diferencia del script,
-# saca puntos sigma nuevos de (x⁻, P⁻) antes de cada actualización.
+# Antes de cada actualización se sacan puntos sigma nuevos de (x⁻, P⁻).
 #
 # Tipos: FilterHistory
 # Funciones:
@@ -57,11 +56,8 @@ end
 """
     find_start_index(epochs, measurements_by_time) -> Int
 
-Índice del primer instante de `epochs` con al menos dos LOS, el mínimo para
-triangular el estado inicial.
-
-# Excepciones
-- `ErrorException`: si no hay ninguno.
+Índice del primer instante de `epochs` con al menos dos LOS, el mínimo para triangular el estado
+inicial. Da error si no hay ninguno.
 """
 function find_start_index(epochs::AbstractVector{Float64}, measurements_by_time)
     idx = findfirst(t -> length(get(measurements_by_time, t, LosDatum[])) >= 2, epochs)
@@ -72,18 +68,12 @@ end
 """
     run_filter(inputs, cfg) -> FilterHistory
 
-Ejecuta el UKF desde el primer instante con al menos dos LOS hasta el final de la
-malla de tiempos del observador (después de la última medida solo predice).
+Ejecuta el UKF desde el primer instante con al menos dos LOS hasta el final de la malla de tiempos
+del observador (después de la última medida solo predice).
 
-Por qué existe: es el algoritmo de estimación sin lectura de archivos ni
-salidas, para poder probarlo con datos sintéticos y reutilizarlo en el Monte Carlo.
-
-# Argumentos
-- `inputs::KalmanInputs`: medidas y estados medidos de los observadores (ver `?load_kalman_inputs`).
-- `cfg::KalmanConfig`: variables del estado, parámetros del UKF, σ y ruido de proceso.
-
-# Excepciones
-- Las de `find_orbit_state_type`, `find_start_index` e `init_state_guess`.
+Es el algoritmo de estimación sin lectura de archivos ni salidas, para poder probarlo con datos
+sintéticos y reutilizarlo en el Monte Carlo. `inputs` son las medidas y los estados medidos de los
+observadores (`?load_kalman_inputs`).
 """
 function run_filter(inputs::KalmanInputs, cfg::KalmanConfig)
     epochs_all = first(values(inputs.observer_tracks)).t

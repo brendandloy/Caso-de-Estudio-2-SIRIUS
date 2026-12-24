@@ -3,8 +3,7 @@
 #
 # Gráficas del Monte Carlo (PNG y PDF, con CairoMakie) en función del número de
 # observadores: media y dispersión del RMS tras la convergencia y del tiempo de
-# convergencia, y porcentaje de casos que convergen. Trasladado de
-# scripts/MonteCarlo.jl de SIRIUS (antes con GLMakie), con los mismos títulos.
+# convergencia, y porcentaje de casos que convergen.
 #
 # Funciones:
 #   save_metric_grid            : figura 2x2 de cuatro columnas de mc_statistics.csv

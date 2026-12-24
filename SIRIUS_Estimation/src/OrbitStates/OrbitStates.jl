@@ -65,10 +65,8 @@ register_orbit_state_type!(name::AbstractString, state_type::OrbitStateType) =
 """
     find_orbit_state_type(name) -> OrbitStateType
 
-Juego de variables registrado con el nombre `name` (p. ej. `"modified_equinoctial"`).
-
-# Excepciones
-- `ErrorException`: si no existe; el mensaje da los nombres disponibles.
+Juego de variables registrado con el nombre `name` (p. ej. `"modified_equinoctial"`). Si no existe,
+da error con los nombres disponibles.
 """
 function find_orbit_state_type(name::AbstractString)
     haskey(ORBIT_STATE_TYPES, name) || error(
@@ -95,24 +93,20 @@ function to_cartesian end
 """
     state_derivative(state_type, s, a_pert) -> Vector{Float64}
 
-Derivada temporal del estado `s`, en las variables de `state_type`, con la
-atracción central de la Tierra (μ/r²) más una aceleración perturbadora.
+Derivada temporal del estado `s`, en las variables de `state_type`, con la atracción central de la
+Tierra (μ/r²) más la aceleración perturbadora `a_pert` (km/s², ECI, sin el término central).
 
-Por qué existe: es la única parte de la ecuación de movimiento que depende de las
-variables; el modelo de fuerzas que calcula `a_pert` es común a todas.
-
-# Argumentos
-- `a_pert`: aceleración perturbadora en ejes ECI (km/s²), sin el término central.
+Es la única parte de la ecuación de movimiento que depende de las variables; el modelo de fuerzas
+que calcula `a_pert` es común a todas.
 """
 function state_derivative end
 
 """
     cartesian_jacobian(state_type, s) -> Matrix{Float64}
 
-J = ∂[r; v]/∂s (6×6) en el estado `s`, por diferencias centradas de `to_cartesian`.
-
-Por qué existe: es lo que hace falta para convertir covarianzas. Se deriva
-`to_cartesian` y no `from_cartesian` porque es continua en L = ±180°.
+J = ∂[r; v]/∂s (6×6) en el estado `s`, por diferencias centradas de `to_cartesian`. Sirve para
+convertir covarianzas. Se deriva `to_cartesian` y no `from_cartesian` porque es continua en
+L = ±180°.
 """
 function cartesian_jacobian(state_type::OrbitStateType, s::AbstractVector{Float64})
     J = zeros(6, 6)

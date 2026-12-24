@@ -125,20 +125,9 @@ const KEY_PRIORITY = Dict(k => i for (i, k) in enumerate(KEY_ORDER))
 """
     sortkey(k) -> Tuple{Int,String,Int}
 
-Clave de ordenación de un nombre: primero las claves del esquema (en el
-orden de KEY_ORDER) y luego el resto en orden natural (cam2 antes que cam10).
-
-Por qué existe: Julia no garantiza el orden de las claves de un `Dict`, y sin
-esto el JSON saldría desordenado (o con cam10 antes que cam2).
-
-# Argumentos
-- `k::AbstractString`: nombre de la clave.
-
-# Devuelve
-- `Tuple{Int,String,Int}`: (prioridad, texto sin dígitos finales, número final).
-
-# Excepciones
-- Ninguna.
+Clave de ordenación de un nombre del JSON: primero las claves del esquema (en el orden de
+`KEY_ORDER`) y luego el resto en orden natural (cam2 antes que cam10). Julia no garantiza el
+orden de las claves de un `Dict`.
 
 # Ejemplo
 ```julia
@@ -154,26 +143,8 @@ end
 """
     write_scalar(io, x)
 
-Escribe un valor escalar como JSON en `io`.
-
-Por qué existe: JSON no admite NaN ni Inf; esta función lo detecta antes de
-escribir un JSON que el simulador no podría leer.
-
-# Argumentos
-- `io::IO`: flujo de salida.
-- `x`: número, texto o booleano.
-
-# Devuelve
-- `nothing`.
-
-# Excepciones
-- `ErrorException`: si `x` es un decimal no finito (NaN o Inf).
-
-# Ejemplo
-```julia
-write_scalar(stdout, 2.5)        # imprime 2.5
-write_scalar(stdout, NaN)        # error: Non-finite value cannot be written to JSON.
-```
+Escribe un número, texto o booleano como JSON en `io`. Da error si es NaN o Inf, que JSON no
+admite.
 """
 function write_scalar(io::IO, x)
     x isa AbstractFloat && !isfinite(x) && error("Non-finite value cannot be written to JSON.")
@@ -183,32 +154,9 @@ end
 """
     write_value(io, x, level)
 
-Escribe recursivamente un valor como JSON con sangría de 4 espacios por nivel.
-Los diccionarios salen con las claves ordenadas por `sortkey` y los vectores
-en una sola línea.
-
-Por qué existe: `JSON3.pretty` pone cada número de un vector en su propia
-línea y no ordena las claves; este formato imita el de tus JSON escritos a mano.
-
-# Argumentos
-- `io::IO`: flujo de salida.
-- `x`: diccionario, vector o escalar.
-- `level::Int`: nivel de anidamiento actual (controla la sangría).
-
-# Devuelve
-- `nothing`.
-
-# Excepciones
-- `ErrorException`: si hay un decimal no finito en `x`.
-
-# Ejemplo
-```julia
-write_value(stdout, Dict("b" => [1, 2], "a" => 1.5), 0)
-# {
-#     "a": 1.5,
-#     "b": [1, 2]
-# }
-```
+Escribe de forma recursiva un valor como JSON, con sangría de 4 espacios por nivel, las claves
+ordenadas por `sortkey` y los vectores en una sola línea, como en un JSON escrito a mano
+(`JSON3.pretty` pone cada número en su línea y no ordena las claves).
 """
 function write_value(io::IO, x, level::Int)
     if x isa AbstractDict
@@ -236,24 +184,8 @@ end
 """
     write_config(path, cfg) -> String
 
-Escribe el escenario completo como JSON en disco, creando las carpetas necesarias.
-
-# Argumentos
-- `path::AbstractString`: ruta del archivo de salida.
-- `cfg::AbstractDict`: escenario completo.
-
-# Devuelve
-- `String`: la ruta escrita.
-
-# Excepciones
-- `ErrorException`: si `cfg` contiene un decimal no finito.
-- `SystemError`: si no se puede crear la carpeta o escribir el archivo.
-
-# Ejemplo
-```julia
-cfg = generate_config(spec)
-write_config("output/mi_escenario/run_config.json", cfg)
-```
+Escribe el escenario completo como JSON en `path`, creando las carpetas necesarias, y devuelve la
+ruta.
 """
 function write_config(path::AbstractString, cfg::AbstractDict)
     mkpath(dirname(abspath(path)))
@@ -271,28 +203,9 @@ end
 """
     validate_elements(name, el, ctx)
 
-Comprueba que los elementos de un miembro son físicamente razonables.
-
-# Argumentos
-- `name::AbstractString`: nombre del miembro, para los mensajes de error.
-- `el::AbstractDict`: elementos devueltos por el plugin de órbita.
-- `ctx`: contexto del Builder (usa `ctx.R`).
-
-# Devuelve
-- `nothing`.
-
-# Excepciones
-- `ErrorException`: si falta algún elemento, `SMA <= 0`, `ECC` fuera de [0,1),
-  `INC` fuera de [-180,180] o el perigeo queda bajo la superficie terrestre.
-- Emite un aviso (no un error) si la altitud del perigeo es menor de 150 km.
-
-# Ejemplo
-```julia
-el = Dict("SMA" => 7000.0, "ECC" => 0.001, "INC" => 90.0, "RAAN" => 0.0, "AOP" => 0.0, "TA" => 0.0)
-validate_elements("cam1", el, ctx)        # correcto, devuelve nothing
-el["SMA"] = 6000.0
-validate_elements("cam1", el, ctx)        # error: perigee radius ... is below the Earth radius
-```
+Comprueba que los elementos de un miembro son físicamente razonables. Da error si falta alguno,
+`SMA ≤ 0`, `ECC` está fuera de [0, 1), `INC` fuera de [-180, 180] o el perigeo queda bajo la
+superficie terrestre (`ctx.R`); avisa si el perigeo está a menos de 150 km de altura.
 """
 function validate_elements(name::AbstractString, el::AbstractDict, ctx)
     for k in ELEMENT_KEYS
@@ -317,40 +230,20 @@ end
 """
     resolve_attitude(group, name, ctx; role="Target", camera_mount=nothing) -> Dict{String,Any}
 
-Obtiene el bloque `attitude` de un objetivo u observador a partir de su grupo de la
-spec y lo valida con el mismo código que usa el simulador (`Attitude.parse_attitude`
-y `Attitude.bind_attitude`).
+Bloque `attitude` de un miembro, listo para el JSON, a partir de su grupo de la spec y validado
+con el mismo código que usa el simulador (`parse_attitude` y `bind_attitude`). No modifica la
+spec.
 
-Reglas:
-- El grupo debe tener un bloque `attitude` (mismas reglas que el simulador,
-  ver `Attitude.attitude_block`).
-- Modo `random`: cada miembro recibe su propia semilla, sacada de un flujo
-  aleatorio de la spec separado del de las órbitas (cambiar la actitud no altera
-  las órbitas aleatorias). Por eso la spec no admite `seed` dentro del bloque.
+- Modo `random`: cada miembro recibe su propia semilla, sacada de un generador aleatorio de la
+  spec separado del de las órbitas (cambiar la actitud no altera las órbitas aleatorias). Por eso
+  no se admite `seed` dentro del bloque.
 - Modo `tracking` (solo observadores): el objetivo debe existir en `ctx.targets` y
   `roll.body_axis` no puede ser paralelo al boresight de la cámara.
 
 # Argumentos
-- `group::AbstractDict`: grupo de la spec al que pertenece el miembro.
-- `name::AbstractString`: nombre del miembro, para los mensajes de error.
 - `ctx`: contexto del Builder (usa `ctx.rng_attitude` y, si existe, `ctx.targets`).
-- `role::AbstractString`: `"Target"` u `"Observer"`.
-- `camera_mount`: C_cb del observador (de `Attitude.parse_camera_mount`), o `nothing` en los objetivos.
-
-# Devuelve
-- `Dict{String,Any}`: bloque `attitude` listo para el JSON (copia; no modifica la spec).
-
-# Excepciones
-- `ErrorException`: si el grupo no tiene bloque `attitude` o pone `seed` en un bloque `random`.
-- Cualquier error de validación de `Attitude.parse_attitude` o `Attitude.bind_attitude`.
-
-# Ejemplo
-```julia
-resolve_attitude(Dict("attitude" => Dict("type" => "spin", "w_deg_s" => 0)), "target", ctx)
-# Dict("type" => "spin", "w_deg_s" => 0)
-resolve_attitude(Dict("attitude" => Dict("type" => "random")), "target1", ctx)
-# Dict("type" => "random", "seed" => 2861592718)
-```
+- `role`: `"Target"` u `"Observer"`.
+- `camera_mount`: C_cb del observador (`parse_camera_mount`), o `nothing` en los objetivos.
 """
 function resolve_attitude(group::AbstractDict, name::AbstractString, ctx;
                           role::AbstractString = "Target", camera_mount = nothing)
@@ -376,27 +269,11 @@ end
 """
     resolve_camera_mount(group, name) -> Dict{String,Any}
 
-Obtiene el bloque `camera_mount` de un observador a partir de su grupo de la spec
-y lo valida con el mismo código que usa el simulador (`Attitude.parse_camera_mount`).
-Si el grupo no lo tiene, se usa el montaje por defecto (boresight = +z cuerpo,
-arriba de la imagen = -y cuerpo) y se avisa; el bloque se escribe en el JSON para
-que siempre quede claro cómo está la cámara.
+Bloque `camera_mount` de un observador, listo para el JSON, a partir de su grupo de la spec y
+validado con el mismo código que usa el simulador (`parse_camera_mount`).
 
-# Argumentos
-- `group::AbstractDict`: grupo de la spec al que pertenece el observador.
-- `name::AbstractString`: nombre del observador, para los mensajes.
-
-# Devuelve
-- `Dict{String,Any}`: bloque `camera_mount` listo para el JSON (copia; no modifica la spec).
-
-# Excepciones
-- Cualquier error de `Attitude.camera_mount_block` o `Attitude.parse_camera_mount`.
-
-# Ejemplo
-```julia
-resolve_camera_mount(Dict("camera_mount" => Dict("boresight" => [1, 0, 0], "up" => [0, 0, 1])), "cam1")
-resolve_camera_mount(Dict{String,Any}(), "cam1")     # aviso + montaje por defecto
-```
+Sin bloque se usa el montaje por defecto (boresight = +z cuerpo, arriba de la imagen = -y cuerpo)
+y se avisa; se escribe igualmente en el JSON para que siempre quede claro cómo está la cámara.
 """
 function resolve_camera_mount(group::AbstractDict, name::AbstractString)
     block = deepcopy(camera_mount_block(group, name))   # copia: el mismo grupo da varios miembros
@@ -407,38 +284,16 @@ end
 """
     resolve_member_shape(group, name, ctx) -> Dict{String,Any}
 
-Obtiene el bloque `shape` de un objetivo a partir de su grupo de la spec y lo
-resuelve con el mismo código que usa el simulador (`Geometry.resolve_shape`): lo que
-no se dé (forma con `"random"` o medidas) se sortea con el modelo de población.
+Bloque `shape` de un objetivo, listo para el JSON, a partir de su grupo de la spec y resuelto con
+el mismo código que usa el simulador (`resolve_shape`): lo que no se dé se sortea con el modelo
+de población, y se imprimen la forma y la L_c.
 
-Reglas:
-- El grupo debe tener un bloque `shape` (ver `Geometry.shape_block`).
-- Sin `seed` en el bloque, cada miembro recibe su propia semilla, sacada de un flujo
-  aleatorio de la spec separado del de las órbitas y del de las actitudes.
-- Con `seed`, todos los miembros del grupo la usan: misma malla y mismas ópticas.
-  Sirve para experimentos controlados (p. ej. el mismo objeto con dos actitudes).
-  La semilla del flujo se saca igual, para no cambiar la del resto de objetivos.
+- Sin `seed` en el bloque, cada miembro recibe su propia semilla, sacada de un generador
+  aleatorio separado del de las órbitas y del de las actitudes (`ctx.rng_shape`).
+- Con `seed`, todos los miembros del grupo la usan: misma malla y mismas ópticas. Sirve para
+  experimentos controlados (p. ej. el mismo objeto con dos actitudes). La semilla se saca del
+  generador igualmente, para no cambiar la del resto de objetivos.
 - `class` no se admite en la spec: solo la escribe el generador.
-- Con medidas sorteadas se imprime la forma y la L_c de cada miembro.
-
-# Argumentos
-- `group::AbstractDict`: grupo de la spec al que pertenece el objetivo.
-- `name::AbstractString`: nombre del objetivo, para los mensajes.
-- `ctx`: contexto del Builder (usa `ctx.rng_shape`).
-
-# Devuelve
-- `Dict{String,Any}`: bloque `shape` con todas las medidas y `seed`, listo para el JSON.
-
-# Excepciones
-- `ErrorException`: si el grupo no tiene bloque `shape`, pone `class` en él o la
-  `seed` no es un entero ≥ 0.
-- Cualquier error de `Geometry.resolve_shape`.
-
-# Ejemplo
-```julia
-resolve_member_shape(Dict("shape" => Dict("type" => "random")), "target1", ctx)
-# Dict("type" => "fragment", "class" => "fragment", "lc_m" => 0.137, "seed" => 3518...)
-```
 """
 function resolve_member_shape(group::AbstractDict, name::AbstractString, ctx)
     block = shape_block(group, name)
@@ -466,26 +321,13 @@ end
 """
     build_section(groups, ctx, role) -> Dict{String,Any}
 
-Construye la sección `targets` u `observers` del escenario: expande cada
-grupo con su patrón, valida los miembros y añade los campos propios del rol.
+Construye la sección `targets` (`role = :target`) u `observers` (`:observer`) del escenario:
+expande cada grupo de la spec con su patrón, valida los miembros y añade los bloques de cada uno
+(`build_member`).
 
-# Argumentos
-- `groups::AbstractDict`: grupos de la spec (nombre del grupo -> definición).
-- `ctx`: contexto del Builder (incluye `ctx.member_fields`).
-- `role::Symbol`: `:observer` (añade `camera_mount`, `attitude` y sigmas) u otro valor, que se trata como
-  objetivo (añade `attitude` y `shape`).
-
-# Devuelve
-- `Dict{String,Any}`: nombre del miembro -> entrada lista para el JSON.
-  Nombres: `grupo_etiqueta` si el patrón da `_label` (p. ej. NORAD de un TLE),
-  `grupo` si hay un solo miembro y `grupo1..grupoN` si hay varios.
-
-# Excepciones
-- `ErrorException`: si el patrón no existe o no devuelve miembros.
-- `ErrorException`: si hay nombres duplicados o un miembro no supera la validación.
-- `ErrorException`: si un observador tiene un `camera_mount` no válido (ver `resolve_camera_mount`).
-- `ErrorException`: si un miembro no tiene una actitud válida (ver `resolve_attitude`).
-- `ErrorException`: si un objetivo no tiene una forma válida (ver `resolve_member_shape`).
+Devuelve un `Dict` nombre -> entrada. Los nombres son `grupo_etiqueta` si el patrón da `_label`
+(p. ej. el NORAD de un TLE), `grupo` si hay un solo miembro y `grupo1..grupoN` si hay varios. Da
+error si un nombre se repite o si algún miembro no es válido.
 
 # Ejemplo
 ```julia
@@ -524,26 +366,9 @@ member_name(group_name, el, idx, n) = haskey(el, "_label") ? string(group_name, 
 """
     build_member(group, name, el, ctx, role) -> Dict{String,Any}
 
-Entrada de un miembro en el JSON completo: sus elementos orbitales y, según el
-papel, los bloques ya resueltos. Observadores: `camera_mount`, `attitude` y
-errores de navegación (el valor del grupo gana al general). Objetivos:
-`attitude` y `shape`.
-
-Por qué existe: separa lo que se escribe de cada miembro del recorrido de los
-grupos y patrones en `build_section`.
-
-# Argumentos
-- `group::AbstractDict`: grupo de la spec al que pertenece el miembro.
-- `name::AbstractString`: nombre del miembro (`member_name`).
-- `el::AbstractDict`: elementos orbitales devueltos por el patrón (ya validados).
-- `ctx`: contexto del generador (`generate_config`).
-- `role::Symbol`: `:target` u `:observer`.
-
-# Devuelve
-- `Dict{String,Any}` con `SMA`…`TA` y los bloques del miembro.
-
-# Excepciones
-- Las de `resolve_attitude`, `resolve_camera_mount` y `resolve_member_shape`.
+Entrada de un miembro en el JSON completo: sus elementos orbitales `el` (ya validados) y los
+bloques ya resueltos de su papel. Observadores: `camera_mount`, `attitude` y errores de
+navegación (el valor del grupo gana al general). Objetivos: `attitude` y `shape`.
 """
 function build_member(group::AbstractDict, name::AbstractString, el::AbstractDict, ctx, role::Symbol)
     entry = Dict{String,Any}(k => el[k] for k in ELEMENT_KEYS)
@@ -564,30 +389,12 @@ end
 """
     check_known_keys(block, ref, who)
 
-Comprueba, de forma recursiva, que todas las claves de `block` existen en el
-diccionario de referencia `ref` (p. ej. `DEFAULT_TEMPLATE`).
+Da error si `block` tiene, a cualquier nivel, una clave que no está en el diccionario de
+referencia `ref` (p. ej. `DEFAULT_TEMPLATE`).
 
-Por qué existe: una errata en `scenario` o `member_fields` (p. ej.
-`"image_generation_flg"`) se copiaría al JSON sin efecto y el simulador usaría
-el valor por defecto sin avisar. La lista de claves válidas está en
+Una errata en `scenario` o `member_fields` (p. ej. `"image_generation_flg"`) se copiaría al JSON
+sin efecto y el simulador usaría el valor por defecto sin avisar. Las claves válidas están en
 `config/specs/plantilla.json`.
-
-# Argumentos
-- `block::AbstractDict`: bloque a comprobar.
-- `ref::AbstractDict`: bloque de referencia con todas las claves admitidas.
-- `who::AbstractString`: nombre del bloque, para los mensajes de error.
-
-# Devuelve
-- `nothing`.
-
-# Excepciones
-- `ErrorException`: si aparece una clave que no está en `ref` (el mensaje lista las admitidas).
-
-# Ejemplo
-```julia
-check_known_keys(Dict("image_generation_flg" => true), DEFAULT_TEMPLATE, "scenario")
-# error: 'scenario': unknown parameter 'image_generation_flg'. Allowed: ...
-```
 """
 function check_known_keys(block::AbstractDict, ref::AbstractDict, who::AbstractString)
     check_keys(block, keys(ref); who = who)
@@ -604,22 +411,13 @@ end
 """
     generate_config(spec; spec_dir=pwd()) -> Dict{String,Any}
 
-Convierte una spec en el diccionario completo de escenario. Mezcla los
-valores de fábrica, el archivo `template` (opcional) y el bloque `scenario`,
-y construye `targets` y `observers`.
+Convierte una spec ya leída en el diccionario completo de escenario, con el esquema que lee
+`load_config`: mezcla los valores por defecto (`scenario_defaults`) y construye `targets` y
+`observers`.
 
-# Argumentos
-- `spec::AbstractDict`: spec ya leída (`template`, `scenario`, `member_fields`, `seed`, `targets`, `observers`).
-- `spec_dir::AbstractString`: carpeta de la spec; resuelve rutas relativas de `template`.
-
-# Devuelve
-- `Dict{String,Any}` con el escenario completo, en el esquema de Config.load_config.
-
-# Excepciones
-- `ErrorException`: si la spec, `scenario`, el `template` o `member_fields` tienen una clave desconocida.
-- `ErrorException`: si el `template` no existe o no se puede leer.
-- `ErrorException`: si la spec no tiene al menos un objetivo y un observador.
-- `ErrorException`: cualquiera de los errores de `build_section` y de los plugins.
+`spec_dir` es la carpeta de la spec, desde la que se interpretan las rutas relativas (`template`,
+archivos TLE). Da error si hay claves desconocidas o si falta al menos un objetivo y un
+observador.
 
 # Ejemplo
 ```julia
@@ -653,22 +451,9 @@ end
 """
     scenario_defaults(spec, spec_dir) -> (Dict{String,Any}, Dict{String,Any})
 
-Parte común del escenario y campos por defecto de los miembros: valores de
-fábrica, encima el `template` (si lo hay, sin sus miembros) y encima los bloques
-`scenario` y `member_fields` de la spec. Comprueba que no hay claves desconocidas.
-
-Por qué existe: separa la mezcla de valores por defecto de la construcción de los
-miembros en `generate_config`.
-
-# Argumentos
-- `spec::AbstractDict`: spec leída con `read_json`.
-- `spec_dir::AbstractString`: carpeta de la spec, para rutas relativas del `template`.
-
-# Devuelve
-- `(cfg, member_fields)`.
-
-# Excepciones
-- `ErrorException`: si el `template` no se puede leer o hay claves desconocidas.
+Parte común del escenario y campos por defecto de los miembros: valores de fábrica, encima el
+`template` (si lo hay, sin sus miembros) y encima los bloques `scenario` y `member_fields` de la
+spec. Comprueba que no hay claves desconocidas y devuelve `(cfg, member_fields)`.
 """
 function scenario_defaults(spec::AbstractDict, spec_dir::AbstractString)
     cfg = deepcopy(DEFAULT_TEMPLATE)                      # valores de fábrica del escenario
@@ -696,26 +481,12 @@ end
 """
     generator_context(cfg, member_fields, spec_dir, seed) -> NamedTuple
 
-Contexto que reciben todos los plugins del generador: época, μ y R, campos por
-defecto de los miembros, carpeta de la spec y los generadores aleatorios.
+Contexto que reciben todos los plugins del generador: época, μ (km³/s²) y R (km), campos por
+defecto de los miembros, carpeta de la spec y los generadores aleatorios que salen de `seed`.
 
-`rng` es el común de los plugins (p. ej. `random_LEO`); `rng_attitude` da las
-semillas de las actitudes `random` y `rng_shape` las de las formas. Van aparte para
-que cambiar una no altere las órbitas ni la otra.
-
-Por qué existe: reúne en un sitio cómo se derivan los generadores aleatorios de la
-semilla de la spec.
-
-# Argumentos
-- `cfg`, `member_fields`: salida de `scenario_defaults`.
-- `spec_dir::AbstractString`: carpeta de la spec (rutas relativas, p. ej. archivos TLE).
-- `seed::Int`: semilla de la spec (`get_or_draw_seed`).
-
-# Devuelve
-- `NamedTuple` `(epoch, mu, R, member_fields, spec_dir, rng, rng_attitude, rng_shape)`.
-
-# Excepciones
-- `ArgumentError`: si `init_epoch` no es una fecha válida.
+`rng` es el común de los plugins (p. ej. `random_LEO`); `rng_attitude` da las semillas de las
+actitudes `random` y `rng_shape` las de las formas. Van aparte para que cambiar una no altere las
+órbitas ni la otra.
 """
 function generator_context(cfg::AbstractDict, member_fields::AbstractDict, spec_dir::AbstractString, seed::Int)
     return (epoch = DateTime(String(cfg["init_epoch"])), mu = MU_EARTH, R = R_EARTH,
@@ -726,24 +497,8 @@ end
 """
     generate_config_file(spec_path, out_path) -> String
 
-Lee una spec desde disco, genera el escenario completo y lo escribe como
-JSON. Imprime los nombres de los objetivos y observadores generados.
-
-# Argumentos
-- `spec_path::AbstractString`: ruta de la spec.
-- `out_path::AbstractString`: ruta del JSON de salida.
-
-# Devuelve
-- `String`: la ruta del JSON escrito.
-
-# Excepciones
-- `ErrorException`: si la spec no existe, no se puede leer o no es válida.
-- `SystemError`: si no se puede escribir el archivo de salida.
-
-# Ejemplo
-```julia
-generate_config_file("config/specs/ejemplo_sso_geo.json", "output/ejemplo_sso_geo/run_config.json")
-```
+Lee una spec, genera el escenario completo y lo escribe como JSON en `out_path`. Imprime los
+nombres de los objetivos y observadores generados y devuelve la ruta escrita.
 """
 function generate_config_file(spec_path::AbstractString, out_path::AbstractString)
     spec_path = abspath(spec_path)

@@ -13,25 +13,17 @@
 """
     detected_targets_table(target_names, target_trajs, photometry_data, observer_name, r_obs, i, vmag_limit) -> DataFrame
 
-RSOs que detecta el observador en el instante `i`: visibles según la fotometría (línea de
-visión libre y no en umbra) y con magnitud `V ≤ vmag_limit`, la misma magnitud límite de la
-cámara que se aplica a las estrellas del catálogo.
+RSOs que detecta el observador en el instante de índice `i`: visibles según la fotometría (línea
+de visión libre y no en umbra) y con magnitud `V ≤ vmag_limit`, la misma magnitud límite que se
+aplica a las estrellas. Tabla con `target_name`, `ra`, `dec` (°) y `mag`.
 
-Por qué existe: es el único punto donde se decide qué RSOs entran en la imagen, en
-`target_pixels.csv` y en las medidas LOS, así que el corte de magnitud vale para todos.
+Es el único punto donde se decide qué RSOs entran en la imagen, en `target_pixels.csv` y en las
+medidas LOS, así que el corte de magnitud vale para todos.
 
 # Argumentos
-- `target_names`, `target_trajs`: objetivos y sus trayectorias (ECI, km).
+- `target_trajs`: trayectorias de los objetivos (ECI, km), en el orden de `target_names`.
 - `photometry_data`: `vmag` e `is_visible` de cada par (observador, objetivo).
-- `observer_name::Symbol`, `r_obs::SVector{3,Float64}`: observador y su posición (ECI, km).
-- `i::Int`: índice del instante.
-- `vmag_limit::Real`: magnitud límite de la cámara (`vmag_limit` de `camera_config`).
-
-# Devuelve
-- `DataFrame` con `target_name`, `ra`, `dec` (°) y `mag`.
-
-# Excepciones
-- Ninguna.
+- `r_obs`: posición del observador en ECI (km).
 """
 function detected_targets_table(target_names::Vector{Symbol}, target_trajs::Vector{TrajectoryData},
     photometry_data::AbstractDict{Tuple{Symbol,Symbol},<:NamedTuple},
@@ -49,6 +41,7 @@ function detected_targets_table(target_names::Vector{Symbol}, target_trajs::Vect
         vmag = phot.vmag[i]
         (isfinite(vmag) && vmag <= vmag_limit) || continue    # más débil que el límite: no se detecta
 
+        # Dirección observador -> objetivo como ascensión recta y declinación
         rel = target_traj.r[i] - r_obs
         d = norm(rel)
         d > 0.0 || continue
@@ -67,26 +60,13 @@ end
 """
     targets_in_view(target_names, target_trajs, photometry_data, observer_name, r_obs, i, C_ci, config) -> (DataFrame, DataFrame, NamedTuple)
 
-RSOs que detecta el observador en el instante `i` (iluminados, en LOS y con `V ≤ vmag_limit`,
-ver `detected_targets_table`) y, de ellos, los que caen en el sensor de la cámara
-(`light_sources_in_view`), con sus píxeles.
-
-Por qué existe: separa la selección de RSOs del bucle de `camera_sim!`.
-
-# Argumentos
-- `target_names`, `target_trajs`: objetivos y sus trayectorias.
-- `photometry_data`: magnitud y visibilidad de cada par (observador, objetivo).
-- `observer_name::Symbol`, `r_obs::SVector{3,Float64}`: observador y su posición (ECI, km).
-- `i::Int`: índice del instante.
-- `C_ci::AbstractMatrix`: DCM ECI -> cámara en este instante.
-- `config`: `camera_config` (usa `intrinsics`, `mag0`, `flux0` y `vmag_limit`).
+RSOs que detecta el observador en el instante de índice `i` (`?detected_targets_table`) y, de
+ellos, los que caen en el sensor (`light_sources_in_view`), con sus píxeles. `C_ci` es la DCM
+ECI -> cámara de ese instante.
 
 # Devuelve
-- `(detected_targets, targets_in_fov, target_pixels)`: tablas con `target_name`, `ra`, `dec` (°) y `mag`,
-  y los `(x, y, flux)` de los que caen en el sensor.
-
-# Excepciones
-- Ninguna.
+- `(detected_targets, targets_in_fov, target_pixels)`: las dos tablas, con `target_name`, `ra`,
+  `dec` (°) y `mag`, y los `(x, y, flux)` de los que caen en el sensor.
 """
 function targets_in_view(target_names, target_trajs, photometry_data, observer_name::Symbol, r_obs::SVector{3,Float64},
                         i::Int, C_ci::AbstractMatrix, config)
@@ -97,6 +77,12 @@ function targets_in_view(target_names, target_trajs, photometry_data, observer_n
     return detected_targets, targets_in_fov, target_pixels
 end
 
+"""
+    add_los_noise(rng, u, σ_rad) -> SVector{3,Float64}
+
+Dirección `u` (unitaria) con un error angular gaussiano de desviación `σ_rad` (rad) en cada una de
+las dos direcciones perpendiculares a ella; el resultado se normaliza.
+"""
 function add_los_noise(rng::AbstractRNG, u::SVector{3,Float64}, σ_rad::Real)
     σ = Float64(σ_rad)
 
@@ -104,7 +90,7 @@ function add_los_noise(rng::AbstractRNG, u::SVector{3,Float64}, σ_rad::Real)
         return u
     end
 
-    # Build an orthonormal basis in the plane normal to the LOS.
+    # Base ortonormal del plano perpendicular a u, con el eje de referencia menos alineado con ella
     ref = abs(u[3]) < 0.9 ? SVector{3,Float64}(0.0, 0.0, 1.0) : SVector{3,Float64}(1.0, 0.0, 0.0)
 
     e1 = normalize(cross(u, ref))
@@ -115,6 +101,13 @@ function add_los_noise(rng::AbstractRNG, u::SVector{3,Float64}, σ_rad::Real)
     return normalize(u + du)
 end
 
+"""
+    add_los_measurements!(rng, observer_measurements, detected_targets, t, los_sigma_arcsec, has_meas_error)
+
+Añade a `observer_measurements` una medida LOS por objetivo de `detected_targets` en el instante `t`
+(s): dirección verdadera en ECI, magnitud y dirección con error (`los_sigma_arcsec`, ″). Sin error
+de medida (`has_meas_error = false`), la dirección con error es `NaN`.
+"""
 function add_los_measurements!(rng::AbstractRNG, observer_measurements::Dict{Symbol,Vector{LOSMeasurement}}, detected_targets::DataFrame, t::Float64,
                    los_sigma_arcsec::Real, has_meas_error::Bool)
 
@@ -147,24 +140,8 @@ end
 """
     log_target_pixels!(target_pixel_table, observer_name, targets_in_fov, target_pixels, t, image_name) -> Nothing
 
-Añade a `target_pixel_table` una fila por RSO en el FOV: observador, objetivo, instante, imagen,
-píxel (x, y) y magnitud (3 decimales).
-
-Por qué existe: es el contenido de `target_pixels.csv`; separa su formato del bucle.
-
-# Argumentos
-- `target_pixel_table::DataFrame`: tabla de salida; se modifica.
-- `observer_name::Symbol`: observador.
-- `targets_in_fov::DataFrame`: RSOs en el FOV (`targets_in_view`).
-- `target_pixels`: sus píxeles (`compute_pixels_and_flux`).
-- `t::Real`: instante (s).
-- `image_name::AbstractString`: imagen a la que corresponden.
-
-# Devuelve
-- `nothing`.
-
-# Excepciones
-- Ninguna.
+Añade a `target_pixel_table` (el contenido de `target_pixels.csv`) una fila por RSO en el FOV:
+observador, objetivo, instante `t` (s), imagen, píxel (x, y) y magnitud con 3 decimales.
 """
 function log_target_pixels!(target_pixel_table::DataFrame, observer_name::Symbol, targets_in_fov::DataFrame, target_pixels,
                      t::Real, image_name::AbstractString)

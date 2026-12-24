@@ -30,51 +30,24 @@ using StaticArrays
 """
     read_json(path) -> Dict{String,Any}
 
-Lee un archivo JSON y lo devuelve como diccionario.
-
-# Argumentos
-- `path::AbstractString`: ruta del archivo JSON.
-
-# Devuelve
-- `Dict{String,Any}` con el contenido del archivo.
-
-# Excepciones
-- `ErrorException`: si el archivo no existe.
-- `ErrorException`: si el JSON no se puede interpretar (p. ej. llaves sobrantes al final).
-
-# Ejemplo
-```julia
-spec = read_json("config/specs/ejemplo_leo.json")
-keys(spec)        # "scenario", "targets", "observers"
-```
+Lee un archivo JSON y lo devuelve como diccionario. Da error si no existe o no se puede
+interpretar (p. ej. llaves sobrantes al final).
 """
 function read_json(path::AbstractString)
     isfile(path) || error("File not found: $path")
     try
         return JSON3.read(read(path, String), Dict{String,Any})
     catch err
-        error("Could not parse '$path' (revisa llaves sobrantes al final): " * sprint(showerror, err))
+        error("Could not parse '$path' (check for extra braces at the end): " * sprint(showerror, err))
     end
 end
 
 """
     deep_merge!(base, over) -> base
 
-Fusiona `over` dentro de `base` de forma recursiva: los diccionarios se
-mezclan clave a clave y cualquier otro valor de `over` sustituye al de `base`.
-
-Por qué existe: permite cambiar un solo valor anidado (p. ej. `fwhm_deg`) sin
-repetir todo el bloque `camera_config` en la spec.
-
-# Argumentos
-- `base::AbstractDict`: diccionario que se modifica.
-- `over::AbstractDict`: diccionario cuyos valores tienen prioridad.
-
-# Devuelve
-- `base`, ya modificado.
-
-# Excepciones
-- Ninguna.
+Fusiona `over` dentro de `base` de forma recursiva: los diccionarios se mezclan clave a clave y
+cualquier otro valor de `over` sustituye al de `base`. Permite cambiar un solo valor anidado
+(p. ej. `fwhm_deg`) sin repetir todo el bloque `camera_config` en la spec.
 
 # Ejemplo
 ```julia
@@ -97,25 +70,11 @@ end
 """
     to_dict(x)
 
-Convierte recursivamente un objeto JSON en tipos base de Julia: diccionarios a
-`Dict{String,Any}` y vectores a `Vector{Any}`.
+Convierte de forma recursiva un objeto JSON en tipos base de Julia: diccionarios a
+`Dict{String,Any}` y vectores a `Vector{Any}`; los escalares se quedan igual.
 
-Por qué existe: el simulador lee el JSON con JSON3 (claves `Symbol`) y el
-generador con `Dict{String,Any}`. Así los modos leen siempre el mismo tipo.
-
-# Argumentos
-- `x`: diccionario, vector o escalar.
-
-# Devuelve
-- La misma estructura con claves `String`.
-
-# Excepciones
-- Ninguna.
-
-# Ejemplo
-```julia
-to_dict(JSON3.read("{\\"type\\": \\"spin\\"}"))    # Dict{String,Any}("type" => "spin")
-```
+El simulador lee el JSON con JSON3 (claves `Symbol`) y el generador con `Dict{String,Any}`: así
+los lectores de bloques reciben siempre el mismo tipo.
 """
 function to_dict(x)
     x isa AbstractDict   && return Dict{String,Any}(String(k) => to_dict(v) for (k, v) in x)
@@ -126,25 +85,11 @@ end
 """
     check_keys(block, allowed; who, computed=()) -> Nothing
 
-Comprueba que un bloque del JSON no tiene claves fuera de las admitidas.
+Da error si el bloque tiene claves fuera de `allowed`. Una errata (p. ej. `w_deg` en vez de
+`w_deg_s`) se ignoraría en silencio y la simulación usaría otro valor sin avisar.
 
-Por qué existe: una errata (p. ej. `w_deg` en vez de `w_deg_s`, o `"RAAm"`) se
-ignoraría en silencio y la simulación usaría otro valor sin avisar. Con `computed`
-impide además fijar a mano un valor que el tipo calcula solo (p. ej. `INC` en una
-órbita SSO). La usan Attitude, Geometry y Scenario.
-
-# Argumentos
-- `block::AbstractDict`: bloque leído del JSON (claves `String` o `Symbol`).
-- `allowed`: colección de claves admitidas.
-- `who::AbstractString`: texto que identifica el bloque en el mensaje de error.
-- `computed`: claves que el tipo de órbita calcula por sí mismo; si aparecen, el error lo explica.
-
-# Devuelve
-- `nothing` si todas las claves son válidas.
-
-# Excepciones
-- `ErrorException`: si aparece una clave de `computed` (no se puede fijar a mano).
-- `ErrorException`: si aparece cualquier otra clave que no esté en `allowed` (las lista todas).
+`computed` son las claves que el tipo calcula solo (p. ej. `INC` en una órbita SSO): si
+aparecen, el error explica que no se pueden fijar a mano. `who` identifica el bloque.
 
 # Ejemplo
 ```julia
@@ -168,18 +113,8 @@ end
 """
     get_number(block, key, who) -> Float64
 
-Lee un número obligatorio de un bloque.
-
-# Argumentos
-- `block::AbstractDict`: bloque leído del JSON.
-- `key::AbstractString`: nombre del parámetro.
-- `who::AbstractString`: texto que identifica el bloque en el mensaje de error.
-
-# Devuelve
-- `Float64`: el valor leído.
-
-# Excepciones
-- `ErrorException`: si falta, no es un número o no es finito.
+Lee el número obligatorio `key` de un bloque. Da error si falta, no es un número o no es finito;
+`who` identifica el bloque en el mensaje.
 """
 function get_number(block::AbstractDict, key::AbstractString, who::AbstractString)
     haskey(block, key) || error("$who: missing '$key'.")
@@ -192,19 +127,8 @@ end
 """
     get_vector(block, key, n, who) -> Vector{Float64}
 
-Lee un vector numérico obligatorio de `n` componentes.
-
-# Argumentos
-- `block::AbstractDict`: bloque leído del JSON.
-- `key::AbstractString`: nombre del parámetro.
-- `n::Int`: número de componentes esperado.
-- `who::AbstractString`: texto que identifica el bloque en el mensaje de error.
-
-# Devuelve
-- `Vector{Float64}` de longitud `n`.
-
-# Excepciones
-- `ErrorException`: si falta, no es un vector de `n` números o tiene valores no finitos.
+Lee el vector obligatorio `key`, de `n` números finitos; si no lo es, da error. `who` identifica
+el bloque en el mensaje.
 """
 function get_vector(block::AbstractDict, key::AbstractString, n::Int, who::AbstractString)
     haskey(block, key) || error("$who: missing '$key'.")
@@ -219,18 +143,8 @@ end
 """
     get_unit_vector(block, key, who) -> SVector{3,Float64}
 
-Lee un vector de 3 componentes y lo normaliza.
-
-# Argumentos
-- `block::AbstractDict`: bloque leído del JSON.
-- `key::AbstractString`: nombre del parámetro.
-- `who::AbstractString`: texto que identifica el bloque en el mensaje de error.
-
-# Devuelve
-- `SVector{3,Float64}` unitario.
-
-# Excepciones
-- `ErrorException`: si falta, no tiene 3 componentes o su norma es cero.
+Lee el vector obligatorio `key`, de 3 componentes, y lo normaliza. Da error si no es válido o su
+norma es cero.
 """
 function get_unit_vector(block::AbstractDict, key::AbstractString, who::AbstractString)
     v = SVector{3,Float64}(get_vector(block, key, 3, who))
@@ -242,27 +156,9 @@ end
 """
     get_or_draw_seed(block, who; hint) -> Int
 
-Lee la semilla `"seed"` de un bloque o, si no la tiene, sortea una nueva y la
-imprime para que se pueda repetir el resultado.
-
-Por qué existe: la actitud `random`, la forma de cada objetivo y la spec completa
-siguen la misma regla con la semilla; así se valida y se avisa igual en todos.
-
-# Argumentos
-- `block::AbstractDict`: bloque leído del JSON.
-- `who::AbstractString`: texto que identifica el bloque en los mensajes.
-- `hint::AbstractString`: dónde añadir la semilla, para el aviso (p. ej. `"to its 'shape' block"`).
-
-# Devuelve
-- `Int`: la semilla leída o sorteada (≥ 0).
-
-# Excepciones
-- `ErrorException`: si `"seed"` existe pero no es un entero ≥ 0.
-
-# Ejemplo
-```julia
-get_or_draw_seed(Dict("seed" => 42), "target"; hint = "to its 'shape' block")   # 42
-```
+Lee la semilla `"seed"` de un bloque (un entero ≥ 0) o, si no la tiene, sortea una nueva y la
+imprime para que se pueda repetir el resultado. `hint` es dónde añadirla, para el aviso (p. ej.
+`"to its 'shape' block"`), y `who` identifica el bloque.
 """
 function get_or_draw_seed(block::AbstractDict, who::AbstractString; hint::AbstractString)
     if haskey(block, "seed")

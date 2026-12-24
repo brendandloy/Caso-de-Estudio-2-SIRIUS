@@ -4,6 +4,17 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 
 ## [Sin publicar]
 
+### 2026-12-24 (limpieza del código, bloque 4)
+#### Añadido
+- Docstring o comentario en las funciones y tipos que no tenían (consultables con `?nombre`), y cabecera en todos los módulos.
+- `test/test_config.jl` y `test/test_simulation.jl`: pruebas de la lectura del escenario y de una simulación completa, con el escenario pequeño `test/mini_spec.json`. `test/test_json_utils.jl` comprueba ahora todos los lectores del JSON.
+
+#### Cambiado
+- Docstrings de SIRIUS y SIRIUS_Estimation más cortos (casi la mitad de líneas), con el estilo del manual de Julia: qué hace la función en una frase, los detalles del modelo y sus unidades, y sin apartados vacíos.
+- En el código, los apuntes de la asignatura y los informes se citan por autor y título, no por su número de tema.
+- `scripts/compare_dcm_to_quat.jl`: la columna `err_t6_max_rad` pasa a `err_classic_max_rad`.
+- El error de un JSON mal escrito está entero en inglés, como los demás.
+
 ### 2026-12-24 (limpieza del código, bloque 3)
 #### Cambiado
 - Variables internas con nombres completos en lugar de abreviaturas, y funciones y tipos con nombres que dicen lo que hacen. Los que se usan desde otros archivos o desde la terminal:

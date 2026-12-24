@@ -29,7 +29,7 @@
 Parámetros validados del modo `pointing`.
 
 # Campos
-- `b1::SVector{3,Float64}`, `b2::SVector{3,Float64}`: ejes primario y secundario (ejes cuerpo, unitarios).
+- `b1`, `b2`: ejes primario y secundario (ejes cuerpo, unitarios).
 - `d1`, `d2`: direcciones primaria y secundaria (`NamedTuple` de `parse_direction`).
 """
 struct PointingSpec{T1,T2} <: AttitudeSpec
@@ -46,27 +46,11 @@ const POINTING_AXIS_KEYS = ("body_axis", "direction")
 """
     parse_pointing(block, name) -> PointingSpec
 
-Lee y valida un bloque `attitude` de tipo `pointing`.
+Lee y valida un bloque `attitude` de tipo `pointing`. `name` identifica al miembro
+(`"Target 'target'"`) en los mensajes.
 
-# Argumentos
-- `block::Dict{String,Any}`: bloque `attitude`.
-- `name::AbstractString`: miembro que lo usa (p. ej. `"Target 'target'"`), para los mensajes de error.
-
-# Devuelve
-- `PointingSpec`.
-
-# Excepciones
-- `ErrorException`: si hay claves no admitidas, falta `primary`/`secondary` o alguno de
-  sus campos, los ejes del cuerpo son paralelos o las dos direcciones lo son siempre
-  (p. ej. "nadir" y "zenith").
-
-# Ejemplo
-```julia
-block = Dict{String,Any}("type" => "pointing",
-    "primary"   => Dict{String,Any}("body_axis" => [0, 0, 1], "direction" => "nadir"),
-    "secondary" => Dict{String,Any}("body_axis" => [1, 0, 0], "direction" => "velocity"))
-parse_pointing(block, "sat")
-```
+Da error si hay claves no admitidas, falta `primary`, `secondary` o alguno de sus campos, los
+ejes del cuerpo son paralelos o las dos direcciones lo son siempre (p. ej. "nadir" y "zenith").
 """
 function parse_pointing(block::Dict{String,Any}, name::AbstractString)
     who = "$name (attitude 'pointing')"
@@ -101,20 +85,9 @@ end
 """
     compute_attitude(spec::PointingSpec, traj, sun_dir) -> AttitudeData
 
-Actitud del modo `pointing`: en cada instante evalúa las dos direcciones y
-aplica el método TRIAD.
-
-# Argumentos
-- `spec::PointingSpec`: parámetros del modo.
-- `traj::TrajectoryData`: trayectoria del objetivo (r, v en ECI).
-- `sun_dir::AbstractVector`: dirección unitaria del Sol en ECI, una por instante de `traj.t`.
-
-# Devuelve
-- `AttitudeData`.
-
-# Excepciones
-- `ErrorException`: si `sun_dir` no tiene un valor por instante, o si en algún
-  instante las dos direcciones son paralelas (el mensaje indica el tiempo).
+Actitud del modo `pointing`: en cada instante evalúa las dos direcciones y aplica el método
+TRIAD. Da error si `sun_dir` no tiene un valor por instante o si las dos direcciones llegan a
+ser paralelas (el mensaje indica el tiempo).
 """
 function compute_attitude(spec::PointingSpec, traj::TrajectoryData, sun_dir::AbstractVector)
     N = length(traj.t)

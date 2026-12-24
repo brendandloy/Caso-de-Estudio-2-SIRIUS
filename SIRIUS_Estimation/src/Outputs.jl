@@ -2,9 +2,8 @@
 # Outputs.jl
 #
 # CSV de resultados del filtro: errores por componente con su σ, módulos del
-# error de posición y velocidad, y resumen de convergencia. Mismas columnas y
-# formato (separador ';') que scripts/Kalman_RSO.jl de SIRIUS, porque los lee el
-# Monte Carlo.
+# error de posición y velocidad, y resumen de convergencia. Separador ';';
+# el Monte Carlo lee estos archivos.
 #
 # Funciones:
 #   save_detailed_csvs      : state_component_errors.csv, position_error.csv, velocity_error.csv

@@ -16,25 +16,8 @@
 """
     keplerian_elements(p, ctx) -> Dict{String,Any}
 
-Devuelve los seis elementos keplerianos tal como se escriben en la spec.
-
-# Argumentos
-- `p::AbstractDict`: bloque `orbit` con `SMA, ECC, INC, RAAN, AOP, TA` (km y grados).
-- `ctx`: contexto del Builder (no se usa; el contrato de plugin lo exige).
-
-# Devuelve
-- `Dict{String,Any}` con `SMA, ECC, INC, RAAN, AOP, TA` como `Float64`.
-
-# Excepciones
-- `ErrorException`: si falta alguno de los seis elementos.
-- `ErrorException`: si aparece una clave que no sea `type` ni un elemento kepleriano.
-
-# Ejemplo
-```julia
-p = Dict("type" => "keplerian", "SMA" => 8800, "ECC" => 0.2, "INC" => 90,
-         "RAAN" => 10, "AOP" => 0, "TA" => 357.5)
-keplerian_elements(p, ctx)        # los mismos valores, convertidos a Float64
-```
+Los seis elementos keplerianos (km y grados) tal como se escriben en la spec, como `Float64`. Da
+error si falta alguno. `ctx` no se usa; lo exige el contrato de los plugins de órbita.
 """
 function keplerian_elements(p::AbstractDict, ctx)
     # Solo se admiten "type" y los seis elementos (detecta erratas como "RAAm")

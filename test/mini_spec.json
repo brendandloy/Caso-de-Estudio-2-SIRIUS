@@ -1,0 +1,30 @@
+{
+  "seed": 1,
+
+  "scenario": {
+    "duration_hours": 0.002,
+    "time_step_s": 2,
+    "navigation_error_flag": true,
+    "image_generation_flag": true,
+    "star_csv_flag": true,
+    "camera_config": {"resolution_x": 128, "resolution_y": 128, "fx_px": 1000.0, "fy_px": 1000.0}
+  },
+
+  "targets": {
+    "ahead": {
+      "orbit": {"type": "keplerian", "SMA": 7000.0, "ECC": 0.0, "INC": 0.0, "RAAN": 0.0, "AOP": 0.0, "TA": 1.0},
+      "attitude": {"type": "spin", "w_deg_s": 0},
+      "shape": {"type": "prism", "x_m": 2.0, "y_m": 2.0, "z_m": 2.0, "seed": 1}
+    }
+  },
+
+  "observers": {
+    "cam1": {
+      "orbit": {"type": "keplerian", "SMA": 7000.0, "ECC": 0.0, "INC": 0.0, "RAAN": 0.0, "AOP": 0.0, "TA": 0.0},
+      "attitude": {"type": "pointing",
+                   "primary":   {"body_axis": [0, 0, 1],  "direction": [0, 1, 0]},
+                   "secondary": {"body_axis": [0, -1, 0], "direction": [0, 0, 1]}},
+      "camera_mount": {"boresight": [0, 0, 1], "up": [0, -1, 0]}
+    }
+  }
+}

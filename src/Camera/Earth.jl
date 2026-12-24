@@ -18,39 +18,31 @@
 """
     earth_coverage(C_ci, r_obs, u_sun, cam, coverage_rays) -> NamedTuple
 
-Tierra en la imagen de un instante:
-- `is_earth_in_view`: si la Tierra toca la imagen. Un disco sin huecos que toca el sensor o
-  cruza su borde o cabe dentro, así que basta con mirar los píxeles del borde
-  y la malla; solo se escaparía una Tierra más pequeña que una celda
-  de la malla y lejos del borde.
+Tierra en la imagen de un instante. Permite filtrar después las imágenes que satura la Tierra
+de día, sin repetir la simulación.
+
+- `is_earth_in_view`: si la Tierra toca la imagen. Un disco que toca el sensor cruza su borde o
+  cabe dentro, así que basta con mirar los píxeles del borde y la malla; solo se escaparía una
+  Tierra más pequeña que una celda de la malla y lejos del borde.
 - `earth_fraction`: fracción de la imagen que es Tierra, con una malla de n × n rayos
   (n = `EARTH_COVERAGE_GRID_SIZE`): rayos que chocan con la Tierra / n².
-- `earth_daylight_fraction`: fracción de la imagen que es Tierra de día: rayos cuyo punto
-  de choque P cumple P·û☉ > 0 (sin crepúsculo) / n².
+- `earth_daylight_fraction`: fracción de la imagen que es Tierra de día: rayos cuyo punto de
+  choque P cumple P·û☉ > 0 (sin crepúsculo) / n².
 
 Si el disco de la Tierra no toca el cono de prefiltro (`is_earth_near_view`), no se lanza
 ningún rayo y todo vale `false` o 0.
 
-Por qué existe: la Tierra de día satura la cámara (`paint_earth!`); con estas columnas se
-pueden filtrar después las imágenes sin repetir la simulación.
-
 # Argumentos
-- `C_ci::AbstractMatrix`: DCM ECI -> cámara; `r_obs`: posición del observador (ECI, km).
-- `u_sun::SVector{3,Float64}`: dirección unitaria del Sol en ECI.
-- `cam::CameraIntrinsics`.
+- `C_ci`: DCM ECI -> cámara; `r_obs`: posición del observador en ECI (km).
+- `u_sun`: dirección unitaria del Sol en ECI.
 - `coverage_rays`: salida de `earth_coverage_rays(cam)`.
-
-# Devuelve
-- `(is_earth_in_view, earth_fraction, earth_daylight_fraction)`.
-
-# Excepciones
-- Ninguna.
 """
 function earth_coverage(C_ci::AbstractMatrix, r_obs::SVector{3,Float64}, u_sun::SVector{3,Float64},
                         cam::CameraIntrinsics, coverage_rays)
     is_earth_near_view(C_ci, r_obs, cam) ||
         return (is_earth_in_view = false, earth_fraction = 0.0, earth_daylight_fraction = 0.0)
     C_ic = SMatrix{3,3,Float64,9}(C_ci')                  # ejes cámara -> ECI
+    # Malla de rayos: cuántos chocan con la Tierra y, de ellos, cuántos en la parte de día
     hits = daylight = 0
     for ray in coverage_rays.grid
         P = earth_ray_hit(r_obs, C_ic * ray)
@@ -74,17 +66,12 @@ end
 """
     earth_coverage_rays(cam) -> NamedTuple
 
-Rayos con los que `earth_coverage` busca la Tierra en la imagen, en ejes cámara: una malla
-de n × n rayos (n = `EARTH_COVERAGE_GRID_SIZE`) y los de los píxeles del borde del sensor.
+Rayos con los que `earth_coverage` busca la Tierra en la imagen, en ejes cámara y unitarios:
+`grid`, una malla de n × n (n = `EARTH_COVERAGE_GRID_SIZE`), y `border`, los de los píxeles del
+borde del sensor.
 
-Por qué existe: solo dependen de la cámara. Deshacer la distorsión de cada píxel es lo más
-lento de `earth_coverage`; así se hace una vez y en cada instante solo se giran a ECI.
-
-# Argumentos
-- `cam::CameraIntrinsics`.
-
-# Devuelve
-- `(grid, border)`: vectores de direcciones unitarias.
+Solo dependen de la cámara. Deshacer la distorsión de cada píxel es lo más lento, así que se
+calculan una vez y en cada instante solo se giran a ECI.
 """
 function earth_coverage_rays(cam::CameraIntrinsics)
     nx, ny, n = cam.resolution_x, cam.resolution_y, EARTH_COVERAGE_GRID_SIZE
@@ -100,25 +87,12 @@ grid_centers(N::Integer, n::Integer) = range(0.5 + N / (2n), N + 0.5 - N / (2n);
 """
     hide_stars_behind_earth(field, r_obs, C_ci, cam) -> NamedTuple
 
-Campo estelar sin las estrellas que tapa la Tierra vista desde `r_obs` (`is_earth_occulted`).
-Si la Tierra está lejos de la imagen (`is_earth_near_view`) o no tapa ninguna, devuelve el
-mismo `field`, sin copiarlo.
+Campo de estrellas sin las que tapa la Tierra vista desde `r_obs` (ECI, km). `field` es la
+salida de `light_sources_in_view`, o `nothing`.
 
-Por qué existe: las estrellas están en el infinito, así que la Tierra tapa siempre la misma
-parte del cielo vista desde un punto; la fotometría ya quita los RSOs tapados, pero las
-estrellas no pasan por ella. Con actitud constante, devolver el mismo objeto permite seguir
-usando la imagen de fondo precalculada en los instantes sin Tierra.
-
-# Argumentos
-- `field`: campo estelar (`light_sources_in_view`), o `nothing`.
-- `r_obs::SVector{3,Float64}`: posición del observador en ECI (km).
-- `C_ci::AbstractMatrix`: DCM ECI -> cámara; `cam::CameraIntrinsics`.
-
-# Devuelve
-- `(light_sources, pixels)` con las estrellas visibles, o `field` sin cambios.
-
-# Excepciones
-- Ninguna.
+Los RSOs tapados ya los quita la fotometría, pero las estrellas no pasan por ella. Si la Tierra
+está lejos de la imagen o no tapa ninguna, devuelve el mismo `field`, sin copiarlo: con actitud
+constante, eso permite seguir usando la imagen de fondo ya calculada.
 """
 function hide_stars_behind_earth(field, r_obs::SVector{3,Float64}, C_ci::AbstractMatrix, cam::CameraIntrinsics)
     (field === nothing || !is_earth_near_view(C_ci, r_obs, cam)) && return field
@@ -139,22 +113,14 @@ Magnitud V de la luz de la Tierra que recoge un píxel de ángulo sólido `Ω_pi
 
     V = V☉ - 2,5 log₁₀(A cos θ☉ Ω_pix / π)
 
-con A = `EARTH_ALBEDO`, θ☉ el ángulo entre la normal local y el Sol (`cos_sun`, factor de
-Lambert) y V☉ = `SUN_VMAG`. Una superficie lambertiana iluminada con irradiancia E☉ cos θ☉
-refleja con radiancia L = A E☉ cos θ☉ / π, igual en todas direcciones (es el factor
-a cos θ / π de Montenbruck y Gill, 2000, ec. 3.137). El píxel recoge L Ω_pix sea cual sea la
-distancia, y el Sol llega a la cámara con la misma E☉, así que F_pix / F☉ = A cos θ☉ Ω_pix / π
-y la magnitud sale como en la fotometría de los RSOs (CE2 de Ortiz, ec. 4.6).
+con A = `EARTH_ALBEDO`, θ☉ el ángulo entre la normal local y el Sol (`cos_sun`, en [0, 1]) y
+V☉ = `SUN_VMAG`. De noche (`cos_sun = 0`) da `Inf`, es decir, flujo nulo.
 
-# Argumentos
-- `cos_sun::Real`: factor de Lambert, en [0, 1] (`earth_lambert_factor`).
-- `Ω_pix::Real`: ángulo sólido del píxel (sr).
-
-# Devuelve
-- `Float64`: magnitud V; `Inf` de noche (`cos_sun = 0`), que da flujo nulo.
-
-# Excepciones
-- Ninguna.
+Una superficie lambertiana iluminada con irradiancia E☉ cos θ☉ refleja con radiancia
+L = A E☉ cos θ☉ / π, igual en todas direcciones (es el factor a cos θ / π de Montenbruck y
+Gill, 2000, ec. 3.137). El píxel recoge L Ω_pix sea cual sea la distancia, y el Sol llega a la
+cámara con la misma E☉, así que F_pix / F☉ = A cos θ☉ Ω_pix / π y la magnitud sale como en la
+fotometría de los RSOs (Ortiz, CE2, ec. 4.6).
 
 # Ejemplo
 ```julia
@@ -169,28 +135,18 @@ end
 """
     paint_earth!(img, rays_cam, C_ci, r_obs, u_sun, config) -> Nothing
 
-Suma a la imagen la luz de la Tierra: a cada píxel cuyo rayo choca con la Tierra
-(`earth_ray_hit`, esfera de radio R⊕ + atmósfera) le añade el flujo de su magnitud
-(`earth_pixel_vmag`, `mag_to_flux`), con el factor de Lambert del punto de choque. El ángulo
-sólido del píxel es el de una cámara pinhole, Ω = cos³γ / (f_x f_y), con γ el ángulo del rayo
-con el eje óptico (`ray[3] = cos γ`); no se corrige la distorsión.
+Suma a la imagen `img` la luz de la Tierra, en la misma escala de flujo que las estrellas y los
+RSOs, para que pase por el mismo ruido y el mismo contraste.
 
-Por qué existe: la Tierra iluminada es lo más brillante de la imagen; así entra en la misma
-escala de flujo que estrellas y RSOs y pasa por el mismo ruido y el mismo estiramiento al guardar.
+A cada píxel cuyo rayo choca con la Tierra (`earth_ray_hit`, esfera de radio R⊕ + atmósfera) le
+añade el flujo de su magnitud (`earth_pixel_vmag`) con el factor de Lambert del punto de choque.
+El ángulo sólido del píxel es el de una cámara pinhole, Ω = cos³γ / (f_x f_y), con γ el ángulo
+del rayo con el eje óptico (`ray[3] = cos γ`); no se corrige la distorsión.
 
 # Argumentos
-- `img::Matrix{Float64}`: imagen (ny × nx) en flujo; se modifica.
-- `rays_cam::Matrix{SVector{3,Float64}}`: rayos de cada píxel en ejes cámara (`camera_rays`).
-- `C_ci::AbstractMatrix`: DCM ECI -> cámara en este instante.
-- `r_obs::SVector{3,Float64}`: posición del observador en ECI (km).
-- `u_sun::SVector{3,Float64}`: dirección unitaria del Sol en ECI.
-- `config`: `camera_config` (usa `intrinsics`, `mag0` y `flux0`).
-
-# Devuelve
-- `nothing`.
-
-# Excepciones
-- `ErrorException`: si `img` y `rays_cam` no tienen el mismo tamaño.
+- `rays_cam`: rayo de cada píxel en ejes cámara (`camera_rays`), del mismo tamaño que `img`.
+- `C_ci`: DCM ECI -> cámara; `r_obs`: posición del observador en ECI (km).
+- `u_sun`: dirección unitaria del Sol en ECI.
 """
 function paint_earth!(img::Matrix{Float64}, rays_cam::Matrix{SVector{3,Float64}}, C_ci::AbstractMatrix,
                       r_obs::SVector{3,Float64}, u_sun::SVector{3,Float64}, config)

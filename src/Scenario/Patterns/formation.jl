@@ -22,23 +22,9 @@
 """
     formation_pattern(group, ctx) -> Vector{Dict{String,Any}}
 
-Construye la órbita jefe y delega en la disposición indicada para generar los
-miembros de la formación.
-
-Por qué existe: separa "qué órbita" (cualquier plugin de Orbits/) de "cómo se
-reparten los satélites" (cualquier plugin de Layouts/); se combinan libremente.
-
-# Argumentos
-- `group::AbstractDict`: grupo de la spec con los bloques `chief` y `layout`.
-- `ctx`: contexto del Builder.
-
-# Devuelve
-- `Vector` de diccionarios de elementos keplerianos, uno por miembro.
-
-# Excepciones
-- `ErrorException`: si falta el bloque `chief` o `layout`, o `layout` no tiene `type`.
-- `ErrorException`: si el tipo de disposición no está registrado.
-- `ErrorException`: cualquier error del plugin de órbita o de la disposición.
+Miembros de una formación: construye la órbita jefe (bloque `chief`, cualquier tipo de Orbits/) y
+la reparte con la disposición indicada (bloque `layout`, cualquiera de Layouts/). Los dos bloques
+son obligatorios y se combinan libremente.
 
 # Ejemplo
 ```julia

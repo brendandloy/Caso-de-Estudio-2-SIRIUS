@@ -45,25 +45,11 @@ const RANDOM_KEYS = ("type", "seed")
 """
     parse_random(block, name) -> RandomSpec
 
-Lee y valida un bloque `attitude` de tipo `random`. El rango de |ω| sale del
-parámetro maestro `RANDOM_W_RANGE_DEG_S`. Si no hay `seed`, sortea una y la imprime
-junto al nombre del objetivo.
+Lee y valida un bloque `attitude` de tipo `random`. El rango de |ω| es el parámetro maestro
+`RANDOM_W_RANGE_DEG_S`. Sin `seed`, sortea una y la imprime junto al nombre del miembro.
 
-# Argumentos
-- `block::Dict{String,Any}`: bloque `attitude`.
-- `name::AbstractString`: miembro que lo usa (p. ej. `"Target 'target'"`), para los mensajes.
-
-# Devuelve
-- `RandomSpec`.
-
-# Excepciones
-- `ErrorException`: si hay claves no admitidas (p. ej. `w_range_deg_s`, que ya no se
-  da en el JSON) o `seed` no es un entero >= 0.
-
-# Ejemplo
-```julia
-parse_random(Dict{String,Any}("type" => "random", "seed" => 42), "target")
-```
+Da error si hay claves no admitidas (p. ej. `w_range_deg_s`, que no se da en el JSON) o si
+`seed` no es un entero ≥ 0.
 """
 function parse_random(block::Dict{String,Any}, name::AbstractString)
     who = "$name (attitude 'random')"
@@ -80,23 +66,12 @@ end
 """
     sample_random_state(spec) -> NamedTuple
 
-Sortea las condiciones iniciales del modo `random` con la semilla del objetivo.
-
-# Argumentos
-- `spec::RandomSpec`: parámetros del modo.
+Sortea las condiciones iniciales del modo `random` con la semilla del objetivo: la misma
+semilla da siempre las mismas.
 
 # Devuelve
-- `(q0, axis_b, w_rad_s)`: cuaternión inicial sorteado (C_bi, escalar primero), eje de
-  giro unitario en ejes cuerpo y módulo de ω (rad/s).
-
-# Excepciones
-- Ninguna.
-
-# Ejemplo
-```julia
-st = sample_random_state(RandomSpec(0.0, deg2rad(5), 42))
-rad2deg(st.w_rad_s)        # entre 0 y 5 °/s; siempre el mismo con seed = 42
-```
+- `(q0, axis_b, w_rad_s)`: cuaternión inicial (C_bi, escalar primero), eje de giro unitario en
+  ejes cuerpo y módulo de ω (rad/s).
 """
 function sample_random_state(spec::RandomSpec)
     rng = MersenneTwister(spec.seed)
@@ -111,19 +86,8 @@ end
 """
     compute_attitude(spec::RandomSpec, traj, sun_dir) -> AttitudeData
 
-Actitud del modo `random`: sortea las condiciones iniciales y propaga el
-cuaternión con ω constante (igual que `spin`, con `spin_history`).
-
-# Argumentos
-- `spec::RandomSpec`: parámetros del modo.
-- `traj::TrajectoryData`: trayectoria del objetivo (solo se usan los tiempos).
-- `sun_dir::AbstractVector`: dirección del Sol (no se usa).
-
-# Devuelve
-- `AttitudeData`.
-
-# Excepciones
-- Ninguna.
+Actitud del modo `random`: sortea las condiciones iniciales y propaga el cuaternión con ω
+constante (`spin_history`). De la trayectoria solo usa los tiempos.
 """
 function compute_attitude(spec::RandomSpec, traj::TrajectoryData, sun_dir::AbstractVector)
     st = sample_random_state(spec)

@@ -30,6 +30,8 @@ const TEST_FILES = [
     "test_result_files.jl",
     "test_outputs.jl",
     "test_scenario.jl",
+    "test_config.jl",
+    "test_simulation.jl",
 ]
 
 @testset "SIRIUS" begin

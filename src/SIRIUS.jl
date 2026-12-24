@@ -1,8 +1,12 @@
 module SIRIUS
 
-# ========================
-# Carga de los submódulos, en orden de dependencia
-# ========================
+# =============================================================================
+# Módulo principal del paquete SIRIUS
+#
+# Carga los submódulos en orden de dependencia (cada uno solo usa los anteriores) y los hace
+# accesibles desde el paquete. Qué hace cada uno está en su cabecera; cómo se conectan, en
+# docs/arquitectura.md.
+# =============================================================================
 
 include("Types.jl")
 include("Constants.jl")
@@ -25,9 +29,7 @@ include("Visualization.jl")
 include("Photometry.jl")
 include("Simulation.jl")          # flujo completo de la simulación (run_spec, run_simulation); el último
 
-# ========================
 # Submódulos accesibles desde el paquete
-# ========================
 
 using .Types
 using .Constants

@@ -15,7 +15,7 @@
 # Ejes cámara (dextrógiros, como en el modelo pinhole): z_c = boresight, x_c = derecha de la
 # imagen (columnas crecientes), y_c = abajo en la imagen (filas crecientes).
 #
-# Modelo (T6: filas de una DCM = ejes del sistema de llegada; composición C_ca = C_cb C_ba):
+# Modelo (filas de una DCM = ejes del sistema de llegada; composición C_ca = C_cb C_ba):
 #   z_c = b̂
 #   y_c = -(u - (u·z_c) z_c) / |u - (u·z_c) z_c|      ("arriba" proyectado en el plano del sensor)
 #   x_c = y_c × z_c
@@ -33,25 +33,9 @@ const CAMERA_MOUNT_KEYS = ("boresight", "up")
 """
     camera_mount_block(entry, name) -> Dict{String,Any}
 
-Devuelve el bloque `camera_mount` de un observador (del JSON del simulador o de
-un grupo de la spec). Si no existe, devuelve una copia de `DEFAULT_CAMERA_MOUNT`
-e imprime un aviso para que quede claro qué montaje se usa.
-
-# Argumentos
-- `entry::AbstractDict`: entrada del observador (o grupo de observadores de la spec).
-- `name::AbstractString`: nombre del observador, para los mensajes.
-
-# Devuelve
-- `Dict{String,Any}`: copia del bloque `camera_mount` (sin validar sus parámetros).
-
-# Excepciones
-- `ErrorException`: si `camera_mount` existe pero no es un bloque `{...}`.
-
-# Ejemplo
-```julia
-camera_mount_block(Dict("SMA" => 7000), "cam1")
-# aviso + Dict("boresight" => [0, 0, 1], "up" => [0, -1, 0])
-```
+Copia del bloque `camera_mount` de un observador, sin validar. Si no existe, devuelve
+`DEFAULT_CAMERA_MOUNT` y avisa por pantalla de qué montaje se usa. Da error si no es un
+bloque `{...}`.
 """
 function camera_mount_block(entry, name::AbstractString)
     e = to_dict(entry)
@@ -67,19 +51,12 @@ end
 """
     camera_mount_dcm(boresight, up) -> SMatrix{3,3,Float64,9}
 
-DCM C_cb (cuerpo -> cámara) a partir del boresight y de la dirección "arriba" de
-la imagen, ambos en ejes cuerpo. "Arriba" se proyecta sobre el plano
-perpendicular al boresight, así que basta con que no sea paralelo a él.
+DCM C_cb (cuerpo -> cámara) a partir del eje de visión y de la dirección que sale hacia arriba
+en la imagen, ambos en ejes cuerpo y de cualquier módulo. Sus filas son los ejes de la cámara
+en ejes cuerpo.
 
-# Argumentos
-- `boresight::AbstractVector`: eje de visión en ejes cuerpo (no hace falta que sea unitario).
-- `up::AbstractVector`: dirección del cuerpo que sale arriba en la imagen.
-
-# Devuelve
-- `SMatrix{3,3,Float64,9}`: C_cb, ortogonal y con det = +1 (filas = ejes cámara en ejes cuerpo).
-
-# Excepciones
-- `ErrorException`: si algún vector tiene norma cero o son paralelos.
+`up` se proyecta sobre el plano perpendicular al boresight, así que basta con que no sea
+paralelo a él; si lo es, o si algún vector tiene norma cero, da error.
 
 # Ejemplo
 ```julia
@@ -104,23 +81,9 @@ end
 """
     parse_camera_mount(block, name) -> SMatrix{3,3,Float64,9}
 
-Lee y valida un bloque `camera_mount` y devuelve la DCM C_cb.
-
-# Argumentos
-- `block::AbstractDict`: bloque `camera_mount` (de `camera_mount_block`).
-- `name::AbstractString`: nombre del observador, para los mensajes de error.
-
-# Devuelve
-- `SMatrix{3,3,Float64,9}`: C_cb (cuerpo -> cámara).
-
-# Excepciones
-- `ErrorException`: si hay claves no admitidas, falta `boresight` o `up`, no tienen 3
-  componentes, tienen norma cero o son paralelos.
-
-# Ejemplo
-```julia
-parse_camera_mount(Dict{String,Any}("boresight" => [1, 0, 0], "up" => [0, 0, 1]), "cam1")
-```
+Lee y valida un bloque `camera_mount` (el de `camera_mount_block`) y devuelve la DCM C_cb
+(cuerpo -> cámara). Da error si hay claves no admitidas, falta `boresight` o `up`, o no
+definen un montaje válido.
 """
 function parse_camera_mount(raw_block, name::AbstractString)
     who = "Observer '$name' (camera_mount)"
@@ -141,25 +104,9 @@ end
 """
     camera_dcm_history(C_cb, att) -> Vector{SMatrix{3,3,Float64,9}}
 
-Orientación de la cámara respecto a ECI en cada instante: C_ci = C_cb · C_bi,
-con C_bi = DCM_b2iᵀ (T6: composición de DCM y inversa = transpuesta).
-
-# Argumentos
-- `C_cb::AbstractMatrix`: montaje de la cámara (cuerpo -> cámara).
-- `att::AttitudeData`: actitud del satélite observador (DCM_b2i = C_ib por instante).
-
-# Devuelve
-- `Vector{SMatrix{3,3,Float64,9}}`: C_ci (ECI -> cámara) por instante. Su fila 3 es el
-  boresight en ECI.
-
-# Excepciones
-- Ninguna.
-
-# Ejemplo
-```julia
-C_ci = camera_dcm_history(C_cb, compute_attitude(spec, traj, sun_dir))
-C_ci[1][3, :]        # boresight en ECI en el primer instante
-```
+Orientación de la cámara respecto a ECI en cada instante, `C_ci = C_cb · C_bi`, con el montaje
+`C_cb` (cuerpo -> cámara) y la actitud del satélite `att` (`C_bi = DCM_b2iᵀ`). La fila 3 de
+cada matriz es el boresight en ECI.
 """
 function camera_dcm_history(C_cb::AbstractMatrix, att::AttitudeData)
     C = Mat3(C_cb)

@@ -22,22 +22,8 @@
 """
     cube_vertices_faces(xd, yd, zd) -> (V, F)
 
-Malla de un prisma rectangular centrado en el origen, con las aristas paralelas a
-los ejes x, y, z: 8 vértices y 12 triángulos (dos por cara).
-
-# Argumentos
-- `xd`, `yd`, `zd`: longitud de las aristas según x, y, z.
-
-# Devuelve
-- `V::Matrix{Float64}` (8 × 3) y `F::Matrix{Int}` (12 × 3).
-
-# Excepciones
-- Ninguna.
-
-# Ejemplo
-```julia
-V, F = cube_vertices_faces(1.0, 2.0, 3.0)
-```
+Malla de un prisma rectangular centrado en el origen, con aristas `xd`, `yd`, `zd` según x, y,
+z: 8 vértices y 12 triángulos (dos por cara).
 """
 function cube_vertices_faces(xd, yd, zd)
     x = xd / 2
@@ -72,24 +58,12 @@ end
 """
     sphere_mesh(radius, nθ, nφ) -> (V, F)
 
-Malla triangular de una esfera centrada en el origen (esfera UV): `nφ - 2` anillos
-de latitud con `nθ` vértices cada uno, más un vértice en cada polo unido a su anillo
-más cercano con un abanico de triángulos.
+Malla triangular de una esfera centrada en el origen (esfera UV): `nφ - 2` anillos de latitud
+con `nθ` vértices cada uno, más un vértice en cada polo unido a su anillo más cercano con un
+abanico de triángulos. `nθ` y `nφ` tienen que ser ≥ 3.
 
-Por qué así: si los polos se representan como anillos, sus `nθ` puntos coinciden y
-los triángulos que los tocan tienen área nula y normal NaN.
-
-# Argumentos
-- `radius::Real`: radio (en las unidades de la malla; en SIRIUS, km).
-- `nθ::Int`: divisiones en longitud (≥ 3).
-- `nφ::Int`: niveles de latitud contando los dos polos (≥ 3).
-
-# Devuelve
-- `V::Matrix{Float64}` (Nv × 3) con los vértices y `F::Matrix{Int}` (Nf × 3) con los
-  triángulos. La orientación de cada normal la fija `facet_normals`.
-
-# Excepciones
-- `ErrorException`: si `nθ < 3` o `nφ < 3`.
+Los polos no son anillos porque sus `nθ` puntos coincidirían y los triángulos que los tocan
+tendrían área nula y normal NaN.
 
 # Ejemplo
 ```julia
@@ -136,20 +110,8 @@ end
 """
     cylinder_mesh(R, H; Nt=20, Nz=1) -> (V, F)
 
-Malla de un cilindro cerrado centrado en el origen, con eje según z (de `-H/2` a
-`+H/2`): superficie lateral en `Nz + 1` bandas y dos tapas en abanico.
-
-# Argumentos
-- `R::Real`: radio.
-- `H::Real`: altura.
-- `Nt::Int`: divisiones del contorno (por defecto 20).
-- `Nz::Int`: anillos intermedios de la superficie lateral (por defecto 1).
-
-# Devuelve
-- `V::Matrix{Float64}` (Nv × 3) y `F` (Nf × 3) con los triángulos.
-
-# Excepciones
-- Ninguna.
+Malla de un cilindro cerrado de radio `R` y altura `H`, centrado en el origen y con eje según z:
+superficie lateral en `Nz + 1` bandas de `Nt` divisiones y dos tapas en abanico.
 
 # Ejemplo
 ```julia
@@ -214,27 +176,13 @@ end
     hollow_cone(base_radius, height; top_radius=0.0) -> (V, F)
 
 Malla de la superficie lateral de un cono (`top_radius = 0`) o de un tronco de cono
-(`0 < top_radius < base_radius`), con `CONE_MESH_DIVISIONS` (50) divisiones en el contorno. La base mayor
-está en `z = 0` y la menor (o el vértice) en `z = height`. No incluye bases: son
-superficies abiertas (decisión confirmada con el tutor).
+(`0 < top_radius < base_radius`), con `CONE_MESH_DIVISIONS` divisiones en el contorno. La base
+mayor está en `z = 0` y la menor (o el vértice) en `z = height`.
 
-Solo se mallan las caras exteriores: unas caras "interiores" con los mismos vértices
-duplicarían la superficie, porque `facet_normals` las orienta hacia fuera, y el
-modelo de Phong no calcula ocultaciones entre caras.
-
-Antes el radio superior del tronco se sorteaba aquí dentro (base / k, k entre 2 y 10);
-ahora es un parámetro explícito.
-
-# Argumentos
-- `base_radius::Real`: radio de la base mayor.
-- `height::Real`: altura.
-- `top_radius::Real`: radio de la base menor (0 para un cono).
-
-# Devuelve
-- `V::Matrix{Float64}` (Nv × 3) y `F::Matrix{Int}` (Nf × 3).
-
-# Excepciones
-- `ErrorException`: si `top_radius` es negativo o no es menor que `base_radius`.
+No incluye bases: son superficies abiertas (decisión confirmada con el tutor). Solo se mallan
+las caras exteriores: unas "interiores" con los mismos vértices duplicarían la superficie,
+porque `facet_normals` las orienta hacia fuera y el modelo de Phong no calcula ocultaciones
+entre caras.
 
 # Ejemplo
 ```julia
@@ -282,23 +230,12 @@ end
 """
     facet_normals(V, F) -> (normals, areas, tot_area)
 
-Normales unitarias y áreas de los triángulos de una malla. Cada normal se orienta
-hacia fuera respecto al centroide de los vértices (válido para cuerpos convexos o
-con forma de estrella respecto a ese punto).
+Normales unitarias (3 × N), áreas (N) y área total de los triángulos de una malla con vértices
+`V` (Nv × 3) y triángulos `F` (Nf × 3, índices desde 1).
 
-Los triángulos degenerados (vértices alineados o repetidos: área nula y normal
-indefinida) se descartan con un aviso, para que no aparezcan normales NaN.
-
-# Argumentos
-- `V::AbstractMatrix{<:Real}`: vértices (Nv × 3).
-- `F::AbstractMatrix{<:Integer}`: triángulos (Nf × 3), índices de `V` empezando en 1.
-
-# Devuelve
-- `normals::Matrix{Float64}` (3 × N), `areas::Vector{Float64}` (N) y `tot_area::Float64`,
-  con N el número de triángulos no degenerados.
-
-# Excepciones
-- `ErrorException`: si todos los triángulos son degenerados.
+Cada normal se orienta hacia fuera respecto al centroide de los vértices, lo que vale para
+cuerpos convexos o con forma de estrella respecto a ese punto. Los triángulos degenerados (área
+nula, normal indefinida) se descartan con un aviso; si lo son todos, da error.
 
 # Ejemplo
 ```julia
@@ -357,17 +294,8 @@ end
 """
     generate_points_in_sphere(rng, num_points) -> Matrix{Float64}
 
-Puntos uniformes dentro de la esfera unidad, por rechazo dentro del cubo [-1, 1]³.
-
-# Argumentos
-- `rng::AbstractRNG`: generador aleatorio (con la semilla del objetivo).
-- `num_points::Int`: número de puntos.
-
-# Devuelve
-- `Matrix{Float64}` (num_points × 3).
-
-# Excepciones
-- Ninguna.
+Sortea con `rng` puntos uniformes dentro de la esfera unidad (`num_points` × 3), por rechazo
+dentro del cubo [-1, 1]³.
 """
 function generate_points_in_sphere(rng::AbstractRNG, num_points::Int)
     P = zeros(Float64, num_points, 3)
@@ -387,23 +315,13 @@ end
 """
     convex_hull(P) -> Matrix{Int}
 
-Envolvente convexa de una nube pequeña de puntos en posición general, por fuerza
-bruta: un triángulo (i, j, k) es cara de la envolvente si todos los demás puntos
-quedan a un mismo lado de su plano. Con N ≤ 30 puntos son unas 4000 ternas.
+Triángulos (Nf × 3) de la envolvente convexa de una nube pequeña de puntos `P` (N × 3), por
+fuerza bruta: un triángulo (i, j, k) es cara si todos los demás puntos quedan a un mismo lado de
+su plano. Con N ≤ 30 puntos son unas 4000 ternas. La orientación la fija `facet_normals`.
 
-Por qué existe: sustituye a QHull (que necesitaba scipy a través de PyCall) para que
-Geometry no tenga dependencias externas y la pueda cargar también el generador de JSON.
-Con puntos aleatorios no hay cuatro coplanares (probabilidad nula), así que cada cara
-es un triángulo y no se duplica.
-
-# Argumentos
-- `P::AbstractMatrix{<:Real}`: puntos (N × 3), N ≥ 4, no coplanares.
-
-# Devuelve
-- `Matrix{Int}` (Nf × 3): triángulos de la envolvente (la orientación la fija `facet_normals`).
-
-# Excepciones
-- `ErrorException`: si hay menos de 4 puntos o no se encuentra ninguna cara (puntos coplanares).
+Los puntos deben estar en posición general: con puntos aleatorios no hay cuatro coplanares
+(probabilidad nula), así que cada cara es un triángulo y no se duplica. Da error con menos de 4
+puntos o si todos son coplanares.
 
 # Ejemplo
 ```julia
@@ -434,19 +352,11 @@ end
 """
     principal_axes(P) -> (rotated_points, extents)
 
-Expresa una nube de puntos centrada en sus ejes principales (autovectores de la
-matriz de covarianza), ordenados de mayor a menor extensión: x es la dimensión
-mayor, y la siguiente y z la menor. La rotación es propia (det = +1).
+Expresa una nube de puntos `P` (N × 3, centrada en su centroide) en sus ejes principales, los
+autovectores de la matriz de covarianza, y da su extensión (máx - mín) en cada uno.
 
-# Argumentos
-- `P::AbstractMatrix{<:Real}`: puntos (N × 3), ya centrados en su centroide.
-
-# Devuelve
-- `rotated_points::Matrix{Float64}` (N × 3): puntos en los ejes principales.
-- `extents::Vector{Float64}`: extensión (máx - mín) según x, y, z, de mayor a menor.
-
-# Excepciones
-- Ninguna.
+Los ejes van de mayor a menor extensión: x es la dimensión mayor y z la menor. La rotación es
+propia (det = +1).
 """
 function principal_axes(P::AbstractMatrix{<:Real})
     vecs = eigen(Symmetric(P' * P)).vectors                # columnas: ejes principales
@@ -465,25 +375,14 @@ end
 """
     random_fragment(char_length; rng=Random.default_rng()) -> (V, F)
 
-Fragmento irregular: envolvente convexa de 10 a 30 puntos aleatorios dentro de una
-esfera, expresada en sus ejes principales y escalada para que su longitud
-característica sea `char_length`.
+Fragmento irregular: envolvente convexa de 10 a 30 puntos aleatorios dentro de una esfera,
+centrada en el origen, en sus ejes principales y escalada para que su longitud característica
+sea `char_length` (en las unidades de la malla; en SIRIUS, km).
 
-Longitud característica (definición del NASA Standard Breakup Model):
-`L_c = (X + Y + Z) / 3`, con X la dimensión máxima, Y la máxima perpendicular a X y
-Z la perpendicular a ambas. Aquí X, Y, Z son las extensiones en los ejes principales
-de la nube, que son los ejes cuerpo del fragmento (x = X, y = Y, z = Z).
-
-# Argumentos
-- `char_length::Real`: longitud característica (en las unidades de la malla; en SIRIUS, km).
-- `rng::AbstractRNG`: generador aleatorio (con la semilla del objetivo, para poder repetirlo).
-
-# Devuelve
-- `V::Matrix{Float64}` (Nv × 3), centrado en el origen, y `F::Matrix{Int}` (Nf × 3) con
-  los triángulos de la envolvente convexa (los puntos interiores no se usan en `F`).
-
-# Excepciones
-- `ErrorException`: si `char_length <= 0`.
+La longitud característica es la del NASA Standard Breakup Model, `L_c = (X + Y + Z) / 3`, con X
+la dimensión máxima, Y la máxima perpendicular a X y Z la perpendicular a ambas. Aquí son las
+extensiones en los ejes principales, que son los ejes cuerpo (x = X, y = Y, z = Z). Los puntos
+interiores siguen en `V`, pero no se usan en `F`.
 
 # Ejemplo
 ```julia

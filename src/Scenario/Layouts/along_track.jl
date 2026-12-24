@@ -21,26 +21,14 @@
 """
     along_track_layout(chief, layout, ctx) -> Vector{Dict{String,Any}}
 
-Genera `n` miembros en la órbita del jefe, desplazados en anomalía media
-`spacing_km / SMA` cada uno respecto al anterior.
-
-# Argumentos
-- `chief::AbstractDict`: elementos keplerianos del jefe (de `build_orbit`).
-- `layout::AbstractDict`: bloque `layout` con `n` (entero >= 1) y `spacing_km`.
-- `ctx`: contexto del Builder.
-
-# Devuelve
-- `Vector` de `n` diccionarios de elementos; el primero es el jefe sin cambios.
-
-# Excepciones
-- `ErrorException`: si aparece una clave no admitida.
-- `ErrorException`: si falta `n` o `spacing_km`, o `n` no es un entero >= 1.
+`n` miembros (entero ≥ 1) en la órbita del jefe, cada uno desplazado en anomalía media
+`spacing_km / SMA` respecto al anterior. El primero es el jefe sin cambios.
 
 # Ejemplo
 ```julia
 chief = Dict("SMA" => 7000.0, "ECC" => 0.0, "INC" => 90.0, "RAAN" => 0.0, "AOP" => 0.0, "TA" => 0.0)
 layout = Dict("type" => "along_track", "n" => 3, "spacing_km" => 10.0)
-along_track_layout(chief, layout, ctx)      # TA = 0, 0.0819, 0.1637 grados (10 km de arco a 7000 km)
+along_track_layout(chief, layout, ctx)      # TA = 0, 0.0819, 0.1637 grados (10 km de arco)
 ```
 """
 function along_track_layout(chief::AbstractDict, layout::AbstractDict, ctx)

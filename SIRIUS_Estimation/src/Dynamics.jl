@@ -5,8 +5,7 @@
 # del UKF) y ruido de proceso Q. Usa las constantes, el ángulo de rotación
 # terrestre, los coeficientes EGM2008 y la aceleración de los armónicos de
 # SIRIUS (Constants, Transformations, Propagator), en lugar de copias propias.
-# Trasladado de scripts/Kalman_RSO.jl; la dinámica incluye los armónicos. El
-# modelo de fuerzas y el integrador son los mismos para cualquier juego de
+# El modelo de fuerzas y el integrador son los mismos para cualquier juego de
 # variables del estado (módulo OrbitStates).
 #
 # Tipos: PropagationModel
@@ -68,11 +67,11 @@ end
 """
     orbit_dynamics(state_type, s, t, model) -> Vector{Float64}
 
-Derivada temporal del estado `s`, en las variables de `state_type`, en el instante
-`t` (s desde la fecha inicial): dos cuerpos más los armónicos (M&G (2000) ec. 3.27–3.33).
+Derivada temporal del estado `s`, en las variables de `state_type`, en el instante `t` (s desde la
+fecha inicial): dos cuerpos más los armónicos (Montenbruck y Gill, 2000, ec. 3.27–3.33).
 
-Por qué existe: junta el modelo de fuerzas, común a todas las variables, con las
-ecuaciones de movimiento de cada una (`?state_derivative`).
+Junta el modelo de fuerzas, común a todas las variables, con las ecuaciones de movimiento de cada
+una (`?state_derivative`).
 """
 function orbit_dynamics(state_type::OrbitStateType, s::AbstractVector{Float64}, t::Float64, model::PropagationModel)
     x = to_cartesian(state_type, s)    # los armónicos dependen de la posición
@@ -84,13 +83,11 @@ end
 """
     solve_orbit(state_type, s, t_start, t_out, model) -> Vector{Vector{Float64}}
 
-Integra `orbit_dynamics` desde el estado `s` en `t_start` (s desde la fecha inicial) y
-devuelve el estado en los instantes `t_out` (s desde `t_start`, crecientes).
+Integra `orbit_dynamics` desde el estado `s` en `t_start` (s desde la fecha inicial) y devuelve el
+estado en los instantes `t_out` (s desde `t_start`, crecientes).
 
-Por qué existe: un solo integrador para `propagate_state` y `propagate_positions`.
-
-Integrador Vern9 con las tolerancias y los pasos del propagador de SIRIUS (`PROPAGATOR_*`,
-en `src/Parameters.jl`), sin que el paso supere la duración.
+Integrador Vern9 con las tolerancias y los pasos del propagador de SIRIUS (`PROPAGATOR_*`, en
+`src/Parameters.jl`), sin que el paso supere la duración.
 """
 function solve_orbit(state_type::OrbitStateType, s::Vector{Float64}, t_start::Float64, t_out::Vector{Float64},
                      model::PropagationModel)
@@ -116,11 +113,9 @@ end
 """
     propagate_state(state_type, s, t_current, dt, model) -> Vector{Float64}
 
-Propaga el estado `s`, en las variables de `state_type` (`?OrbitStateType`), desde
-`t_current` hasta `t_current + dt` (s desde la fecha inicial) con `orbit_dynamics`:
-la misma dinámica que `propagate` de SIRIUS. Devuelve el estado en las mismas variables.
-
-Por qué existe: es la dinámica f(s) que aplica el UKF a cada punto sigma (integrador: `?solve_orbit`).
+Propaga el estado `s`, en las variables de `state_type` (`?OrbitStateType`), desde `t_current`
+hasta `t_current + dt` (s desde la fecha inicial) y lo devuelve en las mismas variables. Es la
+dinámica f(s) que aplica el UKF a cada punto sigma, la misma que `propagate` de SIRIUS.
 
 # Ejemplo
 ```julia
@@ -136,11 +131,9 @@ end
 """
     propagate_positions(x0, t_samples, model) -> Vector{SVector{3,Float64}}
 
-Posiciones (km, ECI) en los instantes `t_samples` (s desde la fecha inicial, crecientes)
-de la órbita que en `t_samples[1]` tiene el estado `x0 = [r; v]` (km y km/s).
-
-Por qué existe: propaga una órbita entera de una vez, mucho más rápido que llamar a
-`propagate_state` en cada paso.
+Posiciones (km, ECI) en los instantes `t_samples` (s desde la fecha inicial, crecientes) de la
+órbita que en `t_samples[1]` tiene el estado `x0 = [r; v]` (km y km/s). Propaga la órbita entera de
+una vez, mucho más rápido que llamar a `propagate_state` en cada paso.
 """
 function propagate_positions(x0::Vector{Float64}, t_samples::Vector{Float64}, model::PropagationModel)
     t_start = t_samples[1]
@@ -151,12 +144,12 @@ end
 """
     build_process_noise_covariance(dt, accel_sigma_km_s2) -> Matrix{Float64}
 
-Ruido de proceso Q (6×6) en un paso `dt` (s) para una aceleración aleatoria
-constante en el paso, de σ por eje `accel_sigma_km_s2` (km/s², ECI): por eje,
-Q = σ²·[Δt⁴/4  Δt³/2; Δt³/2  Δt²] (posición, velocidad). Con σ = 0, Q = 0.
+Ruido de proceso Q (6×6) en un paso `dt` (s): representa las aceleraciones que la dinámica del
+filtro no modela.
 
-Por qué existe: representa las aceleraciones que la dinámica del filtro no
-modela. Bar-Shalom et al. (2001), cap. 6 (aceleración de ruido blanco discreto).
+Supone una aceleración aleatoria constante en el paso, de σ por eje `accel_sigma_km_s2` (km/s²,
+ECI). Por eje, Q = σ²·[Δt⁴/4  Δt³/2; Δt³/2  Δt²] (posición, velocidad); con σ = 0, Q = 0. Es la
+aceleración de ruido blanco discreto de Bar-Shalom et al. (2001), cap. 6.
 """
 function build_process_noise_covariance(dt::Float64, accel_sigma_km_s2)
     sigma_a = Float64.(accel_sigma_km_s2)

@@ -3,8 +3,7 @@
 #
 # Tablas del Monte Carlo del filtro: una fila de mc_summary.csv por ejecución y
 # caso de observadores (leída del summary.csv del filtro) y las estadísticas por
-# número de observadores de mc_statistics.csv. Trasladado de scripts/MonteCarlo.jl
-# de SIRIUS sin cambiar las columnas ni las fórmulas.
+# número de observadores de mc_statistics.csv.
 #
 # Funciones:
 #   empty_summary_dataframe : tabla vacía con las columnas de mc_summary.csv

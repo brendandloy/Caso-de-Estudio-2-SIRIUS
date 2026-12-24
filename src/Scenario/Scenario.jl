@@ -77,28 +77,11 @@ register_layout!(name::AbstractString, f::Function)   = (LAYOUTS[String(name)]  
 """
     lookup(registry, kind, name) -> Function
 
-Busca en un registro la función asociada a un nombre de tipo.
+Función registrada con el nombre `name` en un registro (`ORBITS`, `PATTERNS` o `LAYOUTS`), o
+error con la lista de los disponibles. `kind` describe el registro en el mensaje.
 
-Por qué existe: es lo que permite añadir tipos nuevos sin editar el código
-existente. El Builder no conoce ningún tipo concreto; solo pregunta al
-registro por el nombre que aparece en la spec.
-
-# Argumentos
-- `registry::AbstractDict`: registro donde buscar (ORBITS, PATTERNS o LAYOUTS).
-- `kind::AbstractString`: texto que describe el registro, solo para el mensaje de error.
-- `name::AbstractString`: nombre del tipo pedido en la spec.
-
-# Devuelve
-- `Function`: la función registrada con ese nombre.
-
-# Excepciones
-- `ErrorException`: si el nombre no está registrado; el mensaje lista los disponibles.
-
-# Ejemplo
-```julia
-f = lookup(ORBITS, "orbit", "GEO")        # devuelve geo_elements
-lookup(ORBITS, "orbit", "geo")            # error: Unknown orbit type 'geo'. Available: GEO, LEO, SSO, keplerian
-```
+Permite añadir tipos nuevos sin editar el código existente: el Builder no conoce ningún tipo
+concreto, solo pregunta por el nombre que aparece en la spec.
 """
 function lookup(registry::AbstractDict, kind::AbstractString, name::AbstractString)
     # Si no existe, se informa de los tipos que sí hay para detectar erratas
@@ -123,26 +106,8 @@ get_optional(p::AbstractDict, key::AbstractString, default::Real) =
 """
     get_integer(p, key) -> Int
 
-Lee un parámetro obligatorio que debe ser un número entero.
-
-Por qué existe: JSON no distingue entre `3` y `3.0` y `get_required` devuelve siempre
-Float64; esta función exige que el valor sea entero (admite `3` y `3.0`, rechaza `3.5`).
-
-# Argumentos
-- `p::AbstractDict`: bloque donde buscar.
-- `key::AbstractString`: nombre del parámetro.
-
-# Devuelve
-- `Int`: el valor leído.
-
-# Excepciones
-- `ErrorException`: si el parámetro falta o no es un entero.
-
-# Ejemplo
-```julia
-get_integer(Dict("planes" => 3.0), "planes")  # 3
-get_integer(Dict("planes" => 2.5), "planes")  # error: Parameter 'planes' must be an integer (got 2.5).
-```
+Lee el parámetro obligatorio `key`, que debe ser un número entero. JSON no distingue entre `3` y
+`3.0`, así que admite los dos y rechaza `3.5`.
 """
 function get_integer(p::AbstractDict, key::AbstractString)
     x = get_required(p, key)
@@ -153,23 +118,11 @@ end
 """
     build_orbit(spec, ctx) -> Dict{String,Any}
 
-Construye los seis elementos keplerianos de un bloque `orbit`, delegando en
-el plugin de órbita registrado con su campo `type`.
+Elementos keplerianos (`SMA, ECC, INC, RAAN, AOP, TA`; km y grados) de un bloque `orbit`, con el
+plugin de órbita registrado para su campo `type`.
 
-Por qué existe: los patrones (single, formation, walker...) la usan para
-obtener la órbita base sin saber qué tipos de órbita hay. Así una formación
-funciona con cualquier tipo, incluidos los que añadas en el futuro.
-
-# Argumentos
-- `spec::AbstractDict`: bloque `orbit` de la spec (debe tener `type`).
-- `ctx`: contexto del Builder (época, constantes, etc.).
-
-# Devuelve
-- `Dict{String,Any}` con `SMA, ECC, INC, RAAN, AOP, TA`.
-
-# Excepciones
-- `ErrorException`: si el bloque no tiene `type`.
-- `ErrorException`: si el tipo no está registrado o el plugin rechaza los parámetros.
+Los patrones (single, formation, walker...) la usan para obtener la órbita base sin saber qué
+tipos hay. Da error si falta `type`, no está registrado o el plugin rechaza los parámetros.
 
 # Ejemplo
 ```julia

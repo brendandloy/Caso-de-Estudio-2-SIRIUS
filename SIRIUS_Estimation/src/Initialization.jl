@@ -3,7 +3,6 @@
 #
 # Arranque del filtro: estado inicial del RSO a partir de las primeras LOS
 # (triangulación y velocidad por interpolación cuadrática) y covarianza inicial.
-# Trasladado de scripts/Kalman_RSO.jl de SIRIUS sin cambiar las fórmulas.
 #
 # Funciones:
 #   triangulate_target_position : posición del RSO con dos o más LOS simultáneas
@@ -25,12 +24,9 @@ using ..Inputs
 """
     triangulate_target_position(inputs, measurements, t) -> SVector{3,Float64}
 
-Posición del RSO (km, ECI) en `t` a partir de dos o más LOS simultáneas: resuelve
-por mínimos cuadrados r = r_obs,i + λᵢ ρ̂ᵢ, con incógnitas r y las distancias λᵢ,
-usando las posiciones medidas de los observadores.
-
-# Excepciones
-- `ErrorException`: si hay menos de dos medidas.
+Posición del RSO (km, ECI) en `t` a partir de dos o más LOS simultáneas (con menos, da error):
+resuelve por mínimos cuadrados r = r_obs,i + λᵢ ρ̂ᵢ, con incógnitas r y las distancias λᵢ, con las
+posiciones medidas de los observadores.
 """
 function triangulate_target_position(inputs::KalmanInputs, measurements, t::Float64)
     length(measurements) >= 2 || error("At least 2 measurements are required for triangulation.")
@@ -67,14 +63,13 @@ end
 """
     init_state_guess(inputs, t) -> Vector{Float64}
 
-Estado inicial x₀ = [r₀; v₀] (km, km/s, ECI) en el instante `t`: r₀ se triangula en
-`t` y v₀ es la derivada en `t` del polinomio de Lagrange de grado 2 que pasa por
-r₀, r₁ y r₂, triangulados en los dos siguientes instantes con al menos dos LOS
-(t₁ = t + h₁, t₂ = t + h₂):
-v₀ = −(h₁+h₂)/(h₁h₂)·r₀ + h₂/(h₁(h₂−h₁))·r₁ − h₁/(h₂(h₂−h₁))·r₂ (exacta si r(t) es una parábola).
+Estado inicial x₀ = [r₀; v₀] (km, km/s, ECI) en el instante `t`: r₀ se triangula en `t` y v₀ es la
+derivada en `t` del polinomio de Lagrange de grado 2 que pasa por r₀, r₁ y r₂, triangulados en los
+dos siguientes instantes con al menos dos LOS (t₁ = t + h₁, t₂ = t + h₂):
 
-# Excepciones
-- `ErrorException`: si en `t` hay menos de dos LOS o no hay dos instantes posteriores con al menos dos.
+    v₀ = −(h₁+h₂)/(h₁h₂)·r₀ + h₂/(h₁(h₂−h₁))·r₁ − h₁/(h₂(h₂−h₁))·r₂
+
+Es exacta si r(t) es una parábola. Da error si faltan LOS en `t` o en dos instantes posteriores.
 """
 function init_state_guess(inputs::KalmanInputs, t::Float64)
     measurements0 = inputs.measurements_by_time[t]
