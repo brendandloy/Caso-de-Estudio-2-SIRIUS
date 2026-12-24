@@ -81,7 +81,7 @@ Cuerpos triangulados en ejes cuerpo, con mallas en km y áreas en km².
 
 - Conos y troncos: solo la superficie lateral, sin bases.
 - Fragmentos: envolvente convexa de 10–30 puntos aleatorios, en ejes principales y escalada a la longitud característica del NASA Standard Breakup Model, L_c = (X + Y + Z)/3.
-- Sin paneles solares (pendiente).
+- Sin paneles solares ([pendiente](pendientes.md#forma-de-los-objetivos)).
 
 **Propiedades ópticas:** C_abs, C_spec y C_diff salen de normales truncadas alrededor de valores nominales (Ortiz, 2026, CE2). El prisma pondera cuerpo y tapas ±z por área; la placa usa el material de panel.
 
@@ -119,7 +119,7 @@ Para las formas sorteadas, con datos de *ESA's Annual Space Environment Report*,
 
 Modelo de Phong (1975) por facetas, en la versión de Ortiz (2026, CE2), con componentes difusa y especular, para obtener la magnitud aparente V. El flujo se multiplica por ν: en penumbra, V = V_Phong − 2,5 log₁₀ ν; en umbra, el objetivo no se ve.
 
-**Límite:** el valor absoluto de V está por revisar. La constante del código (−12,6988) no está justificada. Con el mismo flujo, la ecuación 4.6 de Ortiz (2026, CE2) daría objetos unas 7,4 magnitudes más brillantes, y el código tampoco divide el término difuso por π, como sí hace su ecuación 4.3. Las diferencias de brillo entre instantes no dependen de la constante.
+**Límite:** el valor absoluto de V está [por revisar](pendientes.md#magnitud-de-los-objetos). La constante del código (−12,6988) no está justificada. Con el mismo flujo, la ecuación 4.6 de Ortiz (2026, CE2) daría objetos unas 7,4 magnitudes más brillantes, y el código tampoco divide el término difuso por π, como sí hace su ecuación 4.3. Las diferencias de brillo entre instantes no dependen de la constante.
 
 ## Cámara
 

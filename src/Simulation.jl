@@ -107,9 +107,9 @@ function propagate_scenario(env)
 
     # "propagated": error en el estado inicial, antes de propagar; "gnss": en cada instante, después
     error_type = env.navigation_error_flag ? env.navigation_error_type : "none"
-    error_type == "propagated" && nav_err!(env.objects, env.obs_keys, env.obs_pos_sigma, env.obs_vel_sigma)
+    error_type == "propagated" && nav_err!(env.objects, env.obs_keys, env.obs_pos_sigma, env.obs_vel_sigma, env.noise_rngs)
     data = propagate(env.objects, env.init_epoch, duration_s, env.Data_time_step_seconds)
-    error_type == "gnss" && gnss_nav_err!(data, env.obs_keys, env.obs_pos_sigma, env.obs_vel_sigma)
+    error_type == "gnss" && gnss_nav_err!(data, env.obs_keys, env.obs_pos_sigma, env.obs_vel_sigma, env.noise_rngs)
 
     merge!(data, gs_positions(env.stations_llh, env.init_epoch, t_samples))
     sun_dir = sun_dir_eci.(Ref(utc2et(env.init_epoch)), t_samples)
@@ -221,7 +221,8 @@ function simulate_observers!(env, data, photometry_data, sun_dir, output_path)
         spec = bind_attitude(env.obs_attitude[obs_name], context)
         C_ci = camera_dcm_history(C_cb, compute_attitude(spec, data[obs_name], sun_dir))   # ECI -> cámara
         cam_dcm[obs_name] = C_ci
-        camera_sim!(data, los_data, photometry_data, C_ci, sun_dir, obs_name, env.obj_keys, output_path, env.camera_config)
+        camera_sim!(data, los_data, photometry_data, C_ci, sun_dir, obs_name, env.obj_keys, output_path, env.camera_config,
+                    env.noise_rngs[obs_name])
     end
     return los_data, cam_dcm
 end

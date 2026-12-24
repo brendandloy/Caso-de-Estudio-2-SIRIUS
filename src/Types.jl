@@ -1,7 +1,8 @@
 module Types
 
-export State, TrajectoryData, GroundStationLLH, LOSMeasurement, AttitudeData
+export State, TrajectoryData, GroundStationLLH, LOSMeasurement, AttitudeData, NoiseRNGs
 
+using Random: Xoshiro
 using StaticArrays
 
 struct State
@@ -26,6 +27,14 @@ struct LOSMeasurement
     dir_true::SVector{3,Float64}
     dir_meas::SVector{3,Float64}
     Vmag::Float64
+end
+
+# Generadores aleatorios de un observador, uno por tipo de ruido: así, activar o quitar uno (p. ej. las
+# imágenes) no cambia los demás. Los crea `Environment.observer_noise_rngs`
+struct NoiseRNGs
+    navigation::Xoshiro         # error de navegación
+    los::Xoshiro                # error de las medidas LOS
+    image::Xoshiro              # ruido de la imagen (fotones y lectura)
 end
 
 struct AttitudeData

@@ -23,6 +23,8 @@
 
 using Test
 using LinearAlgebra
+using Random: Xoshiro
+using Statistics: mean, var
 using StaticArrays
 using DataFrames
 
@@ -214,31 +216,44 @@ const C = CameraSim                    # acceso corto a las funciones internas
         # de 30°: el Sol a 20° deslumbra y a 40° no; la Tierra, a 180° del eje óptico, no sale
         cam = C.CameraIntrinsics(1024, 1024, 2132.6334822862937, 2132.6334822862937, 512.5, 512.5, 0.0)
         config = (sun_exclusion_deg = 30.0, intrinsics = cam)
+        rays = C.earth_coverage_rays(cam)
         Id = Matrix{Float64}(I, 3, 3)
         r_obs = SVector(0.0, 0.0, 7000.0)
-        st = C.frame_conditions(Id, r_obs, SVector(sind(20), 0.0, cosd(20)), config)
+        st = C.frame_conditions(Id, r_obs, SVector(sind(20), 0.0, cosd(20)), config, rays)
         @test st.is_sun_blinded && st.sun_angle_deg ≈ 20.0
-        st = C.frame_conditions(Id, r_obs, SVector(sind(40), 0.0, cosd(40)), config)
+        st = C.frame_conditions(Id, r_obs, SVector(sind(40), 0.0, cosd(40)), config, rays)
         @test !st.is_sun_blinded && st.sun_angle_deg ≈ 40.0
         @test !st.is_earth_in_view && st.earth_fraction == 0.0
     end
 
+    @testset "Rayos para buscar la Tierra" begin
+        # Cámara de 8 × 6 px con distorsión: malla de 64 × 64 rayos y 2·8 + 2·4 = 24 píxeles de borde
+        cam = C.CameraIntrinsics(8, 6, 10.0, 10.0, 4.5, 3.5, 0.0, 0.1, 0.0, 0.0, 0.0, 0.0)
+        rays = C.earth_coverage_rays(cam)
+        @test length(rays.grid) == 64^2 && length(rays.border) == 24
+        @test all(ray -> norm(ray) ≈ 1, rays.grid) && rays.border[1] ≈ C.camera_rays(cam)[1, 1]
+        # Volver a proyectar el rayo del píxel (8, 6) da ese píxel: 10 x'' + 4,5 = 8 y 10 y'' + 3,5 = 6
+        ray = C.camera_ray(cam, 8, 6)
+        @test all(C.distort(cam, ray[1] / ray[3], ray[2] / ray[3]) .≈ (0.35, 0.25))
+    end
+
     @testset "Tierra en la imagen" begin
         cam = C.CameraIntrinsics(1024, 1024, 2132.6334822862937, 2132.6334822862937, 512.5, 512.5, 0.0)
+        rays = C.earth_coverage_rays(cam)
         R_atm = R_EARTH + EARTH_ATMOSPHERE_ALTITUDE_KM
         C_nadir = [1.0 0 0; 0 -1 0; 0 0 -1]       # eje óptico en -z (filas x_c = +x, y_c = -y, z_c = -z; det = +1)
 
         # Desde 7000 km del centro, mirando al nadir, la Tierra (ρ⊕ = 67,7°) llena la imagen: toda
         # de día con el Sol detrás del observador y toda de noche con el Sol detrás de la Tierra
         r_leo = SVector(0.0, 0, 7000.0)
-        e = C.earth_coverage(C_nadir, r_leo, SVector(0.0, 0, 1), cam)
+        e = C.earth_coverage(C_nadir, r_leo, SVector(0.0, 0, 1), cam, rays)
         @test e.is_earth_in_view && e.earth_fraction == 1.0 && e.earth_daylight_fraction == 1.0
-        @test C.earth_coverage(C_nadir, r_leo, SVector(0.0, 0, -1), cam).earth_daylight_fraction == 0.0
+        @test C.earth_coverage(C_nadir, r_leo, SVector(0.0, 0, -1), cam, rays).earth_daylight_fraction == 0.0
 
         # Desde lejos, un disco de f tan ρ⊕ = 300 px de radio en el centro: fracción π·300²/1024² ≈ 0,270;
         # con el Sol en +x, la mitad de día (la malla es simétrica respecto a x = 0)
         r_far = SVector(0.0, 0, R_atm / sin(atan(300 / cam.fx_px)))
-        e = C.earth_coverage(C_nadir, r_far, SVector(1.0, 0, 0), cam)
+        e = C.earth_coverage(C_nadir, r_far, SVector(1.0, 0, 0), cam, rays)
         @test e.is_earth_in_view
         @test e.earth_fraction ≈ π * 300^2 / 1024^2 atol = 0.005
         @test e.earth_daylight_fraction ≈ e.earth_fraction / 2
@@ -247,7 +262,7 @@ const C = CameraSim                    # acceso corto a las funciones internas
         # rayo de la malla (el primero está en (8,5; 8,5)), pero sí el borde del sensor
         d = normalize(SVector((-2 - 512.5) / cam.fx_px, (-2 - 512.5) / cam.fy_px, 1.0))   # C_ci = I: ejes cámara = ECI
         r_corner = -(R_atm / sin(5 / cam.fx_px)) * d           # la Tierra queda en la dirección d
-        e = C.earth_coverage(Matrix{Float64}(I, 3, 3), r_corner, SVector(1.0, 0, 0), cam)
+        e = C.earth_coverage(Matrix{Float64}(I, 3, 3), r_corner, SVector(1.0, 0, 0), cam, rays)
         @test e.is_earth_in_view && e.earth_fraction == 0.0
 
         # Estrellas cerca del polo sur (-z): las tapa la Tierra vista desde +z; mirando al otro lado
@@ -257,6 +272,24 @@ const C = CameraSim                    # acceso corto a las funciones internas
         hidden = C.hide_stars_behind_earth(field, r_leo, C_nadir, cam)
         @test nrow(hidden.stars) == 0 && isempty(hidden.render.x)
         @test C.hide_stars_behind_earth(field, SVector(0.0, 0, -7000.0), C_nadir, cam) === field
+    end
+
+    @testset "Ruido con semilla" begin
+        u = SVector(0.0, 0, 1)
+        @test C.perturb_los(Xoshiro(1), u, 1e-4) == C.perturb_los(Xoshiro(1), u, 1e-4) != u
+        @test C.perturb_los(Xoshiro(1), u, 0.0) == u                 # σ = 0: sin error
+
+        # Misma semilla, misma imagen; otra semilla, otra. Media 100 y varianza 100 + 5² = 125
+        function noisy_image(seed)
+            rng, noisy = Xoshiro(seed), fill(100.0, 200, 200)
+            C.add_poisson_noise!(rng, noisy)
+            C.add_read_noise!(rng, noisy, 5.0)
+            return noisy
+        end
+        img = noisy_image(1)
+        @test noisy_image(1) == img && noisy_image(2) != img
+        @test mean(img) ≈ 100 rtol = 0.01
+        @test var(img) ≈ 125 rtol = 0.05
     end
 
     @testset "Brillo de la Tierra" begin

@@ -63,6 +63,7 @@ end
     @testset "Reproducibilidad" begin
         cfg = generate_config(spec(7))
         @test generate_config(spec(7)) == cfg                    # misma semilla: mismo escenario
+        @test cfg["noise_seed"] == 7 + 3                         # semilla del ruido, tras órbitas, actitud y forma
         other = generate_config(spec(8))
         @test other["objectives"]["deb"]["SMA"] != cfg["objectives"]["deb"]["SMA"]   # otra semilla: otra órbita
         @test other["objectives"]["deb"]["shape"]["seed"] != cfg["objectives"]["deb"]["shape"]["seed"]

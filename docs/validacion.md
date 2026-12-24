@@ -15,12 +15,12 @@ Falta validar el valor absoluto de la magnitud y, con una simulación larga, las
 
 ## Pruebas automáticas
 
-Cada módulo tiene un archivo de pruebas que compara sus funciones con casos de solución conocida, por ejemplo una órbita circular o una placa de cara al Sol. Si un cambio en el código estropea algo, la prueba correspondiente falla. En total son 891 comprobaciones, todas superadas con Julia 1.13.1.
+Cada módulo tiene un archivo de pruebas que compara sus funciones con casos de solución conocida, por ejemplo una órbita circular o una placa de cara al Sol. Si un cambio en el código estropea algo, la prueba correspondiente falla. En total son 903 comprobaciones, todas superadas con Julia 1.13.
 
 | Archivo | Qué comprueba |
 |---|---|
 | `test_attitude.jl` | Que los giros, los modos de actitud y el montaje de la cámara dan la orientación esperada |
-| `test_camera.jl` | Que cada dirección cae en su píxel, que una fuente conserva su brillo y que se detecta al Sol y a la Tierra |
+| `test_camera.jl` | Que cada dirección cae en su píxel, que una fuente conserva su brillo, que se detecta al Sol y a la Tierra y que el ruido se repite con la semilla |
 | `test_environment.jl` | Los vectores relativos y los dos tipos de error de navegación |
 | `test_geometry.jl` | Áreas y tamaños de cada forma, y que los sorteos siguen la población real |
 | `test_integrators.jl` | Que el error del integrador baja al ritmo esperado cuando se reduce el paso |
@@ -94,6 +94,4 @@ Casi todo el tiempo del segundo caso, cerca del 75 %, se va en guardar los PNG. 
 
 ## Pendiente
 
-- **Magnitud absoluta:** comparar V con la de objetos reales (ver [modelos.md](modelos.md#fotometría)). [PENDIENTE]
-- **Formaciones:** comprobar cuánto conserva su forma una formación con la dinámica completa. [PENDIENTE]
-- **Órbitas heliosíncronas:** comprobar que mantienen la hora local del nodo durante días. [PENDIENTE]
+Falta comprobar la magnitud absoluta, que las formaciones conservan su forma con la dinámica completa y que las órbitas heliosíncronas mantienen su hora local durante días. Por dónde empezar: [pendientes.md](pendientes.md).

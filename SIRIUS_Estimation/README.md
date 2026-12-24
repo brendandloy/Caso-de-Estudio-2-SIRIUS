@@ -32,7 +32,7 @@ Escribe los CSV y 14 gráficas en `output/ejemplo_kalman/kalman/`. Admite dos ar
 julia --project=SIRIUS_Estimation SIRIUS_Estimation/scripts/montecarlo.jl [<mc_config.json>]
 ```
 
-Genera una vez el escenario de `sim_spec` y repite `n_runs` veces la simulación y el filtro con 2, 3, 4 y 5 cámaras. Entre ejecuciones solo cambia el ruido (semilla `base_seed + run_id − 1`). Las rutas de `mc_config.json` son relativas a su carpeta.
+Genera una vez el escenario de `sim_spec` y repite `n_runs` veces la simulación y el filtro con 2, 3, 4 y 5 cámaras. Entre ejecuciones solo cambia el ruido (`noise_seed = base_seed + run_id − 1`). Las rutas de `mc_config.json` son relativas a su carpeta.
 
 Los resultados van a `output/montecarlo/<spec>/`, que **se vacía en cada Monte Carlo**:
 
@@ -86,6 +86,8 @@ Entra en la covarianza R de cada medida LOS (`?build_single_los_covariance`):
 - **`"propagated"`:** P(t) = Φ P₀ Φᵀ (Montenbruck y Gill, 2000, cap. 7), con P₀ = diag(σ_r², σ_v²) y Φ por diferencias finitas: se propagan la órbita medida y otras seis, cada una con una componente inicial desplazada 1σ.
 
 ### Límites
+
+Las mejoras posibles están en [pendientes.md](../docs/pendientes.md#filtro-de-kalman-y-monte-carlo).
 
 - i = 180° es singular en equinocciales, y L se acumula sin reducirse a 0–360°.
 - Tras horas sin medidas, la σ de los CSV y las gráficas es orientativa, porque la región de incertidumbre real es curva.

@@ -31,7 +31,7 @@
 #
 # Dependencias: SIRIUS, por ruta relativa ([sources] en Project.toml); CairoMakie, CSV,
 # DataFrames, DifferentialEquations, Dates, JSON3, StaticArrays, Statistics,
-# LinearAlgebra, Printf y Random.
+# LinearAlgebra y Printf.
 # =============================================================================
 
 module SIRIUS_Estimation

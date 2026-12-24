@@ -104,7 +104,7 @@ Obligatorio en los objetivos. Lleva `type` y, opcionalmente, sus medidas en metr
 - **Sin medidas** (`{"type": "cylinder"}`): se sortean el tamaño, según la clase de la última columna, y las proporciones.
 - **`{"type": "random"}`:** se sortean la clase de objeto, la forma y las medidas según la [población real](modelos.md#modelo-de-población).
 
-El JSON generado contiene las medidas ya sorteadas. Los paneles solares y los modelos STP/STL/OBJ están pendientes. Detalle: `?parse_shape`, `?resolve_shape`, `?generate_debris`.
+El JSON generado contiene las medidas ya sorteadas. Los paneles solares y los modelos STP/STL/OBJ están [pendientes](pendientes.md#forma-de-los-objetivos). Detalle: `?parse_shape`, `?resolve_shape`, `?generate_debris`.
 
 ## Cámara: `camera_config`
 
@@ -137,8 +137,9 @@ Las σ por eje ECI se dan en `member_fields`: `position_sigma_km` y `velocity_si
 
 ## Semillas
 
-- `seed` en la raíz de la spec fija todo lo que sortea el generador. Sin ella, cada ejecución sortea una y la imprime.
+- `seed` en la raíz de la spec fija todo lo aleatorio: lo que sortea el generador y el ruido de la simulación. Sin ella, cada ejecución sortea una y la imprime.
 - Cada miembro de un grupo recibe su propia semilla para la actitud `random` y para la forma.
+- El ruido usa `noise_seed`, que se calcula a partir de `seed` y se guarda en el JSON completo. Navegación, medidas LOS e imagen tienen series aleatorias independientes en cada observador: activar las imágenes no cambia las medidas (`?observer_noise_rngs`).
 - Una `seed` dentro de `shape` la comparten todos los miembros del grupo. Sirve para comparar el mismo objeto con actitudes distintas.
 
 ## Parámetros del programa

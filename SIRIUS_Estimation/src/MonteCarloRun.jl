@@ -21,7 +21,7 @@
 # archivo. La simulación y el filtro se llaman directamente (run_simulation de
 # SIRIUS y run_kalman), sin cargar scripts.
 # Dependencias: SIRIUS (Scenario, Simulation), KalmanRun, MonteCarloStats,
-# MonteCarloFigures, CSV, DataFrames, JSON3, Printf, Random.
+# MonteCarloFigures, CSV, DataFrames, JSON3, Printf.
 # =============================================================================
 
 module MonteCarloRun
@@ -33,7 +33,6 @@ using CSV
 using DataFrames
 using JSON3
 using Printf
-using Random
 using SIRIUS.Scenario: generate_config, write_config, read_json
 using SIRIUS.Simulation: run_simulation
 using ..KalmanRun
@@ -134,8 +133,8 @@ end
 """
     run_simulation_case(sim_cfg, sim_output, seed) -> String
 
-Guarda `sim_cfg` en `sim_output/sim_config.json` y simula con la semilla global
-`seed` (ruido de navegación y de las LOS), con la salida en `simulation.log`.
+Guarda `sim_cfg` en `sim_output/sim_config.json`, con `seed` como semilla del ruido
+(`noise_seed`), y simula, con la salida en `simulation.log`.
 
 # Devuelve
 - `"ok"` o `"failed"` (con aviso; el Monte Carlo sigue).
@@ -143,10 +142,9 @@ Guarda `sim_cfg` en `sim_output/sim_config.json` y simula con la semilla global
 function run_simulation_case(sim_cfg::Dict{String,Any}, sim_output::AbstractString, seed::Int)
     mkpath(sim_output)
     sim_cfg_path = joinpath(sim_output, "sim_config.json")
-    save_json(sim_cfg_path, sim_cfg)
+    save_json(sim_cfg_path, merge(sim_cfg, Dict{String,Any}("noise_seed" => seed)))
 
     try
-        Random.seed!(seed)
         with_log(() -> run_simulation(sim_cfg_path, sim_output), joinpath(sim_output, "simulation.log"))
         return "ok"
     catch err
