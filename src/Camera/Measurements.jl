@@ -145,9 +145,9 @@ function add_los_measurements!(rng::AbstractRNG, observer_measurements::Dict{Sym
 end
 
 """
-    log_target_pixels!(target_pixel_table, observer_name, targets_in_fov, target_pixels, image_name) -> Nothing
+    log_target_pixels!(target_pixel_table, observer_name, targets_in_fov, target_pixels, t, image_name) -> Nothing
 
-Añade a `target_pixel_table` una fila por RSO en el FOV: observador, objetivo, imagen,
+Añade a `target_pixel_table` una fila por RSO en el FOV: observador, objetivo, instante, imagen,
 píxel (x, y) y magnitud (3 decimales).
 
 Por qué existe: es el contenido de `target_pixels.csv`; separa su formato del bucle.
@@ -157,7 +157,8 @@ Por qué existe: es el contenido de `target_pixels.csv`; separa su formato del b
 - `observer_name::Symbol`: observador.
 - `targets_in_fov::DataFrame`: RSOs en el FOV (`targets_in_view`).
 - `target_pixels`: sus píxeles (`compute_pixels_and_flux`).
-- `image_name::AbstractString`: imagen (instante) a la que corresponden.
+- `t::Real`: instante (s).
+- `image_name::AbstractString`: imagen a la que corresponden.
 
 # Devuelve
 - `nothing`.
@@ -166,11 +167,12 @@ Por qué existe: es el contenido de `target_pixels.csv`; separa su formato del b
 - Ninguna.
 """
 function log_target_pixels!(target_pixel_table::DataFrame, observer_name::Symbol, targets_in_fov::DataFrame, target_pixels,
-                     image_name::AbstractString)
+                     t::Real, image_name::AbstractString)
     for j in 1:nrow(targets_in_fov)
         push!(target_pixel_table, (
             observer_name = name_from_key(observer_name),
             target_name   = name_from_key(targets_in_fov.target_name[j]),
+            t_s           = Float64(t),
             image_name    = image_name,
             x_pix         = target_pixels.x[j],
             y_pix         = target_pixels.y[j],

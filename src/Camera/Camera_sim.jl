@@ -92,7 +92,7 @@ se recalcula en cada imagen.
   Sol-boresight, si la cámara está deslumbrada, si la Tierra está en la imagen, qué fracción
   ocupa y qué fracción de la imagen es Tierra de día), los PNG (si se piden) y
   `star_pixels.csv` (si `star_csv_flag`; con actitud variable lleva además
-  la columna `image_name`).
+  las columnas `t_s` e `image_name`).
 
 # Excepciones
 - `ErrorException`: si `C_ci` o `sun_dir` no tienen un valor por instante de la trayectoria.
@@ -122,11 +122,11 @@ function camera_sim!(data::Dict{Symbol,TrajectoryData}, los_measurements::Dict{S
         push!(tables.frame_status, (image_name = image_name, t_s = Float64(t), status...))
         status.is_sun_blinded && continue          # cámara deslumbrada: sin imagen ni medidas
 
-        star_field = frame_star_field!(tables.star_catalog, sky, C, r_obs, image_name, config)
+        star_field = frame_star_field!(tables.star_catalog, sky, C, r_obs, t, image_name, config)
         detected_targets, targets_in_fov, target_pixels = targets_in_view(target_names, target_trajs, photometry_data, observer_name, r_obs, i, C, config)
         measured_targets = config.ignore_fov_for_measurements_flag ? detected_targets : targets_in_fov
         add_los_measurements!(noise_rngs.los, observer_measurements, measured_targets, t, config.los_sigma_arcsec, config.navigation_error_flag)
-        log_target_pixels!(tables.target_pixel_table, observer_name, targets_in_fov, target_pixels, image_name)
+        log_target_pixels!(tables.target_pixel_table, observer_name, targets_in_fov, target_pixels, t, image_name)
 
         config.image_generation_flag || continue
         start_frame!(sky, star_field, config)
@@ -154,9 +154,9 @@ end
 
 # Tablas de salida de la cámara, vacías: una fila por objeto e imagen, por estrella e imagen y por instante
 empty_camera_tables() = (
-    target_pixel_table   = DataFrame(observer_name = String[], target_name = String[], image_name = String[],
+    target_pixel_table   = DataFrame(observer_name = String[], target_name = String[], t_s = Float64[], image_name = String[],
                              x_pix = Int[], y_pix = Int[], vmag = Float64[]),
-    star_catalog = DataFrame(image_name = String[], x_pix = Int[], y_pix = Int[], vmag = Float64[]),
+    star_catalog = DataFrame(t_s = Float64[], image_name = String[], x_pix = Int[], y_pix = Int[], vmag = Float64[]),
     frame_status = DataFrame(image_name = String[], t_s = Float64[], sun_angle_deg = Float64[], is_sun_blinded = Bool[],
                              is_earth_in_view = Bool[], earth_fraction = Float64[], earth_daylight_fraction = Float64[]))
 

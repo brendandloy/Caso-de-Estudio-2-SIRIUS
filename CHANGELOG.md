@@ -49,7 +49,7 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
   | `18.0.png` | `images/frame_0010_t18.0s.png` |
   | `kalman/position_module*`, `velocity_module*` | `kalman/position_error*`, `velocity_error*` |
 
-- Columnas de los CSV con la unidad en el nombre: `t` → `t_s`, `r_x_true` → `r_x_km_true`, `v_x_true` → `v_x_km_s_true`, `rho_eci_x_true` → `rho_eci_x_km_true`; además, `dir_x_*` → `los_eci_x_*`, `Vmag` → `vmag` y `x`, `y` → `x_pix`, `y_pix`. Los objetivos y observadores se llaman como en la spec, sin `obj_` ni `obs_`. Todos los CSV usan `;` y punto decimal (`frame_status.csv` y las estrellas usaban `,`, y la magnitud de `debris_positions.csv`, coma decimal).
+- Columnas de los CSV con la unidad en el nombre: `t` → `t_s`, `r_x_true` → `r_x_km_true`, `v_x_true` → `v_x_km_s_true`, `rho_eci_x_true` → `rho_eci_x_km_true`; además, `dir_x_*` → `los_eci_x_*`, `Vmag` → `vmag` y `x`, `y` → `x_pix`, `y_pix`. Los objetivos y observadores se llaman como en la spec, sin `obj_` ni `obs_`. Todos los CSV usan `;` y punto decimal (`frame_status.csv` y las estrellas usaban `,`, y la magnitud de `debris_positions.csv`, coma decimal). `target_pixels.csv` y, con actitud variable, `star_pixels.csv` tienen además la columna `t_s`.
 - En `los_measurements.csv` y `relative_vectors.csv`, los objetivos van en orden alfabético.
 - Las gráficas del filtro se guardan en `kalman/figures/`, por temas, y las del Monte Carlo en `figures/`; todas en PNG y en PDF.
 

@@ -47,7 +47,7 @@ Archivos de cada observador:
 | `relative_vectors.csv` | Vectores relativos observador–objetivo, para estimar la actitud (ver abajo) |
 | `target_pixels.csv` | RSOs dentro de la imagen: posición en píxeles y magnitud V en cada instante |
 | `frame_status.csv` | En cada instante: ángulo entre el Sol y el eje óptico (°), si la cámara está deslumbrada, si la Tierra está en la imagen y qué fracción ocupa, en total y de día |
-| `star_pixels.csv` | Estrellas dentro de la imagen: posición en píxeles y magnitud V; solo con `star_csv_flag: true` |
+| `star_pixels.csv` | Estrellas dentro de la imagen: posición en píxeles y magnitud V, en cada instante o una sola vez si la cámara no gira; solo con `star_csv_flag: true` |
 | `images/` | Un PNG por instante, con su número de orden y su tiempo en segundos; solo con `image_generation_flag: true` |
 
 Todos los CSV usan `;` como separador y punto decimal. La unidad va en el nombre de la columna: `t_s` (s desde la época inicial), `r_x_km`, `v_x_km_s`. Los vectores están en ECI salvo los que llevan `_cam`, y `*_true` es el valor verdadero y `*_meas`, el medido. Excel en español espera coma decimal: en lugar de abrirlos con doble clic, impórtalos con Datos → De texto/CSV → Transformar datos y cambia el tipo de las columnas usando la configuración regional Inglés.

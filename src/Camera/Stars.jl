@@ -78,7 +78,7 @@ function setup_star_field(C_ci::AbstractVector, outdir::AbstractString, config)
 end
 
 """
-    frame_star_field!(star_catalog, sky, C_ci, r_obs, image_name, config) -> Union{NamedTuple, Nothing}
+    frame_star_field!(star_catalog, sky, C_ci, r_obs, t, image_name, config) -> Union{NamedTuple, Nothing}
 
 Campo estelar de un instante: el estático de `setup_star_field` o, con actitud
 variable, uno nuevo con la orientación de la cámara, sin las estrellas que tapa la
@@ -93,7 +93,7 @@ constante y variable.
 - `sky`: salida de `setup_star_field`.
 - `C_ci::AbstractMatrix`: DCM ECI -> cámara en este instante.
 - `r_obs::SVector{3,Float64}`: posición del observador en ECI (km).
-- `image_name::AbstractString`: imagen del instante.
+- `t::Real`, `image_name::AbstractString`: instante (s) y nombre de su imagen.
 - `config`: `camera_config`.
 
 # Devuelve
@@ -104,14 +104,14 @@ constante y variable.
 - Ninguna.
 """
 function frame_star_field!(star_catalog::DataFrame, sky, C_ci::AbstractMatrix, r_obs::SVector{3,Float64},
-                           image_name::AbstractString, config)
+                           t::Real, image_name::AbstractString, config)
     sky.needs_stars || return nothing
     cam = config.intrinsics
     sky.is_static && return hide_stars_behind_earth(sky.field, r_obs, C_ci, cam)
     field = hide_stars_behind_earth(light_sources_in_view(sky.stars_all, C_ci, config), r_obs, C_ci, cam)
     if config.star_csv_flag
         rows = star_catalog_rows(field)
-        insertcols!(rows, 1, :image_name => fill(image_name, nrow(rows)))   # primera columna: imagen
+        insertcols!(rows, 1, :t_s => Float64(t), :image_name => image_name)   # primeras columnas: instante e imagen
         append!(star_catalog, rows)
     end
     return field
