@@ -72,7 +72,7 @@ Los límites del filtro están en [SIRIUS_Estimation/README.md](../SIRIUS_Estima
 | Longitud media en lugar de la verdadera | Mejoraría la σ a mitad de órbita sin medidas, pero puede impedir que el filtro arranque | Solo si interesa la σ durante las horas sin medidas |
 | Estimador de mínimos cuadrados | Sería otra forma de estimar la órbita, para comparar | Un módulo nuevo en `SIRIUS_Estimation` |
 | Varios objetos a la vez | El filtro sabe de antemano a qué objeto pertenece cada medida | Un algoritmo de asociación entre medidas y objetos |
-| Repetir el Monte Carlo con equinocciales | Los resultados publicados se hicieron con posición y velocidad | Ejecutar `montecarlo.jl` con la configuración actual |
+| Equinocciales con dos cámaras | En el Monte Carlo dan unos 150 m más de error de posición que el estado en posición y velocidad; no se sabe por qué | Comparar los dos estados en los primeros instantes, donde la covarianza inicial (100 km) se convierte con una aproximación lineal |
 
 ## Herramienta
 

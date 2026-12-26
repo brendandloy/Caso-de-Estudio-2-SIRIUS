@@ -4,6 +4,10 @@ Cambios relevantes de SIRIUS en el Caso de Estudio 2. Formato basado en [Keep a 
 
 ## [Sin publicar]
 
+### 2026-12-24 (Monte Carlo con la configuración actual)
+#### Cambiado
+- Resultados del Monte Carlo en `SIRIUS_Estimation/README.md` y su gráfica, repetidos con el código actual: estado en equinocciales y ruido con `noise_seed`. El filtro converge en 79 de 80 ejecuciones y el RMS de posición va de 1009 m con dos cámaras a 346 m con cinco. Los anteriores eran con posición y velocidad y otros ruidos.
+
 ### 2026-12-24 (limpieza del código, bloque 4)
 #### Añadido
 - Docstring o comentario en las funciones y tipos que no tenían (consultables con `?nombre`), y cabecera en todos los módulos.
